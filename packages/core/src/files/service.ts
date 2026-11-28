@@ -73,6 +73,11 @@ export interface Interface {
    * missing but nothing is lost.
    */
   remove(fileId: string, deletedBy: string): Effect.Effect<void, FileMissingError, WorkspaceId>;
+  /** Move a file to another path, folders included; its id, versions and reviews stay. */
+  rename(
+    fileId: string,
+    path: string,
+  ): Effect.Effect<File, FileExistsError | FileMissingError | FilePathError, WorkspaceId>;
 }
 
 export class Files extends Context.Service<Files, Interface>()("@essayist/core/files/Files") {}

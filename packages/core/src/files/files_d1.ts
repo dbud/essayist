@@ -58,6 +58,15 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
         RETURNING id`,
   });
 
+  const updatePath = SqlSchema.findOneOption({
+    Request: Schema.Struct({ wsId: Schema.String, fileId: Schema.String, path: Schema.String }),
+    Result: File,
+    execute: ({ wsId, fileId, path }) =>
+      client`UPDATE files SET path = ${path}
+        WHERE id = ${fileId} AND wsId = ${wsId} AND deletedAt IS NULL
+        RETURNING *`,
+  });
+
   const findFileByPath = SqlSchema.findOne({
     Request: Schema.Struct({ wsId: Schema.String, path: Schema.String }),
     Result: File,
@@ -343,6 +352,23 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
       if (Option.isNone(row)) return yield* Effect.fail(new FileMissingError({ fileId }));
     });
 
+  const rename = (fileId: string, path: string) =>
+    Effect.gen(function* () {
+      yield* checkPath(path);
+      const { wsId } = yield* WorkspaceId;
+      const row = yield* updatePath({ wsId, fileId, path }).pipe(
+        // another file holds the path, or the backend failed
+        Effect.catch((cause) =>
+          fileAt(path).pipe(
+            Effect.flatMap(() => Effect.fail(new FileExistsError({ path }))),
+            Effect.catchTag("FileMissingError", () => Effect.die(cause)),
+          ),
+        ),
+      );
+      if (Option.isNone(row)) return yield* Effect.fail(new FileMissingError({ fileId }));
+      return row.value;
+    });
+
   return Layer.succeed(
     Files,
     Files.of({
@@ -357,6 +383,7 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
       readDraft,
       promoteDraft,
       remove,
+      rename,
     }),
   );
 }

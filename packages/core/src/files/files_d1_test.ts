@@ -110,6 +110,31 @@ test("Files -- a removed file reads as missing and frees its path", async () => 
   );
 });
 
+test("Files -- a renamed file keeps its id and versions at the new path", async () => {
+  await run((other, ownerId) =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const { file, version } = yield* files.createAt("essay.md", "one");
+      const removed = yield* files.createAt("old.md", "gone");
+      yield* files.remove(removed.file.id, ownerId);
+      yield* files.createAt("notes.md", "two");
+
+      const moved = yield* files.rename(file.id, "drafts/essay.md");
+      assertEquals([moved.id, moved.path], [file.id, "drafts/essay.md"]);
+      assertEquals((yield* files.fileAt("drafts/essay.md")).id, file.id);
+      assertInstanceOf(yield* failure(files.fileAt("essay.md")), FileMissingError);
+      assertEquals((yield* files.read(file.id)).id, version.id);
+      assertEquals((yield* files.rename(file.id, "drafts/essay.md")).path, "drafts/essay.md");
+
+      assertInstanceOf(yield* failure(files.rename(file.id, "notes.md")), FileExistsError);
+      assertEquals((yield* files.rename(file.id, "old.md")).path, "old.md");
+      assertInstanceOf(yield* failure(files.rename(file.id, "a/../b.md")), FilePathError);
+      assertInstanceOf(yield* failure(files.rename("nope", "x.md")), FileMissingError);
+      assertInstanceOf(yield* failure(other(files.rename(file.id, "x.md"))), FileMissingError);
+    }),
+  );
+});
+
 test("Files -- a path with an empty, . or .. segment is refused", async () => {
   await run(() =>
     Effect.gen(function* () {
