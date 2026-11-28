@@ -28,6 +28,7 @@ export function FormShell({
       <div class="swiss-cell swiss-cell--ink">{title}</div>
       <div class="swiss-form-grid swiss-stack--row">
         {children}
+        {/* TODO -- rethink how errors surface: dialogs, forms and toasts all differ */}
         {error && (
           <div role="alert" class="swiss-cell--data col-span-2 whitespace-[normal] text-red-500">
             {error}

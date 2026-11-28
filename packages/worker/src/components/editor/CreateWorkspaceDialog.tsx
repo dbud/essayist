@@ -61,6 +61,7 @@ export default function CreateWorkspaceDialog({ open, onCreated }: CreateWorkspa
             value={name.value}
             onInput={(e) => (name.value = e.currentTarget.value)}
           />
+          {/* TODO -- rethink how errors surface: dialogs, forms and toasts all differ */}
           {error.value && (
             <div class="col-span-2 text-[0.8rem] text-red-400" role="alert">
               {error.value}

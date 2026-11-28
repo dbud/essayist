@@ -44,6 +44,7 @@ export default function DeleteWorkspaceDialog({ open, onDeleted }: DeleteWorkspa
       <div class="menu">
         <div class="form" data-stagger>
           <div class="col-span-2">Delete project &ldquo;{workspace?.name}&rdquo;?</div>
+          {/* TODO -- rethink how errors surface: dialogs, forms and toasts all differ */}
           {error.value && (
             <div class="col-span-2 text-[0.8rem] text-red-400" role="alert">
               {error.value}
