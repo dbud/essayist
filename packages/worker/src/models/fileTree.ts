@@ -4,7 +4,7 @@ import { toKebabCase } from "@std/text/to-kebab-case";
 
 import createAsyncState from "#/models/utils/asyncState.ts";
 import { BatchAuthError, type BatchResult, runBatch } from "#/models/utils/batch.ts";
-import { getJson, requestJson } from "#/models/utils/http.ts";
+import { deleteJson, getJson, requestJson } from "#/models/utils/http.ts";
 import type { UploadedFile } from "#/utils/fileUpload.ts";
 
 import type { FileWriteData } from "./fileContent.data.ts";
@@ -113,6 +113,19 @@ export const FileTreeModel = createModel((wsId: string, data?: FileTreeData) => 
     return created;
   }
 
+  /** Remove a file; a new file that was never saved only leaves the tree. */
+  async function remove(fileId: string): Promise<void> {
+    if (!pending.peek().some(({ id }) => id === fileId)) {
+      const params = new URLSearchParams({ wsId, fileId });
+      await deleteJson(`/api/workspaces/files?${params}`);
+    }
+    batch(() => {
+      files.value = files.peek().filter(({ file }) => file.id !== fileId);
+      pending.value = pending.peek().filter(({ id }) => id !== fileId);
+      if (selectedFileId.peek() === fileId) select(entries.peek()[0]?.id ?? null);
+    });
+  }
+
   function selectVersion(versionId: string): void {
     selectedVersionId.value = versionId;
   }
@@ -214,6 +227,7 @@ export const FileTreeModel = createModel((wsId: string, data?: FileTreeData) => 
     uploadFiles,
     startPending,
     create,
+    remove,
   };
 });
 

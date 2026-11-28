@@ -65,14 +65,14 @@ export default function FileNavigation({ open }: FileNavigationProps) {
   const creatingWorkspace = useSignal(false);
   const creatingFile = useSignal(false);
   const deletingWorkspace = useSignal(false);
-  const removingPath = useSignal<string | null>(null);
+  const removingFileId = useSignal<string | null>(null);
 
   const close = () => {
     open.value = false;
     creatingFile.value = false;
     creatingWorkspace.value = false;
     deletingWorkspace.value = false;
-    removingPath.value = null;
+    removingFileId.value = null;
   };
 
   const ref = useClickOutside(close);
@@ -88,7 +88,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
     !creatingFile.value &&
     !creatingWorkspace.value &&
     !deletingWorkspace.value &&
-    removingPath.value === null;
+    removingFileId.value === null;
   const ownsSelected = workspaces.currentRole.value === "owner";
 
   const breadcrumbsTrigger = (
@@ -182,7 +182,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
                   type="button"
                   class="menu-btn menu-action"
                   aria-label={`Remove ${path}`}
-                  onClick={() => (removingPath.value = path)}
+                  onClick={() => (removingFileId.value = fileId)}
                 >
                   <Trash2 />
                 </button>
@@ -249,7 +249,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
 
       <CreateWorkspaceDialog open={creatingWorkspace} />
       <DeleteWorkspaceDialog open={deletingWorkspace} onDeleted={close} />
-      <RemoveFileDialog path={removingPath} onRemoved={close} />
+      <RemoveFileDialog fileId={removingFileId} onRemoved={close} />
       <CreateFileDialog open={creatingFile} onCreated={close} />
     </Melt>
   );
