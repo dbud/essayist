@@ -68,6 +68,11 @@ export interface Interface {
   promoteDraft(
     fileId: string,
   ): Effect.Effect<{ version: FileVersion; promoted: boolean }, FileMissingError, WorkspaceId>;
+  /**
+   * Mark a file deleted, which frees its path. Its versions, draft and reviews stay, so it reads as
+   * missing but nothing is lost.
+   */
+  remove(fileId: string, deletedBy: string): Effect.Effect<void, FileMissingError, WorkspaceId>;
 }
 
 export class Files extends Context.Service<Files, Interface>()("@essayist/core/files/Files") {}

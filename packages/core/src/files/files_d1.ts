@@ -44,6 +44,20 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
       client`SELECT * FROM files WHERE id = ${fileId} AND wsId = ${wsId} AND deletedAt IS NULL`,
   });
 
+  const markDeleted = SqlSchema.findOneOption({
+    Request: Schema.Struct({
+      wsId: Schema.String,
+      fileId: Schema.String,
+      deletedAt: Schema.DateTimeUtcFromString,
+      deletedBy: Schema.String,
+    }),
+    Result: Schema.Struct({ id: Schema.String }),
+    execute: ({ wsId, fileId, deletedAt, deletedBy }) =>
+      client`UPDATE files SET deletedAt = ${deletedAt}, deletedBy = ${deletedBy}
+        WHERE id = ${fileId} AND wsId = ${wsId} AND deletedAt IS NULL
+        RETURNING id`,
+  });
+
   const findFileByPath = SqlSchema.findOne({
     Request: Schema.Struct({ wsId: Schema.String, path: Schema.String }),
     Result: File,
@@ -321,6 +335,14 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
       );
     });
 
+  const remove = (fileId: string, deletedBy: string) =>
+    Effect.gen(function* () {
+      const { wsId } = yield* WorkspaceId;
+      const deletedAt = yield* DateTime.now;
+      const row = yield* Effect.orDie(markDeleted({ wsId, fileId, deletedAt, deletedBy }));
+      if (Option.isNone(row)) return yield* Effect.fail(new FileMissingError({ fileId }));
+    });
+
   return Layer.succeed(
     Files,
     Files.of({
@@ -334,6 +356,7 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
       writeDraft,
       readDraft,
       promoteDraft,
+      remove,
     }),
   );
 }

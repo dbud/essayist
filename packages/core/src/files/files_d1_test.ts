@@ -1,4 +1,4 @@
-import { assertEquals, assertInstanceOf } from "@std/assert";
+import { assert, assertEquals, assertInstanceOf } from "@std/assert";
 import { Effect, Layer, Option, Result } from "effect";
 import { test } from "vitest";
 
@@ -22,10 +22,14 @@ const layer = testLayerD1((client) =>
   Layer.mergeAll(layerFilesD1(client), layerWorkspacesD1(client)),
 );
 
-/** Run a test program in a fresh workspace; `other` runs a program in a second one. */
+/**
+ * Run a test program in a fresh workspace; `other` runs a program in a second one, and `ownerId` is
+ * the user who owns both.
+ */
 const run = <A, E>(
   program: (
     other: <B, F>(effect: Effect.Effect<B, F, Files | WorkspaceId>) => Effect.Effect<B, F, Files>,
+    ownerId: string,
   ) => Effect.Effect<A, E, Files | WorkspaceId>,
 ) =>
   Effect.runPromise(
@@ -36,7 +40,9 @@ const run = <A, E>(
       const second = yield* workspaces.createWorkspace("Other", owner.id);
       const other = <B, F>(effect: Effect.Effect<B, F, Files | WorkspaceId>) =>
         Effect.provideService(effect, WorkspaceId, { wsId: second.id });
-      return yield* Effect.provideService(program(other), WorkspaceId, { wsId: workspace.id });
+      return yield* Effect.provideService(program(other, owner.id), WorkspaceId, {
+        wsId: workspace.id,
+      });
     }).pipe(Effect.provide(layer)),
   );
 
@@ -74,6 +80,32 @@ test("Files -- a taken path cannot be created again", async () => {
       const files = yield* Files;
       yield* files.createAt("essay.md", "one");
       assertInstanceOf(yield* failure(files.createAt("essay.md", "two")), FileExistsError);
+    }),
+  );
+});
+
+test("Files -- a removed file reads as missing and frees its path", async () => {
+  await run((other, ownerId) =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const { file } = yield* files.createAt("essay.md", "one");
+      yield* files.createAt("notes.md", "two");
+      assertInstanceOf(yield* failure(other(files.remove(file.id, ownerId))), FileMissingError);
+      yield* files.remove(file.id, ownerId);
+
+      assertInstanceOf(yield* failure(files.file(file.id)), FileMissingError);
+      assertInstanceOf(yield* failure(files.fileAt("essay.md")), FileMissingError);
+      assertInstanceOf(yield* failure(files.read(file.id)), FileMissingError);
+      assertInstanceOf(yield* failure(files.versions(file.id)), FileMissingError);
+      assertEquals(
+        (yield* files.list()).map((entry) => entry.file.path),
+        ["notes.md"],
+      );
+      assertInstanceOf(yield* failure(files.remove(file.id, ownerId)), FileMissingError);
+
+      const { file: again } = yield* files.createAt("essay.md", "fresh");
+      assert(again.id !== file.id);
+      assertEquals((yield* files.read(again.id)).content, "fresh");
     }),
   );
 });
