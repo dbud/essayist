@@ -93,6 +93,15 @@ const workspaceHandlers = HttpApiBuilder.group(
         }
       });
 
+    const requireNoRunningReview = (fileId: string) =>
+      ReviewRuns.use((store) => store.listRuns(fileId)).pipe(
+        Effect.flatMap((runs) =>
+          runs.some((run) => run.status === "running")
+            ? Effect.fail(new ApiConflict({ message: ALREADY_REVIEWING }))
+            : Effect.void,
+        ),
+      );
+
     const notFound = () => Effect.fail(new HttpApiError.NotFound());
     const tooLarge = (error: FileTooLargeError) =>
       Effect.fail(new ApiTooLarge({ message: error.message }));
@@ -144,6 +153,19 @@ const workspaceHandlers = HttpApiBuilder.group(
           yield* requireAccess(wsId, user.id);
           yield* userState.setSelectedFile(user.id, wsId, fileId);
         }),
+      removeFile: (req) =>
+        Effect.gen(function* () {
+          const { user } = yield* UserSession;
+          const { wsId, fileId } = req.query;
+          yield* requireAccess(wsId, user.id);
+          // a running review reads the file to the end, so it is waited for
+          yield* requireNoRunningReview(fileId);
+          yield* files.remove(fileId, user.id);
+        }).pipe(
+          Effect.provideService(WorkspaceId, { wsId: req.query.wsId }),
+          Effect.provide(stores),
+          Effect.catchTag("FileMissingError", notFound),
+        ),
       getFileContent: (req) =>
         Effect.gen(function* () {
           const { user } = yield* UserSession;
@@ -248,11 +270,9 @@ const workspaceHandlers = HttpApiBuilder.group(
           const { user } = yield* UserSession;
           const { wsId, fileId } = req.payload;
           yield* requireAccess(wsId, user.id);
-          const runs = yield* ReviewRuns;
           // checked before the draft is saved, so a refused request saves no version; createRun
           // catches a concurrent start
-          const running = (yield* runs.listRuns(fileId)).some((run) => run.status === "running");
-          if (running) return yield* Effect.fail(new ApiConflict({ message: ALREADY_REVIEWING }));
+          yield* requireNoRunningReview(fileId);
           const pass = yield* resolveActiveReviewPass.pipe(
             Effect.catchTags({ ConfigMissingError: unresolved, ConfigInvalidError: unresolved }),
           );
@@ -263,16 +283,16 @@ const workspaceHandlers = HttpApiBuilder.group(
           }
           // the review reads the latest text, so the draft is saved as a version first
           const { version } = yield* files.promoteDraft(fileId);
-          const run = yield* runs
-            .createRun({ fileId, versionId: version.id, reviewPassId: pass.value.pass.id })
-            .pipe(
-              Effect.catchTags({
-                // the version was just saved
-                FileMissingError: Effect.die,
-                ReviewRunActiveError: () =>
-                  Effect.fail(new ApiConflict({ message: ALREADY_REVIEWING })),
-              }),
-            );
+          const run = yield* ReviewRuns.use((runs) =>
+            runs.createRun({ fileId, versionId: version.id, reviewPassId: pass.value.pass.id }),
+          ).pipe(
+            Effect.catchTags({
+              // the version was just saved
+              FileMissingError: Effect.die,
+              ReviewRunActiveError: () =>
+                Effect.fail(new ApiConflict({ message: ALREADY_REVIEWING })),
+            }),
+          );
           yield* RunDrivers.use((drivers) => drivers.wake({ runId: run.id, wsId }));
           return run;
         }).pipe(

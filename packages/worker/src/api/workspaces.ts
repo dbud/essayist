@@ -52,6 +52,12 @@ const selectFile = HttpApiEndpoint.patch("selectFile", "/workspaces/files", {
   error: HttpApiError.Forbidden,
 });
 
+// Soft delete, refused while a review runs on the file.
+const removeFile = HttpApiEndpoint.delete("removeFile", "/workspaces/files", {
+  query: FileRef,
+  error: [HttpApiError.Forbidden, HttpApiError.NotFound, ApiConflict],
+});
+
 const ContentQuery = Schema.Struct({
   ...FileRef.fields,
   versionId: Schema.optional(Schema.String),
@@ -161,6 +167,7 @@ export const workspaceGroup = HttpApiGroup.make("workspaces")
   .add(deleteWorkspace)
   .add(getFiles)
   .add(selectFile)
+  .add(removeFile)
   .add(getFileContent)
   .add(getFileVersions)
   .add(saveFileDraft)
