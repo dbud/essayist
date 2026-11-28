@@ -2,11 +2,11 @@ import { computed } from "@preact/signals";
 
 import { boot } from "#/client/boot.tsx";
 import { setupUrlSync } from "#/client/urlSync.ts";
-import { editorPath, parseEditorPath } from "#/models/editorPath.ts";
-import { workspaceIdOf, workspaceParam } from "#/models/workspaceParam.ts";
 import type { EditorData } from "#/pages/editor/data.ts";
+import { editorPath, parseEditorPath } from "#/pages/editor/editorPath.ts";
 import createModels, { EditorModelsProvider } from "#/pages/editor/models.ts";
 import Page from "#/pages/editor/page.tsx";
+import { workspaceIdOf, workspaceParam } from "#/pages/editor/workspaceParam.ts";
 
 import { setupSelectionPersist, setupUnloadGuard } from "./editor/persist.ts";
 

@@ -4,7 +4,6 @@ import { Hono } from "hono";
 import { encodeUser } from "#/auth/user.ts";
 import { env } from "#/env.ts";
 import { categoriesLoader } from "#/models/categories.loader.ts";
-import { parseEditorPath } from "#/models/editorPath.ts";
 import { fileTreesLoader } from "#/models/fileTrees.loader.ts";
 import { fileViewLoader } from "#/models/fileView.loader.ts";
 import { reviewRunsLoader } from "#/models/reviewRuns.loader.ts";
@@ -12,8 +11,10 @@ import { workspacesLoader } from "#/models/workspaces.loader.ts";
 import { runtime } from "#/runtime.ts";
 
 import { EditorData } from "./data.ts";
+import { parseEditorPath } from "./editorPath.ts";
 import createModels, { EditorModelsProvider } from "./models";
 import Page from "./page";
+import { workspaceIdOf } from "./workspaceParam.ts";
 
 // the URL names the workspace and the file in its path, and the version by its seq; an unknown one
 // falls back to the last opened workspace and file, and to the latest version
@@ -25,7 +26,7 @@ export default new Hono<{ Bindings: Cloudflare.Env }>().get("/*", async (c) => {
   const seq = version !== undefined && /^[1-9]\d*$/.test(version) ? Number(version) : undefined;
 
   const seed = Effect.gen(function* () {
-    const workspaces = yield* workspacesLoader(user.id, ws ?? undefined);
+    const workspaces = yield* workspacesLoader(user.id, (ids) => workspaceIdOf(ws, ids));
     const fileTrees = yield* fileTreesLoader(
       user.id,
       workspaces.selectedId,

@@ -25,8 +25,8 @@ import type { ComponentChildren } from "preact";
 
 import Navigation from "#/components/admin/Navigation.tsx";
 import MarkdownView from "#/components/MarkdownView.tsx";
-import { editorPath } from "#/models/editorPath.ts";
-import { workspaceParam } from "#/models/workspaceParam.ts";
+import { editorPath } from "#/pages/editor/editorPath.ts";
+import { workspaceParam } from "#/pages/editor/workspaceParam.ts";
 import type { UserData } from "#/state.ts";
 
 function statusBadge(status: ReviewRunStatus) {
