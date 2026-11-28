@@ -2,6 +2,7 @@ import type * as D1Client from "@effect/sql-d1/D1Client";
 import { DateTime, Effect, Layer, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
+import { required } from "#/d1/required.ts";
 import { FileMissingError } from "#/files/types.ts";
 import { Ids } from "#/idsRef.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
@@ -143,16 +144,12 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
         LIMIT 100`,
   });
 
-  const missing = (runId: string) => () => Effect.fail(new ReviewRunMissingError({ runId }));
+  const missing = (runId: string) => () => new ReviewRunMissingError({ runId });
 
   const getRun = (runId: string) =>
     Effect.gen(function* () {
       const { wsId } = yield* WorkspaceId;
-      return yield* Effect.catchTags(
-        findRun({ wsId, runId }),
-        { NoSuchElementError: missing(runId) },
-        Effect.die,
-      );
+      return yield* required(findRun({ wsId, runId }), missing(runId));
     });
 
   const createRun = (input: { fileId: string; versionId: string; reviewPassId: string }) =>
@@ -181,7 +178,7 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
   ) =>
     Effect.gen(function* () {
       const { wsId } = yield* WorkspaceId;
-      return yield* Effect.catchTags(
+      return yield* required(
         settleRun({
           wsId,
           runId,
@@ -190,8 +187,7 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
           summary: ended.summary ?? null,
           error: ended.error ?? null,
         }),
-        { NoSuchElementError: missing(runId) },
-        Effect.die,
+        missing(runId),
       );
     });
 

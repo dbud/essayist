@@ -8,6 +8,7 @@ import type * as D1Client from "@effect/sql-d1/D1Client";
 import { DateTime, Effect, Layer, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
+import { required } from "#/d1/required.ts";
 import { Ids } from "#/idsRef.ts";
 
 import { Workspaces } from "./service.ts";
@@ -178,21 +179,20 @@ export function layerWorkspacesD1(client: D1Client.D1Client): Layer.Layer<Worksp
 
   const getUserByEmail = (email: string) => Effect.orDie(findUserByEmail({ email }));
 
-  const userMissing = (userId: string) => () => Effect.fail(new UserMissingError({ userId }));
+  const missing = (userId: string) => () => new UserMissingError({ userId });
 
   const updateUser = (id: string, changes: UserProfile) =>
-    Effect.catchTags(
+    required(
       updateProfile({
         id,
         name: Option.getOrNull(present(changes.name)),
         picture: Option.getOrNull(present(changes.picture)),
       }),
-      { NoSuchElementError: userMissing(id) },
-      Effect.die,
+      missing(id),
     );
 
   const setUserRole = (id: string, role: UserRole) =>
-    Effect.catchTags(updateRole({ id, role }), { NoSuchElementError: userMissing(id) }, Effect.die);
+    required(updateRole({ id, role }), missing(id));
 
   const createWorkspace = (name: string, createdBy: string) =>
     Effect.gen(function* () {

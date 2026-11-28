@@ -2,6 +2,8 @@ import type * as D1Client from "@effect/sql-d1/D1Client";
 import { Effect, Layer, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
+import { required } from "#/d1/required.ts";
+
 import { ReviewConfig } from "./service.ts";
 import { Category, ConfigMissingError, ModelPool, Prompt, ReviewPass } from "./types.ts";
 
@@ -89,36 +91,22 @@ export function layerReviewConfigD1(client: D1Client.D1Client): Layer.Layer<Revi
     execute: () => client`SELECT id FROM review_passes WHERE active = 1`,
   });
 
-  const missing = (what: string) => Effect.fail(new ConfigMissingError({ what }));
+  const missing = (what: string) => () => new ConfigMissingError({ what });
 
   const getModelPool = (id: string) =>
-    Effect.catchTags(
-      findModelPool({ id }),
-      { NoSuchElementError: () => missing(`model pool "${id}"`) },
-      Effect.die,
-    );
+    required(findModelPool({ id }), missing(`model pool "${id}"`));
   const saveModelPool = (pool: ModelPool) => Effect.orDie(upsertModelPool(pool));
   const deleteModelPool = (id: string) =>
     Effect.asVoid(Effect.orDie(client`DELETE FROM model_pools WHERE id = ${id}`));
   const listModelPools = () => Effect.orDie(findModelPools(undefined));
 
-  const getPrompt = (key: string) =>
-    Effect.catchTags(
-      findPrompt({ key }),
-      { NoSuchElementError: () => missing(`prompt "${key}"`) },
-      Effect.die,
-    );
+  const getPrompt = (key: string) => required(findPrompt({ key }), missing(`prompt "${key}"`));
   const savePrompt = (prompt: Prompt) => Effect.orDie(upsertPrompt(prompt));
   const deletePrompt = (key: string) =>
     Effect.asVoid(Effect.orDie(client`DELETE FROM prompts WHERE key = ${key}`));
   const listPrompts = () => Effect.orDie(findPrompts(undefined));
 
-  const getCategory = (id: string) =>
-    Effect.catchTags(
-      findCategory({ id }),
-      { NoSuchElementError: () => missing(`category "${id}"`) },
-      Effect.die,
-    );
+  const getCategory = (id: string) => required(findCategory({ id }), missing(`category "${id}"`));
   const getCategories = (ids: readonly string[]) =>
     Effect.gen(function* () {
       if (ids.length === 0) return [];
@@ -126,7 +114,8 @@ export function layerReviewConfigD1(client: D1Client.D1Client): Layer.Layer<Revi
       const byId = new Map(found.map((category) => [category.id, category]));
       const absent = ids.filter((id) => !byId.has(id));
       if (absent.length > 0) {
-        return yield* missing(`categories ${absent.map((id) => `"${id}"`).join(", ")}`);
+        const what = `categories ${absent.map((id) => `"${id}"`).join(", ")}`;
+        return yield* new ConfigMissingError({ what });
       }
       return ids.flatMap((id) => byId.get(id) ?? []);
     });
@@ -136,11 +125,7 @@ export function layerReviewConfigD1(client: D1Client.D1Client): Layer.Layer<Revi
   const listCategories = () => Effect.orDie(findCategories(undefined));
 
   const getReviewPass = (id: string) =>
-    Effect.catchTags(
-      findReviewPass({ id }),
-      { NoSuchElementError: () => missing(`review pass "${id}"`) },
-      Effect.die,
-    );
+    required(findReviewPass({ id }), missing(`review pass "${id}"`));
   const saveReviewPass = (pass: ReviewPass) => Effect.orDie(upsertReviewPass(pass));
   const deleteReviewPass = (id: string) =>
     Effect.asVoid(Effect.orDie(client`DELETE FROM review_passes WHERE id = ${id}`));

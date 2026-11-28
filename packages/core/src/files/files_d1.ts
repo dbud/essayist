@@ -9,6 +9,7 @@ import type * as D1Client from "@effect/sql-d1/D1Client";
 import { DateTime, Effect, Layer, Option, Schema } from "effect";
 import { SqlSchema, type Statement } from "effect/sql";
 
+import { required } from "#/d1/required.ts";
 import { Ids } from "#/idsRef.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
@@ -37,11 +38,17 @@ const checkSize = (content: string) => {
 };
 
 export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
+  // a deleted file keeps its row, so every query of the files of a workspace goes through these
+  const existing = (wsId: string) => client`wsId = ${wsId} AND deletedAt IS NULL`;
+  const existingById = (wsId: string, fileId: string) =>
+    client`id = ${fileId} AND ${existing(wsId)}`;
+  const existingAtPath = (wsId: string, path: string) =>
+    client`path = ${path} AND ${existing(wsId)}`;
+
   const findFile = SqlSchema.findOne({
     Request: Schema.Struct({ wsId: Schema.String, fileId: Schema.String }),
     Result: File,
-    execute: ({ wsId, fileId }) =>
-      client`SELECT * FROM files WHERE id = ${fileId} AND wsId = ${wsId} AND deletedAt IS NULL`,
+    execute: ({ wsId, fileId }) => client`SELECT * FROM files WHERE ${existingById(wsId, fileId)}`,
   });
 
   const markDeleted = SqlSchema.findOneOption({
@@ -54,7 +61,7 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
     Result: Schema.Struct({ id: Schema.String }),
     execute: ({ wsId, fileId, deletedAt, deletedBy }) =>
       client`UPDATE files SET deletedAt = ${deletedAt}, deletedBy = ${deletedBy}
-        WHERE id = ${fileId} AND wsId = ${wsId} AND deletedAt IS NULL
+        WHERE ${existingById(wsId, fileId)}
         RETURNING id`,
   });
 
@@ -62,16 +69,13 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
     Request: Schema.Struct({ wsId: Schema.String, fileId: Schema.String, path: Schema.String }),
     Result: File,
     execute: ({ wsId, fileId, path }) =>
-      client`UPDATE files SET path = ${path}
-        WHERE id = ${fileId} AND wsId = ${wsId} AND deletedAt IS NULL
-        RETURNING *`,
+      client`UPDATE files SET path = ${path} WHERE ${existingById(wsId, fileId)} RETURNING *`,
   });
 
   const findFileByPath = SqlSchema.findOne({
     Request: Schema.Struct({ wsId: Schema.String, path: Schema.String }),
     Result: File,
-    execute: ({ wsId, path }) =>
-      client`SELECT * FROM files WHERE wsId = ${wsId} AND path = ${path} AND deletedAt IS NULL`,
+    execute: ({ wsId, path }) => client`SELECT * FROM files WHERE ${existingAtPath(wsId, path)}`,
   });
 
   const findLatestSnapshot = SqlSchema.findOne({
@@ -118,9 +122,7 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
     execute: ({ wsId, fileId, baseVersionId, content, updatedAt }) =>
       client`INSERT INTO file_drafts (fileId, content, updatedAt)
         SELECT ${fileId}, ${content}, ${updatedAt}
-        WHERE EXISTS (
-            SELECT 1 FROM files WHERE id = ${fileId} AND wsId = ${wsId} AND deletedAt IS NULL
-          )
+        WHERE EXISTS (SELECT 1 FROM files WHERE ${existingById(wsId, fileId)})
           AND ${latestVersionIdOf(fileId)} = ${baseVersionId}
         ON CONFLICT (fileId) DO UPDATE SET
           content = excluded.content,
@@ -142,20 +144,12 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
   const fileById = (fileId: string) =>
     Effect.gen(function* () {
       const { wsId } = yield* WorkspaceId;
-      return yield* Effect.catchTags(
-        findFile({ wsId, fileId }),
-        { NoSuchElementError: () => Effect.fail(new FileMissingError({ fileId })) },
-        Effect.die,
-      );
+      return yield* required(findFile({ wsId, fileId }), () => new FileMissingError({ fileId }));
     });
 
   // a file always has a version, so none means the file is missing
   const latestSnapshot = (fileId: string) =>
-    Effect.catchTags(
-      findLatestSnapshot({ fileId }),
-      { NoSuchElementError: () => Effect.fail(new FileMissingError({ fileId })) },
-      Effect.die,
-    );
+    required(findLatestSnapshot({ fileId }), () => new FileMissingError({ fileId }));
 
   const list = () =>
     Effect.gen(function* () {
@@ -163,12 +157,10 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
       // a single batch reads both at once, so every listed file has its latest version
       const [fileRows, versionRows] = yield* Effect.orDie(
         client.batch([
-          client`SELECT * FROM files
-            WHERE wsId = ${wsId} AND deletedAt IS NULL ORDER BY path`,
-          client`SELECT v.id, v.fileId, v.seq, v.createdAt
-            FROM file_versions v JOIN files f ON f.id = v.fileId
-            WHERE f.wsId = ${wsId} AND f.deletedAt IS NULL
-              AND v.seq = (SELECT max(seq) FROM file_versions WHERE fileId = f.id)`,
+          client`SELECT * FROM files WHERE ${existing(wsId)} ORDER BY path`,
+          client`SELECT v.id, v.fileId, v.seq, v.createdAt FROM file_versions v
+            WHERE v.fileId IN (SELECT id FROM files WHERE ${existing(wsId)})
+              AND v.seq = (SELECT max(seq) FROM file_versions WHERE fileId = v.fileId)`,
         ]),
       );
       const [files, latestVersions] = yield* Effect.orDie(
@@ -187,12 +179,15 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
   const fileAt = (path: string) =>
     Effect.gen(function* () {
       const { wsId } = yield* WorkspaceId;
-      return yield* Effect.catchTags(
-        findFileByPath({ wsId, path }),
-        { NoSuchElementError: () => Effect.fail(new FileMissingError({ path })) },
-        Effect.die,
-      );
+      return yield* required(findFileByPath({ wsId, path }), () => new FileMissingError({ path }));
     });
+
+  // a write failed: another file holds the path, or the backend failed, which is a defect
+  const pathTaken = (path: string) => (cause: unknown) =>
+    fileAt(path).pipe(
+      Effect.flatMap(() => Effect.fail(new FileExistsError({ path }))),
+      Effect.catchTag("FileMissingError", () => Effect.die(cause)),
+    );
 
   const newFile = (path: string, fileId?: string) =>
     Effect.gen(function* () {
@@ -223,21 +218,14 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
       });
       const fileRow = yield* Effect.orDie(Schema.encodeEffect(File)(file));
       const versionRow = yield* Effect.orDie(Schema.encodeEffect(FileSnapshot)(snapshot));
-      // a single batch, so a file never exists without its first version
-      yield* client
-        .batch([
+      // a single batch, so a file never exists without its first version; a taken id is a defect
+      yield* Effect.catch(
+        client.batch([
           client`INSERT INTO files ${client.insert([fileRow])}`,
           client`INSERT INTO file_versions ${client.insert([versionRow])}`,
-        ])
-        .pipe(
-          // another file holds the path, or the backend failed; a taken id is a defect
-          Effect.catch((cause) =>
-            fileAt(path).pipe(
-              Effect.flatMap(() => Effect.fail(new FileExistsError({ path }))),
-              Effect.catchTag("FileMissingError", () => Effect.die(cause)),
-            ),
-          ),
-        );
+        ]),
+        pathTaken(path),
+      );
       return { file, version: new FileVersion(snapshot) };
     });
 
@@ -257,20 +245,15 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
           client`INSERT INTO files ${client.insert([fileRow])}
             ON CONFLICT (wsId, path) WHERE deletedAt IS NULL DO NOTHING`,
           client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
-            SELECT ${versionId}, f.id, ${nextSeqOf(client`f.id`)}, ${fileRow.createdAt}, ${content}
-            FROM files f WHERE f.wsId = ${wsId} AND f.path = ${path} AND f.deletedAt IS NULL`,
-          client`DELETE FROM file_drafts WHERE fileId = (
-            SELECT id FROM files WHERE wsId = ${wsId} AND path = ${path} AND deletedAt IS NULL
-          )`,
+            SELECT ${versionId}, id, ${nextSeqOf(client`files.id`)}, ${fileRow.createdAt}, ${content}
+            FROM files WHERE ${existingAtPath(wsId, path)}`,
+          client`DELETE FROM file_drafts
+            WHERE fileId = (SELECT id FROM files WHERE ${existingAtPath(wsId, path)})`,
         ]),
       );
       // the batch wrote both rows, so a missing one is a defect
-      const file = yield* Effect.catchTag(fileAt(path), "FileMissingError", Effect.die);
-      const version = yield* Effect.catchTags(
-        findVersion({ versionId }),
-        { NoSuchElementError: Effect.die },
-        Effect.die,
-      );
+      const file = yield* Effect.orDie(fileAt(path));
+      const version = yield* Effect.orDie(findVersion({ versionId }));
       return { file, version, created: file.id === candidate.id };
     });
 
@@ -278,10 +261,9 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
     Effect.gen(function* () {
       yield* fileById(fileId);
       if (versionId === undefined) return yield* latestSnapshot(fileId);
-      return yield* Effect.catchTags(
+      return yield* required(
         findSnapshot({ fileId, versionId }),
-        { NoSuchElementError: () => Effect.fail(new FileMissingError({ fileId, versionId })) },
-        Effect.die,
+        () => new FileMissingError({ fileId, versionId }),
       );
     });
 
@@ -356,15 +338,7 @@ export function layerFilesD1(client: D1Client.D1Client): Layer.Layer<Files> {
     Effect.gen(function* () {
       yield* checkPath(path);
       const { wsId } = yield* WorkspaceId;
-      const row = yield* updatePath({ wsId, fileId, path }).pipe(
-        // another file holds the path, or the backend failed
-        Effect.catch((cause) =>
-          fileAt(path).pipe(
-            Effect.flatMap(() => Effect.fail(new FileExistsError({ path }))),
-            Effect.catchTag("FileMissingError", () => Effect.die(cause)),
-          ),
-        ),
-      );
+      const row = yield* updatePath({ wsId, fileId, path }).pipe(Effect.catch(pathTaken(path)));
       if (Option.isNone(row)) return yield* Effect.fail(new FileMissingError({ fileId }));
       return row.value;
     });
