@@ -7,17 +7,20 @@ command -v parfit >/dev/null 2>&1 || exit 0
 # With file arguments, as from lint-staged, reflow those files alone.
 if [ "$#" -gt 0 ]; then
   exec parfit -w 100 "$@" \
+    --exclude 'worker-configuration.d.ts' \
     --skip '^\s*//\s*oxlint-disable' \
     --skip '^\s*(?://|\*|#)\s*TODO\b' \
     --skip '^\s*(?://|\*|#)\s*parfit-ignore\s*$'
 fi
 
-# The -r walk respects .gitignore, so dist/, tmp/ and crates/*/pkg drop out of the roots unlisted.
-# Verbatim: oxlint suppression lines, TODO lines so neighbouring comments don't merge into them, and
-# parfit-ignore directives above blocks like the KV key layout tables.
+# The -r walk respects .gitignore, so dist/, tmp/ and crates/*/pkg drop out of the roots unlisted;
+# the generated worker types are committed, so they are excluded by name. Verbatim: oxlint
+# suppression lines, TODO lines so neighbouring comments don't merge into them, and parfit-ignore
+# directives above blocks like the KV key layout tables.
 parfit -w 100 \
   -r packages/core packages/worker packages/dbctl crates docs scripts \
   --include '*.{ts,tsx,js,jsx,rs,md,sh}' \
+  --exclude 'worker-configuration.d.ts' \
   --skip '^\s*//\s*oxlint-disable' \
   --skip '^\s*(?://|\*|#)\s*TODO\b' \
   --skip '^\s*(?://|\*|#)\s*parfit-ignore\s*$'
