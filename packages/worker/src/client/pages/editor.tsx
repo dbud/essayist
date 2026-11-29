@@ -32,6 +32,8 @@ void boot<EditorData>(({ data, preferences, state }) => {
           fileTrees.current.value?.pathOf(selection?.fileId ?? null) ?? null,
         ),
         query: { version: version && version.id !== latest?.id ? String(version.seq) : null },
+        key:
+          selection === null ? "" : `${selection.wsId}:${selection.fileId}:${selection.versionId}`,
       };
     }),
     (url) => {

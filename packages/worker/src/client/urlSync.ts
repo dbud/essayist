@@ -7,6 +7,8 @@ export type QueryRecord = Record<string, QueryValue>;
 export interface UrlState {
   readonly path?: string;
   readonly query: QueryRecord;
+  // the identity of what the URL shows: a new one pushes a history entry, the same one replaces
+  readonly key: string;
 }
 
 export interface UrlTarget {
@@ -48,35 +50,35 @@ function compose(href: string, { path, query }: UrlState): string {
 }
 
 /**
- * Keeps the state and the URL synchronized: state changes push a history entry (the very first
- * divergence replaces, covering an SSR-boot correction); pops hand the URL back to onPop, which
- * decides how it lands in the domain. Returns a teardown. Browser only; construct it from the
- * client boot.
+ * Keeps the state and the URL synchronized; it starts from the key the page loaded with, so a
+ * correction right after boot replaces too. Pops hand the URL back to onPop, which decides how it
+ * lands in the domain. Returns a teardown. Browser only; construct it from the client boot.
  */
 export function setupUrlSync(
   state: ReadonlySignal<UrlState>,
   onPop: (url: URL) => void,
   target: UrlTarget = browserTarget,
 ): () => void {
-  let first = true;
+  let lastKey = state.peek().key;
 
-  const disposeEffect = effect(() => {
-    const replace = first;
-    first = false;
-    const current = target.href;
-    const next = compose(current, state.value);
-    if (next === current) return;
-    if (replace) target.replace(next);
-    else target.push(next);
-  });
-
-  const disposePop = target.onPop(() => {
-    const url = new URL(target.href);
-    batch(() => onPop(url));
-  });
+  const disposers = [
+    effect(() => {
+      const { key } = state.value;
+      const replace = key === lastKey;
+      lastKey = key;
+      const current = target.href;
+      const next = compose(current, state.value);
+      if (next === current) return;
+      if (replace) target.replace(next);
+      else target.push(next);
+    }),
+    target.onPop(() => {
+      const url = new URL(target.href);
+      batch(() => onPop(url));
+    }),
+  ];
 
   return () => {
-    disposePop();
-    disposeEffect();
+    for (const dispose of disposers) dispose();
   };
 }

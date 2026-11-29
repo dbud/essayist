@@ -28,10 +28,10 @@ function popInto(record: { value: QueryRecord }) {
   };
 }
 
-/** Sync a query record alone, leaving the path to the page. */
+/** Sync a query record alone, leaving the path to the page; every new record is a new entry. */
 function syncQuery(record: { value: QueryRecord }) {
   return setupUrlSync(
-    computed((): UrlState => ({ query: record.value })),
+    computed((): UrlState => ({ query: record.value, key: JSON.stringify(record.value) })),
     popInto(record),
     urlTarget(),
   );
@@ -109,16 +109,33 @@ test("keys absent from the record are not owned and stay", () => {
 
 test("owns the path when the state gives one", () => {
   resetPath("/editor?utm=1");
-  const state = signal<UrlState>({ path: "/editor/demo/essay.md", query: { version: null } });
+  const state = signal<UrlState>({
+    path: "/editor/demo/essay.md",
+    query: { version: null },
+    key: "essay",
+  });
   const popped: string[] = [];
   const sync = setupUrlSync(state, (url) => popped.push(url.pathname), urlTarget());
   expect(location.pathname).toBe("/editor/demo/essay.md");
   expect(search()).toBe("?utm=1");
-  state.value = { path: "/editor/demo/notes/a%20b.md", query: { version: "2" } };
+  state.value = { path: "/editor/demo/notes/a%20b.md", query: { version: "2" }, key: "notes" };
   expect(location.pathname).toBe("/editor/demo/notes/a%20b.md");
   expect(search()).toBe("?utm=1&version=2");
   history.replaceState(null, "", "/editor/demo/essay.md");
   pop();
   expect(popped).toEqual(["/editor/demo/essay.md"]);
+  sync();
+});
+
+test("a change that keeps the key replaces the entry, a new key pushes", () => {
+  resetPath("/editor/demo/essay.md");
+  const state = signal<UrlState>({ path: "/editor/demo/essay.md", query: {}, key: "a" });
+  const sync = setupUrlSync(state, () => {}, urlTarget());
+  const entries = history.length;
+  state.value = { path: "/editor/demo/drafts/essay.md", query: {}, key: "a" };
+  expect(location.pathname).toBe("/editor/demo/drafts/essay.md");
+  expect(history.length).toBe(entries);
+  state.value = { path: "/editor/demo/notes.md", query: {}, key: "b" };
+  expect(history.length).toBe(entries + 1);
   sync();
 });
