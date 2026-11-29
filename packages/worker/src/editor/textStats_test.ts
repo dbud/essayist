@@ -21,7 +21,7 @@ import {
   editorStateCharCountWithSpaces,
   editorStateWordCount,
   wordCountFold,
-} from "#/utils/textStats.ts";
+} from "#/editor/textStats.ts";
 
 function createEditor(): LexicalEditor {
   return buildEditorFromExtensions({

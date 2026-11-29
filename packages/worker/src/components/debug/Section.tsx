@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 
 import Collapsible from "#/components/ui/Collapsible.tsx";
 import Melt from "#/components/ui/Melt.tsx";
-import { usePersistentSignal } from "#/utils/persistentSignal.ts";
+import { usePersistentSignal } from "#/signals/persistentSignal.ts";
 
 interface SectionProps {
   title: string;

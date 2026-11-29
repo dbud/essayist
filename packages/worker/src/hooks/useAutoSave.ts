@@ -2,7 +2,7 @@ import { useEffect } from "preact/hooks";
 
 import type { FileContent } from "#/models/fileContent.ts";
 import { usePreferences } from "#/models/preferences.ts";
-import { debouncedEffect } from "#/utils/debouncedEffect.ts";
+import { debouncedEffect } from "#/signals/debouncedEffect.ts";
 
 /**
  * Saves the file's pending content once the edits settle, and on the way out: when the page is

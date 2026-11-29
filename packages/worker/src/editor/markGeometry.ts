@@ -2,9 +2,9 @@ import { $isMarkNode } from "@lexical/mark";
 import type { LexicalEditor, NodeKey } from "lexical";
 import { $getNodeByKey, $getRoot } from "lexical";
 
+import { editorStateToMarkdown } from "#/editor/markdown.ts";
 import type { MeasuredBlock } from "#/geometry/layout.ts";
 import type { Mark } from "#/models/resolvedMarks.ts";
-import { editorStateToMarkdown } from "#/utils/markdown.ts";
 
 import { $badgeBlockOf, $marginBlockOf } from "./blocks.ts";
 import { textPointTop, type MeasureContext } from "./domMeasure.ts";

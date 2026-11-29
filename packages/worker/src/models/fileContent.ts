@@ -1,9 +1,9 @@
 import { computed, createModel, signal } from "@preact/signals";
 import type { EditorState } from "lexical";
 
+import { editorStateToMarkdown, markdownToEditorState } from "#/editor/markdown.ts";
 import createAsyncState from "#/models/utils/asyncState.ts";
 import { getJson, postJson, putJson } from "#/models/utils/http.ts";
-import { editorStateToMarkdown, markdownToEditorState } from "#/utils/markdown.ts";
 
 import type { FileContentData, FileDraftData, FileSnapshotData } from "./fileContent.data.ts";
 import type { VersionKey } from "./fileSelection.ts";
