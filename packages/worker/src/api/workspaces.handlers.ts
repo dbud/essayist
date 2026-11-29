@@ -1,7 +1,5 @@
 import {
   type AuthStore,
-  type ConfigInvalidError,
-  type ConfigMissingError,
   type DraftStaleError,
   type FileExistsError,
   type FilePathError,
@@ -84,7 +82,7 @@ export const workspaceHandlers = HttpApiBuilder.group(
       Effect.fail(new ApiBadRequest({ message: error.message }));
     const conflict = (error: DraftStaleError | FileExistsError) =>
       Effect.fail(new ApiConflict({ message: error.message }));
-    const unresolved = (error: ConfigMissingError | ConfigInvalidError) =>
+    const failure = (error: { readonly message: string }) =>
       Effect.fail(new ApiFailure({ message: error.message }));
 
     return handlers.handleAll({
@@ -216,12 +214,16 @@ export const workspaceHandlers = HttpApiBuilder.group(
           const { user, sessionId } = yield* UserSession;
           const { wsId, docId, name } = req.payload;
           yield* requireAccess(wsId, user.id);
-          return yield* importGoogleDocFile({
-            sessionId,
-            wsId,
-            docId,
-            name,
-          }).pipe(Effect.provide(stores));
+          return yield* importGoogleDocFile({ sessionId, wsId, docId, name }).pipe(
+            Effect.provide(stores),
+            Effect.catchTags({
+              // the client asks for a fresh sign-in, so a single prompt covers every document
+              GoogleSignInError: () => Effect.fail(new HttpApiError.Unauthorized({})),
+              GoogleNotConfiguredError: failure,
+              GoogleDriveError: failure,
+              FileTooLargeError: tooLarge,
+            }),
+          );
         }),
       getReviewRuns: (req) =>
         Effect.gen(function* () {
@@ -249,7 +251,7 @@ export const workspaceHandlers = HttpApiBuilder.group(
           // catches a concurrent start
           yield* requireNoRunningReview(fileId);
           const pass = yield* resolveActiveReviewPass.pipe(
-            Effect.catchTags({ ConfigMissingError: unresolved, ConfigInvalidError: unresolved }),
+            Effect.catchTags({ ConfigMissingError: failure, ConfigInvalidError: failure }),
           );
           if (Option.isNone(pass)) {
             return yield* Effect.fail(
