@@ -1,16 +1,16 @@
 import { computed, createModel, effect, type ReadonlySignal, signal } from "@preact/signals";
 
 import { PENDING_VERSION_ID } from "./fileContent.ts";
+import type { FileReviewData } from "./fileReview.data.ts";
 import { type FileReview, FileReviewModel } from "./fileReview.ts";
 import { FileKey, type FileSelection } from "./fileSelection.ts";
-import type { LatestReviewData } from "./marks.data.ts";
 import type { ReviewRuns } from "./reviewRuns.ts";
 
 export const FileReviewByKeyModel = createModel(
   (
     selected: ReadonlySignal<FileSelection | null>,
     reviewRuns: ReadonlySignal<Pick<ReviewRuns, "active"> | null>,
-    data?: LatestReviewData,
+    data?: FileReviewData,
   ) => {
     // file key -> version id -> review
     const reviews = signal(new Map<string, Map<string, FileReview>>());

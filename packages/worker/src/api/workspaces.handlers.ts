@@ -24,9 +24,9 @@ import { UserSession } from "#/api/sessionMiddleware.ts";
 import type { GoogleConfig } from "#/env.ts";
 import { importGoogleDocFile } from "#/google/docsImport.ts";
 import { fileContentLoader } from "#/models/fileContent.loader.ts";
+import { fileReviewLoader } from "#/models/fileReview.loader.ts";
 import { fileTreeLoader } from "#/models/fileTree.loader.ts";
 import { fileVersionsLoader } from "#/models/fileVersions.loader.ts";
-import { latestReviewLoader } from "#/models/latestReview.loader.ts";
 import { reviewRunsLoader } from "#/models/reviewRuns.loader.ts";
 import { workspacesLoader } from "#/models/workspaces.loader.ts";
 import { RunDrivers } from "#/reviews/runDrivers.ts";
@@ -246,12 +246,12 @@ export const workspaceHandlers = HttpApiBuilder.group(
           yield* requireAccess(wsId, user.id);
           return yield* reviewRunsLoader(wsId, fileId).pipe(Effect.provide(stores));
         }),
-      getLatestReview: (req) =>
+      getFileReview: (req) =>
         Effect.gen(function* () {
           const { user } = yield* UserSession;
           const { wsId, fileId, versionId } = req.query;
           yield* requireAccess(wsId, user.id);
-          return yield* latestReviewLoader(wsId, fileId, versionId).pipe(
+          return yield* fileReviewLoader(wsId, fileId, versionId).pipe(
             Effect.provide(stores),
             Effect.catchTag("FileMissingError", notFound),
           );

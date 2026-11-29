@@ -2,9 +2,9 @@ import type { FileMissingError, Files, Marks, ReviewRuns } from "@essayist/core"
 import { Effect } from "effect";
 
 import { fileContentLoader } from "./fileContent.loader.ts";
+import { fileReviewLoader } from "./fileReview.loader.ts";
 import { fileVersionsLoader } from "./fileVersions.loader.ts";
 import type { FileViewData } from "./fileView.data.ts";
-import { latestReviewLoader } from "./latestReview.loader.ts";
 
 export function fileViewLoader(
   wsId: string,
@@ -14,7 +14,7 @@ export function fileViewLoader(
   return Effect.gen(function* () {
     const content = yield* fileContentLoader(wsId, fileId, versionId ?? undefined);
     const versions = yield* fileVersionsLoader(wsId, fileId);
-    const review = yield* latestReviewLoader(wsId, fileId, content.version.id);
+    const review = yield* fileReviewLoader(wsId, fileId, content.version.id);
     return { content, versions, review };
   });
 }

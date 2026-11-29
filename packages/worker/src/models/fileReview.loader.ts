@@ -8,17 +8,17 @@ import {
 } from "@essayist/core";
 import { Effect } from "effect";
 
-import type { LatestReviewData } from "./marks.data.ts";
+import type { FileReviewData } from "./fileReview.data.ts";
 
 /**
  * The review a version of a file shows: the latest at or before it, so a version saved after a
  * review shows that review. The latest version when none is given.
  */
-export function latestReviewLoader(
+export function fileReviewLoader(
   wsId: string,
   fileId: string,
   versionId?: string,
-): Effect.Effect<typeof LatestReviewData.Type, FileMissingError, Files | Marks | ReviewRuns> {
+): Effect.Effect<typeof FileReviewData.Type, FileMissingError, Files | Marks | ReviewRuns> {
   return Effect.gen(function* () {
     const files = yield* Files;
     const versions = yield* files.versions(fileId);

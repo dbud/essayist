@@ -3,9 +3,9 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 import { FileContentData, FileWriteData } from "#/models/fileContent.data.ts";
+import { FileReviewData } from "#/models/fileReview.data.ts";
 import { FileTreeData } from "#/models/fileTree.data.ts";
 import { FileVersionsData } from "#/models/fileVersions.data.ts";
-import { LatestReviewData } from "#/models/marks.data.ts";
 import { ReviewRunsData } from "#/models/reviewRuns.data.ts";
 import { WorkspacesData } from "#/models/workspaces.data.ts";
 
@@ -157,9 +157,9 @@ const getReviewRuns = HttpApiEndpoint.get("getReviewRuns", "/workspaces/review-r
 
 const accepted = <S extends Schema.Top>(schema: S) => HttpApiSchema.status(202)(schema);
 
-const getLatestReview = HttpApiEndpoint.get("getLatestReview", "/workspaces/files/review", {
+const getFileReview = HttpApiEndpoint.get("getFileReview", "/workspaces/files/review", {
   query: ContentQuery,
-  success: LatestReviewData,
+  success: FileReviewData,
   error: [HttpApiError.Forbidden, HttpApiError.NotFound],
 });
 
@@ -186,6 +186,6 @@ export const workspaceGroup = HttpApiGroup.make("workspaces")
   .add(upsertFile)
   .add(importGoogleDoc)
   .add(getReviewRuns)
-  .add(getLatestReview)
+  .add(getFileReview)
   .add(startReview)
   .middleware(SessionMiddleware);
