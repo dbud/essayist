@@ -12,8 +12,10 @@ import { getValidAccessToken } from "#/auth/token.ts";
 import { GoogleConfig } from "#/env.ts";
 import type { PickerConfig } from "#/pages/import/googleDocs/data.ts";
 
-/** The picker session cannot be resolved; `signInFixable` says whether the sign-in flow can repair
-/** it. */
+/**
+ * The picker session cannot be resolved; `signInFixable` says whether the sign-in flow can repair
+ * it.
+ */
 export class PickerConfigError extends Schema.TaggedError<PickerConfigError>()(
   "PickerConfigError",
   { reason: Schema.String, signInFixable: Schema.Boolean },
