@@ -22,9 +22,9 @@ import {
 import { Effect, Option } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { importGoogleDocFile } from "#/api/googleDocs.ts";
 import { UserSession } from "#/api/sessionMiddleware.ts";
 import type { GoogleConfig } from "#/env.ts";
+import { importGoogleDocFile } from "#/google/docsImport.ts";
 import { fileContentLoader } from "#/models/fileContent.loader.ts";
 import { fileTreeLoader } from "#/models/fileTree.loader.ts";
 import { fileVersionsLoader } from "#/models/fileVersions.loader.ts";

@@ -11,7 +11,7 @@ import { HttpApiError } from "effect/http-api";
 import { ApiFailure, ApiTooLarge } from "#/api/errors.ts";
 import { getValidAccessToken } from "#/auth/token.ts";
 import { GoogleConfig } from "#/env.ts";
-import { exportDocAsMarkdown, sanitizeDocTitle } from "#/utils/googleDrive.ts";
+import { exportDocAsMarkdown, sanitizeDocTitle } from "#/google/drive.ts";
 
 const unconfiguredMessage =
   "Google Docs import is not configured; set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET";
