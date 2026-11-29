@@ -4,9 +4,9 @@ import { test } from "vitest";
 
 import { type ModelCallRecord } from "#/model/service.ts";
 import { createStubModelClient } from "#/model/stub.ts";
-import { AnalysisSchema } from "#/reviews/steps/analyze.ts";
-import { ProposedMarksSchema } from "#/reviews/steps/mark.ts";
-import { StepSummarySchema } from "#/reviews/steps/synthesize.ts";
+import { AnalysisSchema } from "#/reviews/pipeline/steps/analyze.ts";
+import { ProposedMarksSchema } from "#/reviews/pipeline/steps/mark.ts";
+import { StepSummarySchema } from "#/reviews/pipeline/steps/synthesize.ts";
 
 const ESSAY = [
   "On Writing Roughly",

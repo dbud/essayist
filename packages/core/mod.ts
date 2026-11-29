@@ -6,7 +6,7 @@ export {
   resolveActiveReviewPass,
   resolveReviewPass,
   resolveReviewPassById,
-} from "#/config/resolve.ts";
+} from "#/reviews/pipeline/resolve.ts";
 export { DEFAULT_REVIEW_PASS_ID, seedDefaultConfig } from "#/config/defaults.ts";
 export { ReviewConfig } from "#/config/service.ts";
 export { extractVariables } from "#/config/template.ts";
@@ -54,12 +54,12 @@ export { resolveMarks } from "#/marks/resolver.ts";
 export type { ModelCallRecord } from "#/model/service.ts";
 export { ModelClient, StructuredParseError } from "#/model/service.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
-export { buildReviewGraph } from "#/reviews/build_graph.ts";
-export { agentflowDefinition } from "#/reviews/agentflow.ts";
-export type { ReviewObserver } from "#/reviews/observer/types.ts";
-export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/runner.ts";
-export { driveReviewRun, type DriveServices } from "#/reviews/drive.ts";
-export { ReviewPacing } from "#/reviews/pacing.ts";
+export { buildReviewGraph } from "#/reviews/pipeline/build_graph.ts";
+export { agentflowDefinition } from "#/reviews/pipeline/agentflow.ts";
+export type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
+export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/pipeline/runner.ts";
+export { driveReviewRun, type DriveServices } from "#/reviews/pipeline/drive.ts";
+export { ReviewPacing } from "#/reviews/pipeline/pacing.ts";
 export type { ProgressFeed } from "#/reviews/progress.ts";
 export { feedTraceEvent, ReviewProgress } from "#/reviews/progress.ts";
 export { loadProgressFeed } from "#/reviews/progress_feed.ts";

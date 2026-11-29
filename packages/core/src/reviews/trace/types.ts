@@ -1,8 +1,8 @@
 import { Schema, Tuple } from "effect";
 
-import { ReviewNodeEvent } from "#/reviews/graph.ts";
-import { AnalysisSchema } from "#/reviews/steps/analyze.ts";
-import { MarkProposalSchema } from "#/reviews/steps/mark.ts";
+import { ReviewNodeEvent } from "#/reviews/pipeline/graph.ts";
+import { AnalysisSchema } from "#/reviews/pipeline/steps/analyze.ts";
+import { MarkProposalSchema } from "#/reviews/pipeline/steps/mark.ts";
 import { FailedMarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
 
 const Artifact = Schema.Union([

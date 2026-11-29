@@ -3,10 +3,10 @@ import { Effect, Option } from "effect";
 import { test } from "vitest";
 
 import { testLayerD1 } from "#/d1/testing.ts";
+import { resolveActiveReviewPass } from "#/reviews/pipeline/resolve.ts";
 
 import { layerReviewConfigD1 } from "./config_d1.ts";
 import { DEFAULT_REVIEW_PASS_ID, seedDefaultConfig } from "./defaults.ts";
-import { resolveActiveReviewPass } from "./resolve.ts";
 import { ReviewConfig } from "./service.ts";
 import { category } from "./testing.ts";
 

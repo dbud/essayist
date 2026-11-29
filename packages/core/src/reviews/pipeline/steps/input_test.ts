@@ -3,7 +3,7 @@ import { test } from "vitest";
 
 import type { ResolvedPrompts } from "#/config/types.ts";
 import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/graph.ts";
+import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
 import type { FailedMarkAttempt } from "#/reviews/types.ts";
 
 import { composeCallInput, composeRepairInput } from "./input.ts";

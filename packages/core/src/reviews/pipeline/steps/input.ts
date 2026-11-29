@@ -3,7 +3,7 @@ import { Option } from "effect";
 import { renderTemplate } from "#/config/template.ts";
 import type { Category, ResolvedPrompts } from "#/config/types.ts";
 import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/graph.ts";
+import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
 import type { FailedMarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
 import { bulletList, joinBlocks, joinLines, listOf, section } from "#/text/markdown.ts";
 

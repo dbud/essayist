@@ -2,7 +2,7 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { FlowEvent, NodeKind } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/graph.ts";
+import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
 
 import type { TraceEvent } from "./types.ts";
 import { groupTraceNodes } from "./view.ts";

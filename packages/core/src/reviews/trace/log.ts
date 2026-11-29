@@ -1,7 +1,7 @@
 import { unreachable } from "@std/assert";
 import { Effect } from "effect";
 
-import type { ReviewNodeEvent } from "#/reviews/graph.ts";
+import type { ReviewNodeEvent } from "#/reviews/pipeline/graph.ts";
 
 import type { TraceEvent } from "./types.ts";
 

@@ -1,14 +1,14 @@
 import { Effect, Result } from "effect";
 
-import { resolveReviewPassById } from "#/config/resolve.ts";
 import type { ReviewConfig } from "#/config/service.ts";
 import type { Files } from "#/files/service.ts";
 import type { Marks } from "#/marks/service.ts";
 import type { ModelClient } from "#/model/service.ts";
-import { tolerate } from "#/reviews/observer/tolerate.ts";
-import type { ReviewObserver } from "#/reviews/observer/types.ts";
-import type { ReviewPacing } from "#/reviews/pacing.ts";
-import { resumeReviewRun } from "#/reviews/runner.ts";
+import { tolerate } from "#/reviews/pipeline/observer/tolerate.ts";
+import type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
+import type { ReviewPacing } from "#/reviews/pipeline/pacing.ts";
+import { resolveReviewPassById } from "#/reviews/pipeline/resolve.ts";
+import { resumeReviewRun } from "#/reviews/pipeline/runner.ts";
 import { ReviewRuns } from "#/reviews/service.ts";
 import type { TraceEvents } from "#/reviews/trace/service.ts";
 import type { RunRef } from "#/reviews/types.ts";

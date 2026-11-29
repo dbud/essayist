@@ -6,8 +6,8 @@ import type { FileMissingError } from "#/files/types.ts";
 import type { NodeRunner } from "#/flow/types.ts";
 import { Marks } from "#/marks/service.ts";
 import type { ModelClient } from "#/model/service.ts";
-import { callStructured } from "#/reviews/call.ts";
-import type { ReviewTypes } from "#/reviews/graph.ts";
+import { callStructured } from "#/reviews/pipeline/call.ts";
+import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
 import type { MarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 

@@ -2,10 +2,8 @@
 
 import { Effect, Option, Schema } from "effect";
 
-import { renderCategories } from "#/reviews/steps/input.ts";
-
-import { ReviewConfig } from "./service.ts";
-import { renderTemplate } from "./template.ts";
+import { ReviewConfig } from "#/config/service.ts";
+import { renderTemplate } from "#/config/template.ts";
 import {
   type Category,
   ConfigMissingError,
@@ -14,7 +12,8 @@ import {
   type ResolvedReviewUnit,
   type ReviewPass,
   type ReviewUnit,
-} from "./types.ts";
+} from "#/config/types.ts";
+import { renderCategories } from "#/reviews/pipeline/steps/input.ts";
 
 /** Resolution fails on a structurally invalid pass. */
 export class ConfigInvalidError extends Schema.TaggedError<ConfigInvalidError>()(

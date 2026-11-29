@@ -15,8 +15,8 @@ import {
   type ReviewServices,
   type ReviewTypes,
   reviewRunners,
-} from "#/reviews/graph.ts";
-import type { MarkContext } from "#/reviews/steps/mark.ts";
+} from "#/reviews/pipeline/graph.ts";
+import type { MarkContext } from "#/reviews/pipeline/steps/mark.ts";
 import { openReviewDatabase, reviewedFile } from "#/reviews/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 

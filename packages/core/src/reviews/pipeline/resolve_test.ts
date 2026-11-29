@@ -3,12 +3,12 @@ import { Effect, Option, Result } from "effect";
 import { test } from "vitest";
 
 import { layerReviewConfigD1 } from "#/config/config_d1.ts";
+import { ReviewConfig } from "#/config/service.ts";
 import { category, reviewPass } from "#/config/testing.ts";
+import { ConfigMissingError, ModelPool, Prompt, type ResolvedReviewPass } from "#/config/types.ts";
 import { testLayerD1 } from "#/d1/testing.ts";
 
 import { ConfigInvalidError, resolveActiveReviewPass } from "./resolve.ts";
-import { ReviewConfig } from "./service.ts";
-import { ConfigMissingError, ModelPool, Prompt, type ResolvedReviewPass } from "./types.ts";
 
 /** Run a resolution against a seeded or empty ephemeral store; returns the
  * program's exit for failure assertions. */
