@@ -13,6 +13,6 @@
     "target": "es2024",
     "tsBuildInfoFile": "node_modules/.cache/tsc/app.tsbuildinfo"
   },
-  "exclude": ["src/diff/diff_wasm_glue.ts", "src/diff/diff_wasm_test.ts"],
+  "exclude": ["src/text/diff_wasm_glue.ts", "src/text/diff_wasm_test.ts"],
   "include": ["migrations", "mod.ts", "src", "vitest.config.ts"]
 }

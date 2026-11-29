@@ -4,7 +4,7 @@ import { SqlSchema } from "effect/sql";
 
 import { Files } from "#/files/service.ts";
 import { Ids } from "#/idsRef.ts";
-import { TokenizedText } from "#/marks/tokenized.ts";
+import { TokenizedText } from "#/text/tokenized.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { type MarkInput, Marks } from "./service.ts";

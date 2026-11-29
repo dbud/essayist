@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { TokenizedText, tokenDiceSimilarity, wordTokens } from "./tokenized.ts";
 
 // Benchmarks the wTexts allocation inside the window pass of TokenizedText.findFuzzyInTokenWindow.
-// Run with: vitest bench src/marks/tokenized.bench.ts (ignored by the regular test run).
+// Run with: vitest bench src/text/tokenized.bench.ts (ignored by the regular test run).
 
 const WORDS = [
   "the",

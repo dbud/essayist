@@ -1,7 +1,7 @@
-import { computeDiff, type DiffHunk } from "#/diff/diff.ts";
+import { computeDiff, type DiffHunk } from "#/text/diff.ts";
+import { TokenizedText, wordTokens } from "#/text/tokenized.ts";
 
 import { trimContextSeparators, wordEdges } from "./context.ts";
-import { TokenizedText, wordTokens } from "./tokenized.ts";
 import type { Mark } from "./types.ts";
 
 /** Default fuzzy threshold for matching context (Phase 2). */
