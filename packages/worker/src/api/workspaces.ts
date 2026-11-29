@@ -1,4 +1,4 @@
-import { FileDraft, FileVersion, ReviewRun, Workspace } from "@essayist/core";
+import { File, FileDraft, FileVersion, ReviewRun, Workspace } from "@essayist/core";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
@@ -56,6 +56,15 @@ const selectFile = HttpApiEndpoint.patch("selectFile", "/workspaces/files", {
 const removeFile = HttpApiEndpoint.delete("removeFile", "/workspaces/files", {
   query: FileRef,
   error: [HttpApiError.Forbidden, HttpApiError.NotFound, ApiConflict],
+});
+
+const RenamePayload = Schema.Struct({ ...FileRef.fields, path: Schema.NonEmptyString });
+
+// Allowed during a review, which reads the file by id.
+const renameFile = HttpApiEndpoint.put("renameFile", "/workspaces/files/path", {
+  payload: RenamePayload,
+  success: File.json,
+  error: [HttpApiError.Forbidden, HttpApiError.NotFound, ApiBadRequest, ApiConflict],
 });
 
 const ContentQuery = Schema.Struct({
@@ -168,6 +177,7 @@ export const workspaceGroup = HttpApiGroup.make("workspaces")
   .add(getFiles)
   .add(selectFile)
   .add(removeFile)
+  .add(renameFile)
   .add(getFileContent)
   .add(getFileVersions)
   .add(saveFileDraft)

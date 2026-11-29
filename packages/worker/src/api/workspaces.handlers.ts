@@ -139,6 +139,20 @@ export const workspaceHandlers = HttpApiBuilder.group(
           Effect.provide(stores),
           Effect.catchTag("FileMissingError", notFound),
         ),
+      renameFile: (req) =>
+        Effect.gen(function* () {
+          const { user } = yield* UserSession;
+          const { wsId, fileId, path } = req.payload;
+          yield* requireAccess(wsId, user.id);
+          return yield* files.rename(fileId, path);
+        }).pipe(
+          Effect.provideService(WorkspaceId, { wsId: req.payload.wsId }),
+          Effect.catchTags({
+            FileMissingError: notFound,
+            FileExistsError: conflict,
+            FilePathError: badPath,
+          }),
+        ),
       getFileContent: (req) =>
         Effect.gen(function* () {
           const { user } = yield* UserSession;
