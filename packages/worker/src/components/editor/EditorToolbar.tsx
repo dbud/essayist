@@ -13,7 +13,7 @@ import BlockTypeSelect from "#/components/BlockTypeSelect.tsx";
 import Melt from "#/components/ui/Melt.tsx";
 import { $setBlocksType, type BlockType } from "#/editor/blockFormat.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
-import { type ToolbarDisplay, ToolbarModel } from "#/models/toolbarModel.ts";
+import { type ToolbarDisplay, ToolbarModel } from "#/models/toolbar.ts";
 import { activeEditor } from "#/signals/activeEditor.ts";
 import { getEditorSelection } from "#/signals/editorSelection.ts";
 
