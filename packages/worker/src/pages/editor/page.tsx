@@ -13,7 +13,7 @@ export default function Page() {
 
   return (
     <>
-      <div class="flex flex-1 min-h-0">
+      <div class="flex flex-1 min-h-0 overflow-clip">
         <main class="relative flex flex-1 flex-col min-h-0 @container text-ink">
           <ErrorBoundary>
             <FileEditor />
