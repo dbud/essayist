@@ -1,11 +1,25 @@
 import { captureException } from "@sentry/cloudflare";
 import { Cache, Cause, Effect, ErrorReporter, Layer, Result } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
+import { HttpApiBuilder } from "effect/http-api";
 
-import { layerApi } from "#/api/index.ts";
+import { adminMiddleware, sessionMiddleware } from "#/api/sessionMiddleware.ts";
 import type { WorkerEnv } from "#/env.ts";
 import { logLayer } from "#/log.ts";
 import { runtime, runtimeLayer } from "#/runtime.ts";
+
+import { adminHandlers } from "./admin.handlers.ts";
+import { api } from "./api.ts";
+import { userHandlers } from "./user.handlers.ts";
+import { workspaceHandlers } from "./workspaces.handlers.ts";
+
+const layerApi = HttpApiBuilder.layer(api).pipe(
+  Layer.provide(userHandlers),
+  Layer.provide(workspaceHandlers),
+  Layer.provide(adminHandlers),
+  Layer.provide(sessionMiddleware),
+  Layer.provide(adminMiddleware),
+);
 
 type RequestHandler = (request: Request) => Promise<Response>;
 

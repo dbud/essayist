@@ -2,7 +2,7 @@ import { Hono } from "hono";
 
 import { env } from "#/env.ts";
 
-import { apiHandler } from "./api/handler.ts";
+import { apiHandler } from "./api/api.handlers.ts";
 import { streamRoutes } from "./api/streams.ts";
 import { webApp } from "./app/hono.ts";
 import { scheduled } from "./scheduled.ts";
