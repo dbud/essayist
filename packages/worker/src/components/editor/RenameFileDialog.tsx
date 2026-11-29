@@ -1,7 +1,6 @@
 import { useSignal } from "@preact/signals";
-import { useLayoutEffect } from "preact/hooks";
 
-import WaveBars from "#/components/ui/WaveBars.tsx";
+import NavigationDialog from "#/components/editor/NavigationDialog.tsx";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
 interface RenameFileDialogProps {
@@ -11,92 +10,34 @@ interface RenameFileDialogProps {
 }
 
 export default function RenameFileDialog({ fileId, onClose, onRenamed }: RenameFileDialogProps) {
-  const { fileTrees } = useEditorModels();
-  const path = useSignal("");
-  const error = useSignal<string | null>(null);
-  const submitting = useSignal(false);
-  const tree = fileTrees.current.value;
+  const tree = useEditorModels().fileTrees.current.value;
   const current = tree?.pathOf(fileId) ?? null;
-  const open = current !== null;
-
-  useLayoutEffect(() => {
-    if (current === null) return;
-    path.value = current;
-    const input = document.getElementById("rename-file-path");
-    if (input instanceof HTMLInputElement) {
-      input.focus({ preventScroll: true });
-      input.select();
-    }
-  }, [fileId]);
-
-  function close(): void {
-    error.value = null;
-    onClose();
-  }
-
-  async function onSubmit(e: Event) {
-    e.preventDefault();
-    const renaming = fileId;
-    const next = path.value.trim();
-    if (tree === null || renaming === null || next === "" || submitting.value) return;
-    if (next === current) return close();
-    submitting.value = true;
-    error.value = null;
-    try {
-      await tree.rename(renaming, next);
-      close();
-      onRenamed?.();
-    } catch (err) {
-      error.value = err instanceof Error ? err.message : "Failed to rename the file";
-    } finally {
-      submitting.value = false;
-    }
-  }
+  // null until the path is edited, so the input starts from the current path
+  const edited = useSignal<string | null>(null);
+  const path = (edited.value ?? current ?? "").trim();
 
   return (
-    <form
-      class={`dropdown dropdown--detached ${open ? "is-open" : ""}`}
-      autocomplete="off"
-      onSubmit={onSubmit}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && open) {
-          e.stopPropagation();
-          close();
-        }
+    <NavigationDialog
+      open={current !== null}
+      title={<>Rename &ldquo;{current}&rdquo;</>}
+      submit={{ label: "Rename", busy: "Renaming...", disabled: path === "" }}
+      onSubmit={async () => {
+        if (tree !== null && fileId !== null && path !== current) await tree.rename(fileId, path);
       }}
+      onClose={() => {
+        edited.value = null;
+        onClose();
+      }}
+      onDone={onRenamed}
     >
-      <div class="menu">
-        <div class="form" data-stagger>
-          <div class="col-span-2">Rename &ldquo;{current}&rdquo;</div>
-          <label for="rename-file-path">Path</label>
-          <input
-            id="rename-file-path"
-            type="text"
-            autocomplete="off"
-            value={path.value}
-            onInput={(e) => (path.value = e.currentTarget.value)}
-          />
-          {/* TODO -- rethink how errors surface: dialogs, forms and toasts all differ */}
-          {error.value && (
-            <div class="col-span-2 text-[0.8rem] text-red-400" role="alert">
-              {error.value}
-            </div>
-          )}
-        </div>
-      </div>
-      <div class="flex justify-end gap-4">
-        <button type="button" class="btn btn--solid" onClick={close} disabled={submitting.value}>
-          Cancel
-        </button>
-        <button
-          type="submit"
-          class="btn btn--accent relative"
-          disabled={submitting.value || !path.value.trim()}
-        >
-          {submitting.value ? "Renaming..." : "Rename"}
-          <WaveBars fill amplitude={submitting.value ? 1 : 0} />
-        </button>
-      </div>
-    </form>
+      <label for="rename-file-path">Path</label>
+      <input
+        id="rename-file-path"
+        type="text"
+        autocomplete="off"
+        value={edited.value ?? current ?? ""}
+        onInput={(e) => (edited.value = e.currentTarget.value)}
+      />
+    </NavigationDialog>
   );
 }
