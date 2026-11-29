@@ -1,21 +1,22 @@
-import { type Signal, useSignal } from "@preact/signals";
+import { useSignal } from "@preact/signals";
 import { useLayoutEffect } from "preact/hooks";
 
 import WaveBars from "#/components/ui/WaveBars.tsx";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
 interface RenameFileDialogProps {
-  fileId: Signal<string | null>;
+  fileId: string | null;
+  onClose: () => void;
   onRenamed?: () => void;
 }
 
-export default function RenameFileDialog({ fileId, onRenamed }: RenameFileDialogProps) {
+export default function RenameFileDialog({ fileId, onClose, onRenamed }: RenameFileDialogProps) {
   const { fileTrees } = useEditorModels();
   const path = useSignal("");
   const error = useSignal<string | null>(null);
   const submitting = useSignal(false);
   const tree = fileTrees.current.value;
-  const current = tree?.pathOf(fileId.value) ?? null;
+  const current = tree?.pathOf(fileId) ?? null;
   const open = current !== null;
 
   useLayoutEffect(() => {
@@ -26,16 +27,16 @@ export default function RenameFileDialog({ fileId, onRenamed }: RenameFileDialog
       input.focus({ preventScroll: true });
       input.select();
     }
-  }, [fileId.value]);
+  }, [fileId]);
 
   function close(): void {
-    fileId.value = null;
     error.value = null;
+    onClose();
   }
 
   async function onSubmit(e: Event) {
     e.preventDefault();
-    const renaming = fileId.value;
+    const renaming = fileId;
     const next = path.value.trim();
     if (tree === null || renaming === null || next === "" || submitting.value) return;
     if (next === current) return close();

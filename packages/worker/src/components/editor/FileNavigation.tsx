@@ -62,20 +62,20 @@ interface FileNavigationProps {
   open: Signal<boolean>;
 }
 
+type Dialog =
+  | { kind: "createWorkspace" }
+  | { kind: "deleteWorkspace" }
+  | { kind: "createFile" }
+  | { kind: "renameFile"; fileId: string }
+  | { kind: "removeFile"; fileId: string };
+
 export default function FileNavigation({ open }: FileNavigationProps) {
-  const creatingWorkspace = useSignal(false);
-  const creatingFile = useSignal(false);
-  const deletingWorkspace = useSignal(false);
-  const removingFileId = useSignal<string | null>(null);
-  const renamingFileId = useSignal<string | null>(null);
+  const dialog = useSignal<Dialog | null>(null);
+  const dismiss = () => (dialog.value = null);
 
   const close = () => {
     open.value = false;
-    creatingFile.value = false;
-    creatingWorkspace.value = false;
-    deletingWorkspace.value = false;
-    removingFileId.value = null;
-    renamingFileId.value = null;
+    dismiss();
   };
 
   const ref = useClickOutside(close);
@@ -86,13 +86,8 @@ export default function FileNavigation({ open }: FileNavigationProps) {
   const selectedPath = files?.pathOf(selectedFileId) ?? null;
   const selectedWorkspace = workspaces.current.value?.name ?? null;
   const fileEntries = buildFileEntries(files?.tree.value.children ?? [], selectedFileId);
-  const showNav =
-    open.value &&
-    !creatingFile.value &&
-    !creatingWorkspace.value &&
-    !deletingWorkspace.value &&
-    removingFileId.value === null &&
-    renamingFileId.value === null;
+  const showNav = open.value && dialog.value === null;
+  const shown = dialog.value;
   const ownsSelected = workspaces.currentRole.value === "owner";
 
   const breadcrumbsTrigger = (
@@ -123,7 +118,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
           <button
             type="button"
             class="menu-btn"
-            onClick={() => (creatingFile.value = true)}
+            onClick={() => (dialog.value = { kind: "createFile" })}
             data-tooltip="Start writing from scratch"
           >
             <Plus />
@@ -144,7 +139,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
     <button
       type="button"
       class="btn btn--solid self-start"
-      onClick={() => (deletingWorkspace.value = true)}
+      onClick={() => (dialog.value = { kind: "deleteWorkspace" })}
     >
       <Trash2 />
       <span>Delete project&hellip;</span>
@@ -186,7 +181,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
                   type="button"
                   class="menu-btn menu-action"
                   aria-label={`Rename ${path}`}
-                  onClick={() => (renamingFileId.value = fileId)}
+                  onClick={() => (dialog.value = { kind: "renameFile", fileId })}
                 >
                   <Pencil />
                 </button>
@@ -194,7 +189,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
                   type="button"
                   class="menu-btn menu-action"
                   aria-label={`Remove ${path}`}
-                  onClick={() => (removingFileId.value = fileId)}
+                  onClick={() => (dialog.value = { kind: "removeFile", fileId })}
                 >
                   <Trash2 />
                 </button>
@@ -212,7 +207,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
     <button
       type="button"
       class="btn btn--solid self-start"
-      onClick={() => (creatingWorkspace.value = true)}
+      onClick={() => (dialog.value = { kind: "createWorkspace" })}
     >
       <Plus />
       <span>New project&hellip;</span>
@@ -259,11 +254,23 @@ export default function FileNavigation({ open }: FileNavigationProps) {
         {createWorkspace}
       </div>
 
-      <CreateWorkspaceDialog open={creatingWorkspace} />
-      <DeleteWorkspaceDialog open={deletingWorkspace} onDeleted={close} />
-      <RemoveFileDialog fileId={removingFileId} onRemoved={close} />
-      <RenameFileDialog fileId={renamingFileId} onRenamed={close} />
-      <CreateFileDialog open={creatingFile} onCreated={close} />
+      <CreateWorkspaceDialog open={shown?.kind === "createWorkspace"} onClose={dismiss} />
+      <DeleteWorkspaceDialog
+        open={shown?.kind === "deleteWorkspace"}
+        onClose={dismiss}
+        onDeleted={close}
+      />
+      <RemoveFileDialog
+        fileId={shown?.kind === "removeFile" ? shown.fileId : null}
+        onClose={dismiss}
+        onRemoved={close}
+      />
+      <RenameFileDialog
+        fileId={shown?.kind === "renameFile" ? shown.fileId : null}
+        onClose={dismiss}
+        onRenamed={close}
+      />
+      <CreateFileDialog open={shown?.kind === "createFile"} onClose={dismiss} onCreated={close} />
     </Melt>
   );
 }

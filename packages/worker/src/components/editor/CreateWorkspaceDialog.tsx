@@ -1,24 +1,29 @@
-import { type Signal, useSignal } from "@preact/signals";
+import { useSignal } from "@preact/signals";
 import { useLayoutEffect } from "preact/hooks";
 
 import WaveBars from "#/components/ui/WaveBars.tsx";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
 interface CreateWorkspaceDialogProps {
-  open: Signal<boolean>;
+  open: boolean;
+  onClose: () => void;
   onCreated?: () => void;
 }
 
 /** Create-form panel in the navigation melt slot: the menus yield its place while open. */
-export default function CreateWorkspaceDialog({ open, onCreated }: CreateWorkspaceDialogProps) {
+export default function CreateWorkspaceDialog({
+  open,
+  onClose,
+  onCreated,
+}: CreateWorkspaceDialogProps) {
   const { workspaces } = useEditorModels();
   const name = useSignal("");
   const error = useSignal<string | null>(null);
   const submitting = useSignal(false);
 
   useLayoutEffect(() => {
-    if (open.value) document.getElementById("create-project-name")?.focus({ preventScroll: true });
-  }, [open.value]);
+    if (open) document.getElementById("create-project-name")?.focus({ preventScroll: true });
+  }, [open]);
 
   async function onSubmit(e: Event) {
     e.preventDefault();
@@ -29,7 +34,7 @@ export default function CreateWorkspaceDialog({ open, onCreated }: CreateWorkspa
     try {
       await workspaces.create(trimmed);
       name.value = "";
-      open.value = false;
+      onClose();
       onCreated?.();
     } catch (err) {
       error.value = err instanceof Error ? err.message : "Failed to create project";
@@ -40,13 +45,13 @@ export default function CreateWorkspaceDialog({ open, onCreated }: CreateWorkspa
 
   return (
     <form
-      class={`dropdown dropdown--detached ${open.value ? "is-open" : ""}`}
+      class={`dropdown dropdown--detached ${open ? "is-open" : ""}`}
       autocomplete="off"
       onSubmit={onSubmit}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && open.value) {
+        if (e.key === "Escape" && open) {
           e.stopPropagation();
-          open.value = false;
+          onClose();
         }
       }}
     >
@@ -70,12 +75,7 @@ export default function CreateWorkspaceDialog({ open, onCreated }: CreateWorkspa
         </div>
       </div>
       <div class="flex justify-end gap-4">
-        <button
-          type="button"
-          class="btn btn--solid"
-          onClick={() => (open.value = false)}
-          disabled={submitting.value}
-        >
+        <button type="button" class="btn btn--solid" onClick={onClose} disabled={submitting.value}>
           Cancel
         </button>
         <button

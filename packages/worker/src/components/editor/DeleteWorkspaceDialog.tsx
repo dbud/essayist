@@ -1,14 +1,19 @@
-import { type Signal, useSignal } from "@preact/signals";
+import { useSignal } from "@preact/signals";
 
 import WaveBars from "#/components/ui/WaveBars.tsx";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
 interface DeleteWorkspaceDialogProps {
-  open: Signal<boolean>;
+  open: boolean;
+  onClose: () => void;
   onDeleted?: () => void;
 }
 
-export default function DeleteWorkspaceDialog({ open, onDeleted }: DeleteWorkspaceDialogProps) {
+export default function DeleteWorkspaceDialog({
+  open,
+  onClose,
+  onDeleted,
+}: DeleteWorkspaceDialogProps) {
   const { workspaces } = useEditorModels();
   const error = useSignal<string | null>(null);
   const submitting = useSignal(false);
@@ -21,7 +26,7 @@ export default function DeleteWorkspaceDialog({ open, onDeleted }: DeleteWorkspa
     error.value = null;
     try {
       await workspaces.remove(workspace.id);
-      open.value = false;
+      onClose();
       onDeleted?.();
     } catch (err) {
       error.value = err instanceof Error ? err.message : "Failed to delete project";
@@ -32,12 +37,12 @@ export default function DeleteWorkspaceDialog({ open, onDeleted }: DeleteWorkspa
 
   return (
     <form
-      class={`dropdown dropdown--detached ${open.value ? "is-open" : ""}`}
+      class={`dropdown dropdown--detached ${open ? "is-open" : ""}`}
       onSubmit={onSubmit}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && open.value) {
+        if (e.key === "Escape" && open) {
           e.stopPropagation();
-          open.value = false;
+          onClose();
         }
       }}
     >
@@ -53,12 +58,7 @@ export default function DeleteWorkspaceDialog({ open, onDeleted }: DeleteWorkspa
         </div>
       </div>
       <div class="flex justify-end gap-4">
-        <button
-          type="button"
-          class="btn btn--solid"
-          onClick={() => (open.value = false)}
-          disabled={submitting.value}
-        >
+        <button type="button" class="btn btn--solid" onClick={onClose} disabled={submitting.value}>
           Cancel
         </button>
         <button
