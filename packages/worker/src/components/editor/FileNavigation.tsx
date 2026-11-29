@@ -1,5 +1,5 @@
 import { type Signal, useSignal } from "@preact/signals";
-import { ChevronDown, ChevronRight, Plus, Slash, Trash2 } from "lucide-preact";
+import { ChevronDown, ChevronRight, Pencil, Plus, Slash, Trash2 } from "lucide-preact";
 
 import CreateFileDialog from "#/components/editor/CreateFileDialog.tsx";
 import CreateWorkspaceDialog from "#/components/editor/CreateWorkspaceDialog.tsx";
@@ -7,6 +7,7 @@ import DeleteWorkspaceDialog from "#/components/editor/DeleteWorkspaceDialog.tsx
 import FileUploader from "#/components/editor/FileUploader.tsx";
 import GoogleDocImporter from "#/components/editor/GoogleDocImporter.tsx";
 import RemoveFileDialog from "#/components/editor/RemoveFileDialog.tsx";
+import RenameFileDialog from "#/components/editor/RenameFileDialog.tsx";
 import Melt from "#/components/ui/Melt.tsx";
 import Swap from "#/components/ui/Swap.tsx";
 import WaveBars from "#/components/ui/WaveBars.tsx";
@@ -66,6 +67,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
   const creatingFile = useSignal(false);
   const deletingWorkspace = useSignal(false);
   const removingFileId = useSignal<string | null>(null);
+  const renamingFileId = useSignal<string | null>(null);
 
   const close = () => {
     open.value = false;
@@ -73,6 +75,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
     creatingWorkspace.value = false;
     deletingWorkspace.value = false;
     removingFileId.value = null;
+    renamingFileId.value = null;
   };
 
   const ref = useClickOutside(close);
@@ -88,7 +91,8 @@ export default function FileNavigation({ open }: FileNavigationProps) {
     !creatingFile.value &&
     !creatingWorkspace.value &&
     !deletingWorkspace.value &&
-    removingFileId.value === null;
+    removingFileId.value === null &&
+    renamingFileId.value === null;
   const ownsSelected = workspaces.currentRole.value === "owner";
 
   const breadcrumbsTrigger = (
@@ -181,6 +185,14 @@ export default function FileNavigation({ open }: FileNavigationProps) {
                 <button
                   type="button"
                   class="menu-btn menu-action"
+                  aria-label={`Rename ${path}`}
+                  onClick={() => (renamingFileId.value = fileId)}
+                >
+                  <Pencil />
+                </button>
+                <button
+                  type="button"
+                  class="menu-btn menu-action"
                   aria-label={`Remove ${path}`}
                   onClick={() => (removingFileId.value = fileId)}
                 >
@@ -250,6 +262,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
       <CreateWorkspaceDialog open={creatingWorkspace} />
       <DeleteWorkspaceDialog open={deletingWorkspace} onDeleted={close} />
       <RemoveFileDialog fileId={removingFileId} onRemoved={close} />
+      <RenameFileDialog fileId={renamingFileId} onRenamed={close} />
       <CreateFileDialog open={creatingFile} onCreated={close} />
     </Melt>
   );

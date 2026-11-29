@@ -4,12 +4,12 @@ import { toKebabCase } from "@std/text/to-kebab-case";
 
 import createAsyncState from "#/models/utils/asyncState.ts";
 import { BatchAuthError, type BatchResult, runBatch } from "#/models/utils/batch.ts";
-import { deleteJson, getJson, requestJson } from "#/models/utils/http.ts";
+import { deleteJson, getJson, putJson, requestJson } from "#/models/utils/http.ts";
 import type { UploadedFile } from "#/utils/fileUpload.ts";
 
 import type { FileWriteData } from "./fileContent.data.ts";
 import { PENDING_VERSION_ID } from "./fileContent.ts";
-import type { FileEntryData, FileTreeData } from "./fileTree.data";
+import type { FileData, FileEntryData, FileTreeData } from "./fileTree.data";
 
 export interface PickerDoc {
   id: string;
@@ -126,6 +126,23 @@ export const FileTreeModel = createModel((wsId: string, data?: FileTreeData) => 
     });
   }
 
+  /** Move a file to another path; a new file that was never saved only moves in the tree. */
+  async function rename(fileId: string, path: string): Promise<void> {
+    if (pending.peek().some(({ id }) => id === fileId)) {
+      if (entries.peek().some((entry) => entry.path === path && entry.id !== fileId)) {
+        throw new Error(`${path} already exists`);
+      }
+      pending.value = pending
+        .peek()
+        .map((entry) => (entry.id === fileId ? { id: fileId, path } : entry));
+      return;
+    }
+    const file = await putJson<FileData>("/api/workspaces/files/path", { wsId, fileId, path });
+    files.value = files
+      .peek()
+      .map((entry) => (entry.file.id === fileId ? { ...entry, file } : entry));
+  }
+
   function selectVersion(versionId: string): void {
     selectedVersionId.value = versionId;
   }
@@ -228,6 +245,7 @@ export const FileTreeModel = createModel((wsId: string, data?: FileTreeData) => 
     startPending,
     create,
     remove,
+    rename,
   };
 });
 

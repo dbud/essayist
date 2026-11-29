@@ -1,7 +1,10 @@
 import { File, FileVersion } from "@essayist/core";
 import { Schema } from "effect";
 
-export const FileEntryData = Schema.Struct({ file: File.json, latest: FileVersion.json });
+export const FileData = File.json;
+export type FileData = typeof FileData.Encoded;
+
+export const FileEntryData = Schema.Struct({ file: FileData, latest: FileVersion.json });
 export type FileEntryData = typeof FileEntryData.Encoded;
 
 export const FileTreeData = Schema.Struct({
