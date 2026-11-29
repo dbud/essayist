@@ -6,7 +6,7 @@
 import { User, type UserInput, Workspaces } from "@essayist/core";
 import { Effect, Option, Schema } from "effect";
 
-import type { UserData } from "#/state.ts";
+import type { UserData } from "#/app/state.ts";
 
 export const encodeUser: (user: User) => UserData = Schema.encodeSync(User.json);
 

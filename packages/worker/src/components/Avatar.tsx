@@ -1,6 +1,6 @@
 import { User as UserIcon } from "lucide-preact";
 
-import type { UserData } from "#/state.ts";
+import type { UserData } from "#/app/state.ts";
 
 interface AvatarProps {
   user: UserData;

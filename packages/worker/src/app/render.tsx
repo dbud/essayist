@@ -6,10 +6,10 @@ import { encodeUser } from "#/auth/user.ts";
 import { env } from "#/env.ts";
 import { type Preferences, preferencesFromCookie } from "#/models/preferences.ts";
 import { clientScriptUrl, styleSheetUrl } from "#/pages/meta.ts";
-import { type AppState } from "#/state.ts";
 
 import { AppProviders } from "./providers.tsx";
 import { AppStateScript, PageDataScript } from "./seeds.tsx";
+import { type AppState } from "./state.ts";
 
 export interface DocumentProps {
   readonly title: string;

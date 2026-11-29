@@ -1,3 +1,4 @@
+import type { UserData } from "#/app/state.ts";
 import { CategoriesModel } from "#/models/categories.ts";
 import { FileContentsModel } from "#/models/fileContents.ts";
 import { FileReviewByKeyModel } from "#/models/fileReviewByKey.ts";
@@ -10,7 +11,6 @@ import { ReviewRunsByKeyModel } from "#/models/reviewRunsByKey.ts";
 import { SidenotesByKeyModel } from "#/models/sidenotesByKey.ts";
 import { createModelContext } from "#/models/utils/context.ts";
 import { WorkspacesModel } from "#/models/workspaces.ts";
-import type { UserData } from "#/state.ts";
 
 import type { EditorData } from "./data.ts";
 

@@ -2,7 +2,8 @@ import { LucideProvider } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 
 import { type Preferences, PreferencesProvider } from "#/models/preferences.ts";
-import { type AppState, AppStateProvider } from "#/state.ts";
+
+import { type AppState, AppStateProvider } from "./state.ts";
 
 export function AppProviders({
   state,

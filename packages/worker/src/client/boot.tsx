@@ -5,8 +5,8 @@ import { hydrate } from "preact";
 
 import { AppProviders } from "#/app/providers.tsx";
 import { APP_STATE_SCRIPT_ID, PAGE_DATA_SCRIPT_ID } from "#/app/seeds.tsx";
+import { type AppState } from "#/app/state.ts";
 import { type Preferences, preferencesFromCookie } from "#/models/preferences.ts";
-import { type AppState } from "#/state.ts";
 
 function parseSeed<T>(id: string, fallback?: T): T {
   const text = document.getElementById(id)?.textContent;

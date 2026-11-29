@@ -1,8 +1,8 @@
 import { MoveLeft } from "lucide-preact";
 
+import { useAppState } from "#/app/state.ts";
 import AdminConfig from "#/components/admin/AdminConfig.tsx";
 import Navigation from "#/components/admin/Navigation.tsx";
-import { useAppState } from "#/state.ts";
 
 function AdminPage() {
   const { user } = useAppState();

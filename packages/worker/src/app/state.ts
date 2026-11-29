@@ -1,6 +1,6 @@
 import type { User } from "@essayist/core";
 
-import { createModelContext } from "./models/utils/context.ts";
+import { createModelContext } from "#/models/utils/context.ts";
 
 export type UserData = typeof User.json.Encoded;
 

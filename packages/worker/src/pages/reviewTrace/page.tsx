@@ -23,11 +23,11 @@ import {
 } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 
+import type { UserData } from "#/app/state.ts";
 import Navigation from "#/components/admin/Navigation.tsx";
 import MarkdownView from "#/components/MarkdownView.tsx";
 import { editorPath } from "#/pages/editor/editorPath.ts";
 import { workspaceParam } from "#/pages/editor/workspaceParam.ts";
-import type { UserData } from "#/state.ts";
 
 function statusBadge(status: ReviewRunStatus) {
   const classes =

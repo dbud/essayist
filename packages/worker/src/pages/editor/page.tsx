@@ -1,3 +1,4 @@
+import { useAppState } from "#/app/state.ts";
 import RightSidebar from "#/components/debug/RightSidebar.tsx";
 import FileEditor from "#/components/editor/FileEditor.tsx";
 import FontSelect from "#/components/editor/FontSelect.tsx";
@@ -6,7 +7,6 @@ import SettingsMenu from "#/components/settings/SettingsMenu.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
 import { Toaster } from "#/components/Toaster.tsx";
 import Tooltip from "#/components/Tooltip.tsx";
-import { useAppState } from "#/state.ts";
 
 export default function Page() {
   const { user } = useAppState();
