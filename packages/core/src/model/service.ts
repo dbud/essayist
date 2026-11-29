@@ -13,8 +13,9 @@ import { Cause, Clock, Context, Effect, Layer, Redacted, Result, Schema } from "
 import { AiError, InvalidOutputError } from "effect/ai/AiError";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
-import { generateInstructions, stripMarkdownFences } from "#/schema.ts";
 import { joinBlocks } from "#/text/markdown.ts";
+
+import { generateInstructions, stripMarkdownFences } from "./instructions.ts";
 
 export const ModelCallUsage = Schema.Struct({
   inputTokens: Schema.Int,

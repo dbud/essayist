@@ -2,7 +2,7 @@ import { assertEquals } from "@std/assert";
 import { Schema } from "effect";
 import { test } from "vitest";
 
-import { generateInstructions, stripMarkdownFences } from "./schema.ts";
+import { generateInstructions, stripMarkdownFences } from "./instructions.ts";
 
 const HEADER =
   "Return only one valid JSON object matching this shape. Do not use markdown fences, code blocks, comments, or any extra text:";
