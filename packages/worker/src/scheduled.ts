@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 
-import { env } from "#/env.ts";
-import { janitorJob } from "#/reviews/janitor.ts";
-import { runtime, type WorkerServices } from "#/runtime.ts";
+import { env } from "./env.ts";
+import { janitorJob } from "./reviews/janitor.ts";
+import { runtime, type WorkerServices } from "./runtime.ts";
 
 type ScheduledJob = Effect.Effect<void, never, WorkerServices>;
 

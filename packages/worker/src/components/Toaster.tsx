@@ -1,8 +1,9 @@
 import type { Signal } from "@preact/signals";
 import { CircleCheckBig, Info, TriangleAlert, X } from "lucide-preact";
 
-import Melt from "#/components/ui/Melt.tsx";
 import { dismissToast, removeToast, type Toast, toasts } from "#/models/utils/toast.ts";
+
+import Melt from "./ui/Melt.tsx";
 
 const ICONS = {
   info: Info,

@@ -3,12 +3,13 @@
 import { computed, createModel, signal } from "@preact/signals";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
-import type { ModelPoolData, PromptData, ReviewPassData } from "#/models/admin.data.ts";
-import type { AdminConfigData } from "#/models/admin.data.ts";
-import type { CategoryData } from "#/models/categories.data.ts";
-import createAsyncState from "#/models/utils/asyncState.ts";
-import { getJson, requestJson } from "#/models/utils/http.ts";
-import { showToast } from "#/models/utils/toast.ts";
+
+import type { ModelPoolData, PromptData, ReviewPassData } from "./admin.data.ts";
+import type { AdminConfigData } from "./admin.data.ts";
+import type { CategoryData } from "./categories.data.ts";
+import createAsyncState from "./utils/asyncState.ts";
+import { getJson, requestJson } from "./utils/http.ts";
+import { showToast } from "./utils/toast.ts";
 
 export type ModelPoolInput = Omit<ModelPoolData, "id">;
 export type CategoryInput = Omit<CategoryData, "id">;

@@ -16,9 +16,10 @@ import {
   type ReviewTypes,
   reviewRunners,
 } from "#/reviews/pipeline/graph.ts";
-import type { MarkContext } from "#/reviews/pipeline/steps/mark.ts";
 import { openReviewDatabase, reviewedFile } from "#/reviews/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+
+import type { MarkContext } from "./mark.ts";
 
 const ANALYSIS_ROUND =
   '{"thesis":"Drafts are raw material.","claims":[],"outline":[],"strengths":[],"risks":[]}';

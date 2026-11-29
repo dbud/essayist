@@ -1,6 +1,6 @@
 import { computed, createModel } from "@preact/signals";
 
-import type { CaretRect, EditorSelection } from "#/models/editorSelection.ts";
+import type { CaretRect, EditorSelection } from "./editorSelection.ts";
 
 export type ToolbarMode = "selection" | "empty";
 

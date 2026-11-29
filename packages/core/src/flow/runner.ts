@@ -16,9 +16,9 @@ import type {
   NodeRunner,
   NodeRunners,
   SkippedNodeRun,
-} from "#/flow/types.ts";
-import { FlowGraphError } from "#/flow/types.ts";
-import { view } from "#/flow/view.ts";
+} from "./types.ts";
+import { FlowGraphError } from "./types.ts";
+import { view } from "./view.ts";
 
 export interface FlowRunnerOptions<T extends FlowTypes, R = never> {
   runners: NodeRunners<T, R>;

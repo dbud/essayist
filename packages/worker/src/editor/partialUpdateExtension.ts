@@ -1,7 +1,7 @@
 import { defineExtension, type LexicalEditor, mergeRegister } from "lexical";
 
-import { markdownFold } from "#/editor/incrementalMarkdown.ts";
-import { charCountFold, charCountWithSpacesFold, wordCountFold } from "#/editor/textStats.ts";
+import { markdownFold } from "./incrementalMarkdown.ts";
+import { charCountFold, charCountWithSpacesFold, wordCountFold } from "./textStats.ts";
 
 // Keeps the incremental monoid folds warm by recomputing only dirty top-level blocks on each editor
 // update.

@@ -3,8 +3,9 @@ import { test } from "vitest";
 
 import { category, reviewPass } from "#/config/testing.ts";
 import type { ResolvedReviewPass, ReviewUnit } from "#/config/types.ts";
-import { agentflowDefinition } from "#/reviews/pipeline/agentflow.ts";
-import { buildReviewGraph } from "#/reviews/pipeline/build_graph.ts";
+
+import { agentflowDefinition } from "./agentflow.ts";
+import { buildReviewGraph } from "./build_graph.ts";
 
 const PROMPTS = {
   system: "You are an editor.",

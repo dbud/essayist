@@ -8,7 +8,8 @@ import { Effect, Option, Schema } from "effect";
 
 import { getValidAccessToken } from "#/auth/token.ts";
 import { GoogleConfig } from "#/env.ts";
-import { exportDocAsMarkdown, type GoogleDriveError, sanitizeDocTitle } from "#/google/drive.ts";
+
+import { exportDocAsMarkdown, type GoogleDriveError, sanitizeDocTitle } from "./drive.ts";
 
 /** The session has no Google access token that works; signing in again gets a new one. */
 export class GoogleSignInError extends Schema.TaggedError<GoogleSignInError>()(

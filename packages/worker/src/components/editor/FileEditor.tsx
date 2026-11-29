@@ -1,16 +1,6 @@
 import { useSignal } from "@preact/signals";
 
 import { Caret } from "#/components/Caret.tsx";
-import Editor from "#/components/editor/Editor.tsx";
-import EditorToolbar from "#/components/editor/EditorToolbar.tsx";
-import FileNavigation from "#/components/editor/FileNavigation.tsx";
-import FileStats from "#/components/editor/FileStats.tsx";
-import { MarkFragmentBadges } from "#/components/editor/MarkFragmentBadges.tsx";
-import { MarkHighlights } from "#/components/editor/MarkHighlights.tsx";
-import ReviewButton from "#/components/editor/ReviewButton.tsx";
-import SidenoteControls from "#/components/editor/SidenoteControls.tsx";
-import Sidenotes from "#/components/editor/Sidenotes.tsx";
-import VersionPicker from "#/components/editor/VersionPicker.tsx";
 import ErrorBoundary from "#/components/ErrorBoundary.tsx";
 import EssayistLogo from "#/components/logo/EssayistLogo.tsx";
 import Melt from "#/components/ui/Melt.tsx";
@@ -21,6 +11,17 @@ import { useScrollViewport, type ScrollContainerRef } from "#/hooks/useScrollVie
 import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
+
+import Editor from "./Editor.tsx";
+import EditorToolbar from "./EditorToolbar.tsx";
+import FileNavigation from "./FileNavigation.tsx";
+import FileStats from "./FileStats.tsx";
+import { MarkFragmentBadges } from "./MarkFragmentBadges.tsx";
+import { MarkHighlights } from "./MarkHighlights.tsx";
+import ReviewButton from "./ReviewButton.tsx";
+import SidenoteControls from "./SidenoteControls.tsx";
+import Sidenotes from "./Sidenotes.tsx";
+import VersionPicker from "./VersionPicker.tsx";
 
 // Floating nav and toolbar rows over a full-height scroll area, content scrolling underneath. The
 // local dim paints above the toolbar and stats rows and the version pill, while the filenav cluster

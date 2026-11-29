@@ -1,9 +1,10 @@
 import type { Category, ResolvedReviewPass, ResolvedReviewUnit } from "#/config/types.ts";
 import type { ForwardSpec, PassWhenSpec } from "#/flow/helpers.ts";
 import type { FlowGraph, FlowNodeOf } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
-import type { MarkContext } from "#/reviews/pipeline/steps/mark.ts";
 import type { ReviewPlan } from "#/reviews/progress.ts";
+
+import type { ReviewTypes } from "./graph.ts";
+import type { MarkContext } from "./steps/mark.ts";
 
 const CONTENT = "content";
 

@@ -20,7 +20,6 @@ import {
 import { Effect, Option } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { UserSession } from "#/api/sessionMiddleware.ts";
 import type { GoogleConfig } from "#/env.ts";
 import { importGoogleDocFile } from "#/google/docsImport.ts";
 import { fileContentLoader } from "#/models/fileContent.loader.ts";
@@ -33,6 +32,7 @@ import { RunDrivers } from "#/reviews/runDrivers.ts";
 
 import { api } from "./api";
 import { ApiBadRequest, ApiConflict, ApiFailure, ApiTooLarge } from "./errors";
+import { UserSession } from "./sessionMiddleware.ts";
 
 const ALREADY_REVIEWING = "A review is already running on this file.";
 

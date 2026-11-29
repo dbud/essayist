@@ -7,9 +7,10 @@ import { Option } from "effect";
 import type { Context, MiddlewareHandler } from "hono";
 import { generateCookie, getCookie } from "hono/cookie";
 
-import { DEV_SESSION_ID, resolveDevUser } from "#/auth/devUser.ts";
 import { env } from "#/env.ts";
 import { runtime } from "#/runtime.ts";
+
+import { DEV_SESSION_ID, resolveDevUser } from "./devUser.ts";
 
 declare module "hono" {
   interface ContextVariableMap {

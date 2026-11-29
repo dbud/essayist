@@ -2,13 +2,13 @@
 
 import { Effect } from "effect";
 
-import { DEFAULT_REVIEW_PASS_ID } from "#/config/defaults.ts";
-import { ReviewConfig } from "#/config/service.ts";
-import { Files } from "#/files/service.ts";
-import type { FileExistsError, FilePathError, FileTooLargeError } from "#/files/types.ts";
-import { Marks } from "#/marks/service.ts";
-import { ReviewRuns } from "#/reviews/service.ts";
-import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+import { DEFAULT_REVIEW_PASS_ID } from "./config/defaults.ts";
+import { ReviewConfig } from "./config/service.ts";
+import { Files } from "./files/service.ts";
+import type { FileExistsError, FilePathError, FileTooLargeError } from "./files/types.ts";
+import { Marks } from "./marks/service.ts";
+import { ReviewRuns } from "./reviews/service.ts";
+import type { WorkspaceId } from "./workspace/WorkspaceId.ts";
 
 /** The demo essay content, keyed by workspace path. Paragraphs are
  * single lines so mark selections can match exact substrings without whitespace ambiguity. */

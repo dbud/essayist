@@ -1,11 +1,12 @@
-import GhostSidenote from "#/components/editor/GhostSidenote.tsx";
-import Sidenote from "#/components/editor/Sidenote.tsx";
 import { useElementHeights } from "#/hooks/useElementHeights.ts";
 import type { ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
 import { usePreferences } from "#/models/preferences.ts";
 import type { SidenoteView } from "#/models/sidenotes.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 import { activeEditor } from "#/signals/activeEditor.ts";
+
+import GhostSidenote from "./GhostSidenote.tsx";
+import Sidenote from "./Sidenote.tsx";
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 

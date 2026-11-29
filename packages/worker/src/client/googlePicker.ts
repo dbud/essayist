@@ -1,8 +1,9 @@
 // Google Picker client wrapper: opens the picker and resolves with the selected documents.
 
-import { loadScript } from "#/client/loadScript.ts";
 import type { PickerDoc } from "#/models/fileTree.ts";
 import type { PickerConfig } from "#/pages/import/googleDocs/data.ts";
+
+import { loadScript } from "./loadScript.ts";
 
 const GAPI_SRC = "https://apis.google.com/js/api.js";
 

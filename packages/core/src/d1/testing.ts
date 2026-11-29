@@ -8,7 +8,7 @@ import { Effect, Layer } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import type { SqlClient } from "effect/sql/SqlClient";
 
-import { d1SqliteShim } from "#/d1/sqlite.ts";
+import { d1SqliteShim } from "./sqlite.ts";
 
 export function migratedDatabase(): DatabaseSync {
   const db = new DatabaseSync(":memory:");

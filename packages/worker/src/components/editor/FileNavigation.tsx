@@ -1,13 +1,6 @@
 import { type Signal, useSignal } from "@preact/signals";
 import { ChevronDown, ChevronRight, Pencil, Plus, Slash, Trash2 } from "lucide-preact";
 
-import CreateFileDialog from "#/components/editor/CreateFileDialog.tsx";
-import CreateWorkspaceDialog from "#/components/editor/CreateWorkspaceDialog.tsx";
-import DeleteWorkspaceDialog from "#/components/editor/DeleteWorkspaceDialog.tsx";
-import FileUploader from "#/components/editor/FileUploader.tsx";
-import GoogleDocImporter from "#/components/editor/GoogleDocImporter.tsx";
-import RemoveFileDialog from "#/components/editor/RemoveFileDialog.tsx";
-import RenameFileDialog from "#/components/editor/RenameFileDialog.tsx";
 import Melt from "#/components/ui/Melt.tsx";
 import Swap from "#/components/ui/Swap.tsx";
 import WaveBars from "#/components/ui/WaveBars.tsx";
@@ -15,6 +8,14 @@ import { useClickOutside } from "#/hooks/useClickOutside.ts";
 import { useOutgoing } from "#/hooks/useOutgoing.ts";
 import type { TreeNode } from "#/models/fileTree.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
+
+import CreateFileDialog from "./CreateFileDialog.tsx";
+import CreateWorkspaceDialog from "./CreateWorkspaceDialog.tsx";
+import DeleteWorkspaceDialog from "./DeleteWorkspaceDialog.tsx";
+import FileUploader from "./FileUploader.tsx";
+import GoogleDocImporter from "./GoogleDocImporter.tsx";
+import RemoveFileDialog from "./RemoveFileDialog.tsx";
+import RenameFileDialog from "./RenameFileDialog.tsx";
 
 interface PathPart {
   segment: string;

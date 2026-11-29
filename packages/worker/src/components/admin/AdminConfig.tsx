@@ -1,22 +1,23 @@
 import { useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 
-import { CategoriesExport } from "#/components/admin/CategoriesExport.tsx";
-import EntityDialog from "#/components/admin/EntityDialog.tsx";
-import MarkSwatches from "#/components/admin/MarkSwatches.tsx";
-import PassGraph, { PassGraphSide } from "#/components/admin/PassGraph.tsx";
-import { CategoryRow } from "#/components/admin/rows/CategoryRow.tsx";
-import { ModelPoolRow } from "#/components/admin/rows/ModelPoolRow.tsx";
-import { PromptRow } from "#/components/admin/rows/PromptRow.tsx";
-import { ReviewPassRow } from "#/components/admin/rows/ReviewPassRow.tsx";
-import type { DialogRequest } from "#/components/admin/types.ts";
-import { NewButton } from "#/components/admin/ui/EntityCard.tsx";
-import Tabs, { type TabItem } from "#/components/admin/ui/Tabs.tsx";
 import WaveBars from "#/components/ui/WaveBars.tsx";
 import type { ModelPoolData, PromptData, ReviewPassData } from "#/models/admin.data.ts";
 import type { CategoryData } from "#/models/categories.data.ts";
 import { type AdminTab, usePreferences } from "#/models/preferences.ts";
 import { useAdminModels } from "#/pages/admin/models.ts";
+
+import { CategoriesExport } from "./CategoriesExport.tsx";
+import EntityDialog from "./EntityDialog.tsx";
+import MarkSwatches from "./MarkSwatches.tsx";
+import PassGraph, { PassGraphSide } from "./PassGraph.tsx";
+import { CategoryRow } from "./rows/CategoryRow.tsx";
+import { ModelPoolRow } from "./rows/ModelPoolRow.tsx";
+import { PromptRow } from "./rows/PromptRow.tsx";
+import { ReviewPassRow } from "./rows/ReviewPassRow.tsx";
+import type { DialogRequest } from "./types.ts";
+import { NewButton } from "./ui/EntityCard.tsx";
+import Tabs, { type TabItem } from "./ui/Tabs.tsx";
 
 const TAB_ITEMS: TabItem<AdminTab>[] = [
   { value: "passes", label: "Review passes" },

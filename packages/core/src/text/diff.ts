@@ -1,6 +1,6 @@
 import { unreachable } from "@std/assert";
 
-import { createTokenizer, type Token } from "#/text/tokenizer.ts";
+import { createTokenizer, type Token } from "./tokenizer.ts";
 
 export interface DiffHunk {
   type: "insert" | "delete" | "replace";

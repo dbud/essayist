@@ -2,7 +2,7 @@ import { RotateCcw, TriangleAlert } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useErrorBoundary } from "preact/hooks";
 
-import Melt from "#/components/ui/Melt.tsx";
+import Melt from "./ui/Melt.tsx";
 
 interface ErrorBoundaryProps {
   children?: ComponentChildren;

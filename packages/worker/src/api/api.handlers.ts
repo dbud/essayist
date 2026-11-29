@@ -3,13 +3,13 @@ import { Cache, Cause, Effect, ErrorReporter, Layer, Result } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { adminMiddleware, sessionMiddleware } from "#/api/sessionMiddleware.ts";
 import type { WorkerEnv } from "#/env.ts";
 import { logLayer } from "#/log.ts";
 import { runtime, runtimeLayer } from "#/runtime.ts";
 
 import { adminHandlers } from "./admin.handlers.ts";
 import { api } from "./api.ts";
+import { adminMiddleware, sessionMiddleware } from "./sessionMiddleware.ts";
 import { userHandlers } from "./user.handlers.ts";
 import { workspaceHandlers } from "./workspaces.handlers.ts";
 

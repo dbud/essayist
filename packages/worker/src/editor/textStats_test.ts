@@ -13,7 +13,7 @@ import {
 } from "lexical";
 import { test } from "vitest";
 
-import { bootstrapEditorExtension } from "#/editor/extension.ts";
+import { bootstrapEditorExtension } from "./extension.ts";
 import {
   charCountFold,
   charCountWithSpacesFold,
@@ -21,7 +21,7 @@ import {
   editorStateCharCountWithSpaces,
   editorStateWordCount,
   wordCountFold,
-} from "#/editor/textStats.ts";
+} from "./textStats.ts";
 
 function createEditor(): LexicalEditor {
   return buildEditorFromExtensions({

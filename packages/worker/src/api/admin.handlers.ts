@@ -15,11 +15,11 @@ import {
 import { Effect } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
-import { UserSession } from "#/api/sessionMiddleware.ts";
 import { adminConfigLoader } from "#/models/admin.loader.ts";
 
 import { api } from "./api";
 import { ApiBadRequest, ApiConflict } from "./errors";
+import { UserSession } from "./sessionMiddleware.ts";
 
 export const adminHandlers = HttpApiBuilder.group(
   api,

@@ -9,9 +9,9 @@ import {
 import { Effect, Layer, LogLevel, ManagedRuntime, References } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 
-import { type GoogleConfig, googleConfigLayer, type WorkerEnv } from "#/env.ts";
-import { logLayer } from "#/log.ts";
-import { RunDrivers } from "#/reviews/runDrivers.ts";
+import { type GoogleConfig, googleConfigLayer, type WorkerEnv } from "./env.ts";
+import { logLayer } from "./log.ts";
+import { RunDrivers } from "./reviews/runDrivers.ts";
 
 export type WorkerServices = CoreServices | ReviewPacing | ModelClient | RunDrivers | GoogleConfig;
 

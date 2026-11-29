@@ -1,12 +1,13 @@
 import type { LexicalEditor } from "lexical";
 
-import Section from "#/components/debug/Section.tsx";
 import { SELECT_MARK_COMMAND } from "#/editor/markExtension.ts";
 import type { CategoryData } from "#/models/categories.data.ts";
 import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { Mark } from "#/models/resolvedMarks.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 import { activeEditor } from "#/signals/activeEditor.ts";
+
+import Section from "./Section.tsx";
 
 function MarkDetail({
   mark,

@@ -1,10 +1,9 @@
 import { createModel, signal } from "@preact/signals";
 
-import createAsyncState from "#/models/utils/asyncState.ts";
-import { getJson } from "#/models/utils/http.ts";
-
 import type { FileKey } from "./fileSelection.ts";
 import type { FileVersionData, FileVersionsData } from "./fileVersions.data.ts";
+import createAsyncState from "./utils/asyncState.ts";
+import { getJson } from "./utils/http.ts";
 
 export const FileVersionsModel = createModel(
   ({ wsId, fileId }: FileKey, data?: FileVersionsData) => {

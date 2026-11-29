@@ -1,10 +1,9 @@
 import { computed, createModel, type ReadonlySignal, signal } from "@preact/signals";
 
-import { type FileSelection, VersionKey } from "#/models/fileSelection.ts";
-import { type Sidenotes, SidenotesModel } from "#/models/sidenotes.ts";
-
 import type { Categories } from "./categories.ts";
+import { type FileSelection, VersionKey } from "./fileSelection.ts";
 import type { ResolvedMarks } from "./resolvedMarks.ts";
+import { type Sidenotes, SidenotesModel } from "./sidenotes.ts";
 
 export const SidenotesByKeyModel = createModel(
   (

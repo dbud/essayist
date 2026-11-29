@@ -1,7 +1,8 @@
 import { createModel, signal } from "@preact/signals";
 
 import type { BlockType } from "#/editor/blockFormat.ts";
-import { VersionKey } from "#/models/fileSelection.ts";
+
+import { VersionKey } from "./fileSelection.ts";
 
 export interface CaretRect {
   left: number;

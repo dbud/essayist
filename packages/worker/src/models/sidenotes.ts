@@ -9,11 +9,11 @@ import {
   type MeasuredSidenotes,
   type Spacer,
 } from "#/geometry/layout.ts";
-import type { Categories } from "#/models/categories.ts";
-import { getEditorSelection } from "#/models/editorSelection.ts";
-import type { VersionKey } from "#/models/fileSelection.ts";
-import type { Mark, ResolvedMarks } from "#/models/resolvedMarks.ts";
 
+import type { Categories } from "./categories.ts";
+import { getEditorSelection } from "./editorSelection.ts";
+import type { VersionKey } from "./fileSelection.ts";
+import type { Mark, ResolvedMarks } from "./resolvedMarks.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
 // mark id -> the line top where the mark anchors.

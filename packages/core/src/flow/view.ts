@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
 
-import type { Artifact, Artifacts, ArtifactType, FlowTypes } from "#/flow/types.ts";
+import type { Artifact, Artifacts, ArtifactType, FlowTypes } from "./types.ts";
 
 /** The input view handed to a node. Type-scoped reads trust artifact
  * data to match the vocabulary's declared data types. */

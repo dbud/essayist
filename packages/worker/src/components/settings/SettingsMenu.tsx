@@ -10,11 +10,6 @@ import {
 } from "lucide-preact";
 
 import Avatar from "#/components/Avatar.tsx";
-import FontAxisSelect, {
-  SANS_FONT_OPTIONS,
-  SERIF_FONT_OPTIONS,
-} from "#/components/settings/FontAxisSelect.tsx";
-import MarkStyleSelect from "#/components/settings/MarkStyleSelect.tsx";
 import Collapsible from "#/components/ui/Collapsible.tsx";
 import Melt, { meltDebug, meltEnabled } from "#/components/ui/Melt.tsx";
 import Segmented from "#/components/ui/Segmented.tsx";
@@ -24,6 +19,9 @@ import { AUTO_SAVE_INTERVAL_VALUES } from "#/models/preferences.ts";
 import { usePreferences } from "#/models/preferences.ts";
 import type { UserData } from "#/state.ts";
 import { clearPreferencesCookie } from "#/utils/preferencesCookie.ts";
+
+import FontAxisSelect, { SANS_FONT_OPTIONS, SERIF_FONT_OPTIONS } from "./FontAxisSelect.tsx";
+import MarkStyleSelect from "./MarkStyleSelect.tsx";
 
 interface SettingsMenuProps {
   user: UserData;

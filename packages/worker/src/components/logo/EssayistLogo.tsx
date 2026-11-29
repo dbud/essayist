@@ -1,4 +1,4 @@
-import { logoMark } from "#/components/logo/logo-mark.ts";
+import { logoMark } from "./logo-mark.ts";
 
 interface EssayistLogoProps {
   class?: string;

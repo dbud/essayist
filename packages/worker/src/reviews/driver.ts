@@ -4,8 +4,9 @@ import { Effect } from "effect";
 
 import { env } from "#/env.ts";
 import type { ReviewStreamDetail } from "#/models/reviewRuns.data.ts";
-import { StreamHub } from "#/reviews/streamHub.ts";
 import { runtime, type WorkerRuntime } from "#/runtime.ts";
+
+import { StreamHub } from "./streamHub.ts";
 
 const RUN_REF = "run";
 

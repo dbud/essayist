@@ -17,8 +17,8 @@ import {
 } from "lexical";
 import { test } from "vitest";
 
-import { bootstrapEditorExtension } from "#/editor/extension.ts";
-import { editorStateToMarkdown, markdownFold } from "#/editor/incrementalMarkdown.ts";
+import { bootstrapEditorExtension } from "./extension.ts";
+import { editorStateToMarkdown, markdownFold } from "./incrementalMarkdown.ts";
 
 function createEditor(): LexicalEditor {
   return buildEditorFromExtensions({

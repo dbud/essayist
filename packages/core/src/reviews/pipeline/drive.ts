@@ -4,15 +4,16 @@ import type { ReviewConfig } from "#/config/service.ts";
 import type { Files } from "#/files/service.ts";
 import type { Marks } from "#/marks/service.ts";
 import type { ModelClient } from "#/model/service.ts";
-import { tolerate } from "#/reviews/pipeline/observer/tolerate.ts";
-import type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
-import type { ReviewPacing } from "#/reviews/pipeline/pacing.ts";
-import { resolveReviewPassById } from "#/reviews/pipeline/resolve.ts";
-import { resumeReviewRun } from "#/reviews/pipeline/runner.ts";
 import { ReviewRuns } from "#/reviews/service.ts";
 import type { TraceEvents } from "#/reviews/trace/service.ts";
 import type { RunRef } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+
+import { tolerate } from "./observer/tolerate.ts";
+import type { ReviewObserver } from "./observer/types.ts";
+import type { ReviewPacing } from "./pacing.ts";
+import { resolveReviewPassById } from "./resolve.ts";
+import { resumeReviewRun } from "./runner.ts";
 
 export type DriveServices =
   | ReviewConfig

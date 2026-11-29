@@ -8,13 +8,13 @@
 
 import { Command } from "@cliffy/command";
 
-import { grantRole } from "#/commands/grant-role.ts";
-import { listUsers } from "#/commands/list-users.ts";
-import { runs } from "#/commands/runs.ts";
-import { seed } from "#/commands/seed.ts";
-import { sql } from "#/commands/sql.ts";
-import { trace } from "#/commands/trace.ts";
-import { wipeRuns } from "#/commands/wipe-runs.ts";
+import { grantRole } from "./commands/grant-role.ts";
+import { listUsers } from "./commands/list-users.ts";
+import { runs } from "./commands/runs.ts";
+import { seed } from "./commands/seed.ts";
+import { sql } from "./commands/sql.ts";
+import { trace } from "./commands/trace.ts";
+import { wipeRuns } from "./commands/wipe-runs.ts";
 
 await new Command()
   .name("dbctl")

@@ -11,18 +11,19 @@ import { Clock, Effect, Option } from "effect";
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 
-import { type GoogleIdTokenClaims, verifyGoogleIdToken } from "#/auth/googleIdToken.ts";
-import { safeNext } from "#/auth/nextUrl.ts";
+import { env } from "#/env.ts";
+import { runtime } from "#/runtime.ts";
+
+import { type GoogleIdTokenClaims, verifyGoogleIdToken } from "./googleIdToken.ts";
+import { safeNext } from "./nextUrl.ts";
 import {
   expiredCookie,
   readSiteSession,
   siteSessionCookie,
   siteSessionCookieName,
-} from "#/auth/session.ts";
-import { refreshTokensForUser } from "#/auth/token.ts";
-import { resolveGoogleUser } from "#/auth/user.ts";
-import { env } from "#/env.ts";
-import { runtime } from "#/runtime.ts";
+} from "./session.ts";
+import { refreshTokensForUser } from "./token.ts";
+import { resolveGoogleUser } from "./user.ts";
 
 // `drive.file` grants access only to files the user explicitly picks in the app, never their whole
 // Drive.

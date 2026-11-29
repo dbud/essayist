@@ -12,7 +12,7 @@ export default function RightSidebar() {
           <Lazy
             active={debugSidebarOpened.value}
             idlePrefetch
-            loader={() => import("#/components/debug/DebugSidebarContent.tsx")}
+            loader={() => import("./DebugSidebarContent.tsx")}
           />
         </div>
       </ErrorBoundary>

@@ -2,7 +2,7 @@ import { buildEditorFromExtensions } from "@lexical/extension";
 import { $convertFromMarkdownString, TRANSFORMERS } from "@lexical/markdown";
 import { $getRoot, type EditorState } from "lexical";
 
-import { bootstrapEditorExtension } from "#/editor/extension.ts";
+import { bootstrapEditorExtension } from "./extension.ts";
 
 /** Converts markdown to a Lexical editor state via a throwaway bootstrap editor. */
 export function markdownToEditorState(content: string): EditorState {

@@ -1,7 +1,7 @@
 import { ReviewPacing, ReviewRuns } from "@essayist/core";
 import { Effect } from "effect";
 
-import { RunDrivers } from "#/reviews/runDrivers.ts";
+import { RunDrivers } from "./runDrivers.ts";
 
 export const janitorJob = Effect.gen(function* () {
   const runs = yield* ReviewRuns;

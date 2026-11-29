@@ -1,9 +1,10 @@
 import { Moon, Sun } from "lucide-preact";
 
-import Melt from "#/components/ui/Melt.tsx";
-import Swap from "#/components/ui/Swap.tsx";
 import { useBooting } from "#/hooks/useBooting.ts";
 import { usePreferences } from "#/models/preferences.ts";
+
+import Melt from "./ui/Melt.tsx";
+import Swap from "./ui/Swap.tsx";
 
 /** Two-state theme toggle: three states in the model, two in the UI.
     Shows the resolved scheme; the next press either pins the opposite

@@ -1,6 +1,7 @@
-import { ColorSwatch } from "#/components/admin/ColorSwatch.tsx";
 import { type SwatchEntry } from "#/models/admin.ts";
 import { useAdminModels } from "#/pages/admin/models.ts";
+
+import { ColorSwatch } from "./ColorSwatch.tsx";
 
 export default function MarkSwatches() {
   const { admin } = useAdminModels();

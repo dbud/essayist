@@ -1,7 +1,7 @@
 import { Files, UserState, WorkspaceId } from "@essayist/core";
 import { Effect, Option } from "effect";
 
-import type { FileTreeData } from "#/models/fileTree.data.ts";
+import type { FileTreeData } from "./fileTree.data.ts";
 
 /**
  * The files of a workspace and the one to show: the file asked for, else the last selected, else

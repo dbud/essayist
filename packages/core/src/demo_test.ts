@@ -2,13 +2,13 @@ import { assertEquals, assertInstanceOf } from "@std/assert";
 import { Effect, Option } from "effect";
 import { test } from "vitest";
 
-import { seedDefaultConfig } from "#/config/defaults.ts";
-import { ReviewConfig } from "#/config/service.ts";
-import { seedDemoFiles } from "#/demo.ts";
-import { FileExistsError } from "#/files/types.ts";
-import { Marks } from "#/marks/service.ts";
-import { ReviewRuns } from "#/reviews/service.ts";
-import { runInWorkspace } from "#/reviews/testing.ts";
+import { seedDefaultConfig } from "./config/defaults.ts";
+import { ReviewConfig } from "./config/service.ts";
+import { seedDemoFiles } from "./demo.ts";
+import { FileExistsError } from "./files/types.ts";
+import { Marks } from "./marks/service.ts";
+import { ReviewRuns } from "./reviews/service.ts";
+import { runInWorkspace } from "./reviews/testing.ts";
 
 const categoriesOf = Effect.gen(function* () {
   const [run] = yield* ReviewRuns.use((runs) => runs.listRuns());

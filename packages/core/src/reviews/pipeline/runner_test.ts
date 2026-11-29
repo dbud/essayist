@@ -14,10 +14,6 @@ import type { NodeRun } from "#/flow/types.ts";
 import { Marks } from "#/marks/service.ts";
 import { createFakeClient } from "#/model/fake_client.ts";
 import { ModelClient } from "#/model/service.ts";
-import { noopObserver } from "#/reviews/pipeline/observer/noop.ts";
-import type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
-import { ReviewPacing } from "#/reviews/pipeline/pacing.ts";
-import { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/pipeline/runner.ts";
 import { layerReviewRunsD1 } from "#/reviews/runs_d1.ts";
 import { ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
 import { openReviewDatabase } from "#/reviews/testing.ts";
@@ -25,6 +21,11 @@ import { TraceEvents } from "#/reviews/trace/service.ts";
 import type { TraceEvent } from "#/reviews/trace/types.ts";
 import type { ReviewRun } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+
+import { noopObserver } from "./observer/noop.ts";
+import type { ReviewObserver } from "./observer/types.ts";
+import { ReviewPacing } from "./pacing.ts";
+import { ReviewLeaseTakenError, resumeReviewRun } from "./runner.ts";
 
 function unitFixture(partial: Partial<ReviewUnit> & Pick<ReviewUnit, "id">): ReviewUnit {
   return { promptKey: "dir", ...partial };

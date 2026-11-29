@@ -4,8 +4,7 @@ import { assert, assertEquals } from "@std/assert";
 import { $getRoot, type EditorState, type LexicalEditor } from "lexical";
 import { test } from "vitest";
 
-import { bootstrapEditorExtension } from "#/editor/extension.ts";
-
+import { bootstrapEditorExtension } from "./extension.ts";
 import {
   $collectTextNodeSpans,
   findPosition,

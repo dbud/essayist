@@ -8,7 +8,7 @@
 
 import { Effect, Result, Schema } from "effect";
 
-import { type ModelCallRecord, ModelClient, StructuredParseError } from "#/model/service.ts";
+import { type ModelCallRecord, ModelClient, StructuredParseError } from "./service.ts";
 
 export interface StubModelOptions {
   /** Simulated thinking time per model call, reported as the call's duration. */

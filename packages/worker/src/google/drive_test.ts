@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import { sanitizeDocTitle } from "#/google/drive.ts";
+import { sanitizeDocTitle } from "./drive.ts";
 
 test("sanitizeDocTitle -- appends .md suffix", () => {
   assertEquals(sanitizeDocTitle("My Draft"), "My Draft.md");

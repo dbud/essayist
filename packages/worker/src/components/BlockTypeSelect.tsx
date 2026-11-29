@@ -12,10 +12,11 @@ import {
 } from "lucide-preact";
 import type { ComponentChild } from "preact";
 
-import Melt from "#/components/ui/Melt.tsx";
-import Swap from "#/components/ui/Swap.tsx";
 import { type BlockType } from "#/editor/blockFormat.ts";
 import { useClickOutside } from "#/hooks/useClickOutside.ts";
+
+import Melt from "./ui/Melt.tsx";
+import Swap from "./ui/Swap.tsx";
 
 interface BlockOption {
   value: BlockType;

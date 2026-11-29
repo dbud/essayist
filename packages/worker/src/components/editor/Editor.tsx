@@ -8,7 +8,6 @@ import { assertExists } from "@std/assert";
 import type { EditorState } from "lexical";
 import { useEffect, useMemo } from "preact/hooks";
 
-import ActiveEditorRef from "#/components/editor/ActiveEditorRef.tsx";
 import { createEditorExtension } from "#/editor/extension.ts";
 import { MARK_RANGE_TAG } from "#/editor/markExtension.ts";
 import { withDOM } from "#/editor/withDOM.ts";
@@ -17,6 +16,8 @@ import type { VersionKey } from "#/models/fileSelection.ts";
 import { usePreferences } from "#/models/preferences.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 import { activeEditor } from "#/signals/activeEditor.ts";
+
+import ActiveEditorRef from "./ActiveEditorRef.tsx";
 
 interface EditorProps extends VersionKey {
   initialState: EditorState;

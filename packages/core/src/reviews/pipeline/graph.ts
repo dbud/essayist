@@ -7,18 +7,19 @@ import { forward, passWhen } from "#/flow/helpers.ts";
 import type { FlowTypes, NodeRunners } from "#/flow/types.ts";
 import type { Marks } from "#/marks/service.ts";
 import { type ModelClient, ModelCallRecord } from "#/model/service.ts";
-import { type Analysis, analyzeRunner } from "#/reviews/pipeline/steps/analyze.ts";
+import { type FailedMarkAttempt, MarkAttempt, type PlacedMarkAttempt } from "#/reviews/types.ts";
+import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+
+import { type Analysis, analyzeRunner } from "./steps/analyze.ts";
 import {
   type MarkContext,
   type MarkProposal,
   markApplyRunner,
   markProposeRunner,
   markRepairRunner,
-} from "#/reviews/pipeline/steps/mark.ts";
-import { sourceRunner } from "#/reviews/pipeline/steps/source.ts";
-import { synthesizeRunner } from "#/reviews/pipeline/steps/synthesize.ts";
-import { type FailedMarkAttempt, MarkAttempt, type PlacedMarkAttempt } from "#/reviews/types.ts";
-import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+} from "./steps/mark.ts";
+import { sourceRunner } from "./steps/source.ts";
+import { synthesizeRunner } from "./steps/synthesize.ts";
 
 export const ReviewNodeEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("prompt"), text: Schema.String }),

@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 
 import type { ReviewConfig } from "#/config/service.ts";
-import { resolveReviewPassById } from "#/reviews/pipeline/resolve.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { reviewPlan } from "./pipeline/build_graph.ts";
+import { resolveReviewPassById } from "./pipeline/resolve.ts";
 import { type ProgressFeed, progressFeed, type ReviewPlan } from "./progress.ts";
 import { TraceEvents } from "./trace/service.ts";
 import type { ReviewRun } from "./types.ts";

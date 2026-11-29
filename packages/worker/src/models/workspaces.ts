@@ -1,9 +1,8 @@
 import type { Workspace } from "@essayist/core";
 import { computed, createModel, signal } from "@preact/signals";
 
-import createAsyncState from "#/models/utils/asyncState.ts";
-import { deleteJson, getJson, postJson } from "#/models/utils/http.ts";
-
+import createAsyncState from "./utils/asyncState.ts";
+import { deleteJson, getJson, postJson } from "./utils/http.ts";
 import type { WorkspacesData } from "./workspaces.data";
 
 export const WorkspacesModel = createModel((data: WorkspacesData) => {

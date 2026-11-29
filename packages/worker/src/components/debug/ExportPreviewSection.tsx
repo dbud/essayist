@@ -1,10 +1,11 @@
 import { assertExists } from "@std/assert";
 import { mapNotNullish } from "@std/collections";
 
-import Section from "#/components/debug/Section.tsx";
 import { segmentMarks } from "#/editor/markSegments.ts";
 import type { Mark } from "#/models/resolvedMarks.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
+
+import Section from "./Section.tsx";
 
 export default function ExportPreviewSection() {
   const { fileContents, selected } = useEditorModels();

@@ -2,11 +2,12 @@ import { captureException } from "@sentry/cloudflare";
 import { Effect } from "effect";
 import { Hono } from "hono";
 
-import { pageRenderer } from "#/app/render.tsx";
 import { oauthRoutes } from "#/auth/routes.ts";
 import { requireUser, resolveSession } from "#/auth/session.ts";
 import { logLayer } from "#/log.ts";
 import { pages } from "#/pages/index.ts";
+
+import { pageRenderer } from "./render.tsx";
 
 export const webApp = new Hono<{ Bindings: Cloudflare.Env }>()
   .onError((error, c) => {

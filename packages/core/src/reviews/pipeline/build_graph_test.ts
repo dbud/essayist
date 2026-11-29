@@ -4,9 +4,10 @@ import { test } from "vitest";
 import { category, reviewPass } from "#/config/testing.ts";
 import type { ResolvedReviewPass, ReviewUnit } from "#/config/types.ts";
 import type { ForwardSpec } from "#/flow/helpers.ts";
-import { buildReviewGraph } from "#/reviews/pipeline/build_graph.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
-import type { MarkContext } from "#/reviews/pipeline/steps/mark.ts";
+
+import { buildReviewGraph } from "./build_graph.ts";
+import type { ReviewTypes } from "./graph.ts";
+import type { MarkContext } from "./steps/mark.ts";
 
 const PROMPTS = {
   system: "You are an editor.",

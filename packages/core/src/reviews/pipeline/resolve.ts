@@ -13,7 +13,8 @@ import {
   type ReviewPass,
   type ReviewUnit,
 } from "#/config/types.ts";
-import { renderCategories } from "#/reviews/pipeline/steps/input.ts";
+
+import { renderCategories } from "./steps/input.ts";
 
 /** Resolution fails on a structurally invalid pass. */
 export class ConfigInvalidError extends Schema.TaggedError<ConfigInvalidError>()(

@@ -1,6 +1,6 @@
 import { ArrowUpRight } from "lucide-preact";
 
-import Melt from "#/components/ui/Melt.tsx";
+import Melt from "./ui/Melt.tsx";
 
 /**
  * The full OAuth consent link: the sign-in path that also (re-)grants the Drive scopes; the GIS id

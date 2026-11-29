@@ -2,11 +2,12 @@ import { assert, assertEquals } from "@std/assert";
 import { Effect } from "effect";
 import { test } from "vitest";
 
-import { type ModelCallRecord } from "#/model/service.ts";
-import { createStubModelClient } from "#/model/stub.ts";
 import { AnalysisSchema } from "#/reviews/pipeline/steps/analyze.ts";
 import { ProposedMarksSchema } from "#/reviews/pipeline/steps/mark.ts";
 import { StepSummarySchema } from "#/reviews/pipeline/steps/synthesize.ts";
+
+import { type ModelCallRecord } from "./service.ts";
+import { createStubModelClient } from "./stub.ts";
 
 const ESSAY = [
   "On Writing Roughly",

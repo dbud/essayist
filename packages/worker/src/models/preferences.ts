@@ -1,7 +1,8 @@
 import { computed, effect, type ReadonlySignal, type Signal, signal } from "@preact/signals";
 
-import { createModelContext } from "#/models/utils/context.ts";
 import { readPreferencesCookie, writePreferencesCookie } from "#/utils/preferencesCookie.ts";
+
+import { createModelContext } from "./utils/context.ts";
 
 export type Theme = "light" | "dark";
 export type HighlightStyle = "band" | "wavy";

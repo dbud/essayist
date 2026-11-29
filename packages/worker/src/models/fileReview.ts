@@ -1,10 +1,9 @@
 import { createModel, signal } from "@preact/signals";
 
-import createAsyncState from "#/models/utils/asyncState.ts";
-import { getJson } from "#/models/utils/http.ts";
-
 import type { FileReviewData } from "./fileReview.data.ts";
 import type { VersionKey } from "./fileSelection.ts";
+import createAsyncState from "./utils/asyncState.ts";
+import { getJson } from "./utils/http.ts";
 
 /** The review a version of a file shows, with its marks; null before the first review. */
 export const FileReviewModel = createModel(

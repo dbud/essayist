@@ -1,5 +1,6 @@
-import NavigationDialog from "#/components/editor/NavigationDialog.tsx";
 import { useEditorModels } from "#/pages/editor/models.ts";
+
+import NavigationDialog from "./NavigationDialog.tsx";
 
 interface DeleteWorkspaceDialogProps {
   open: boolean;

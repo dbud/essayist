@@ -3,7 +3,7 @@ import { encodeBase64Url } from "@std/encoding/base64url";
 import type { JWTHeaderParameters } from "jose";
 import { test } from "vitest";
 
-import { GoogleIdTokenError, verifyGoogleIdToken } from "#/auth/googleIdToken.ts";
+import { GoogleIdTokenError, verifyGoogleIdToken } from "./googleIdToken.ts";
 
 const CLIENT_ID = "test-client-id";
 const NOW = 1_700_000_000_000;

@@ -19,11 +19,6 @@ import { view } from "#/flow/view.ts";
 import { Ids } from "#/idsRef.ts";
 import type { Marks } from "#/marks/service.ts";
 import type { ModelClient } from "#/model/service.ts";
-import { buildReviewGraph } from "#/reviews/pipeline/build_graph.ts";
-import { type ReviewServices, type ReviewTypes, reviewRunners } from "#/reviews/pipeline/graph.ts";
-import { tolerate } from "#/reviews/pipeline/observer/tolerate.ts";
-import type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
-import { ReviewPacing } from "#/reviews/pipeline/pacing.ts";
 import { type ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
 import { foldCompleted } from "#/reviews/trace/fold.ts";
 import { logTraceEvent } from "#/reviews/trace/log.ts";
@@ -31,6 +26,12 @@ import { TraceEvents } from "#/reviews/trace/service.ts";
 import type { TraceEvent } from "#/reviews/trace/types.ts";
 import type { ReviewRun } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+
+import { buildReviewGraph } from "./build_graph.ts";
+import { type ReviewServices, type ReviewTypes, reviewRunners } from "./graph.ts";
+import { tolerate } from "./observer/tolerate.ts";
+import type { ReviewObserver } from "./observer/types.ts";
+import { ReviewPacing } from "./pacing.ts";
 
 /** Services the review pass runs on: the steps pull them from context. */
 type RunnerServices =

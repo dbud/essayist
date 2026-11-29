@@ -1,14 +1,15 @@
 import type { Signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 
-import { CategoryForm } from "#/components/admin/forms/CategoryForm.tsx";
-import { ModelPoolForm } from "#/components/admin/forms/ModelPoolForm.tsx";
-import { PromptForm } from "#/components/admin/forms/PromptForm.tsx";
-import { ReviewPassForm } from "#/components/admin/forms/ReviewPassForm.tsx";
-import { ReviewUnitForm } from "#/components/admin/forms/ReviewUnitForm.tsx";
-import MarkSwatches from "#/components/admin/MarkSwatches.tsx";
-import type { DialogRequest } from "#/components/admin/types.ts";
 import Dialog from "#/components/ui/Dialog.tsx";
+
+import { CategoryForm } from "./forms/CategoryForm.tsx";
+import { ModelPoolForm } from "./forms/ModelPoolForm.tsx";
+import { PromptForm } from "./forms/PromptForm.tsx";
+import { ReviewPassForm } from "./forms/ReviewPassForm.tsx";
+import { ReviewUnitForm } from "./forms/ReviewUnitForm.tsx";
+import MarkSwatches from "./MarkSwatches.tsx";
+import type { DialogRequest } from "./types.ts";
 
 export default function EntityDialog({
   open,

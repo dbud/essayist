@@ -5,7 +5,8 @@ import {
   editorStateCharCountWithSpaces,
   editorStateWordCount,
 } from "#/editor/textStats.ts";
-import type { FileContent } from "#/models/fileContent.ts";
+
+import type { FileContent } from "./fileContent.ts";
 
 // Per-file stats derived from the editor state of the file.
 export const FileStatsModel = createModel((file: FileContent) => {

@@ -8,7 +8,6 @@ import { RichTextExtension } from "@lexical/rich-text";
 import type { ReadonlySignal, Signal } from "@preact/signals";
 import { configExtension, defineExtension, type NodeKey } from "lexical";
 
-import { PartialUpdateExtension } from "#/editor/partialUpdateExtension.ts";
 import type { MeasuredMarks, Spacer } from "#/geometry/layout.ts";
 import type { EditorSelection } from "#/models/editorSelection.ts";
 import type { Mark } from "#/models/resolvedMarks.ts";
@@ -18,6 +17,7 @@ import { ApplyBlockMarginExtension } from "./applyBlockMarginExtension.ts";
 import { CaretExtension } from "./caretExtension.ts";
 import { MarksExtension } from "./markExtension.ts";
 import { MarksAtCursorExtension } from "./marksAtCursorExtension.ts";
+import { PartialUpdateExtension } from "./partialUpdateExtension.ts";
 import { PastePolicyExtension } from "./paste/pastePolicyExtension.ts";
 import { SidenoteExtension } from "./sidenoteExtension.ts";
 import { ToolbarStateExtension } from "./toolbarStateExtension.ts";

@@ -1,7 +1,8 @@
 import { TreeView } from "@lexical/react/LexicalTreeView";
 
-import Section from "#/components/debug/Section.tsx";
 import { activeEditor } from "#/signals/activeEditor.ts";
+
+import Section from "./Section.tsx";
 
 export default function LexicalTreeViewSection() {
   if (!activeEditor.value) return null;

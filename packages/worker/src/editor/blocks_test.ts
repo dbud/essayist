@@ -15,9 +15,8 @@ import {
 } from "lexical";
 import { test } from "vitest";
 
-import { bootstrapEditorExtension } from "#/editor/extension.ts";
-
 import { $marginBlockOf } from "./blocks.ts";
+import { bootstrapEditorExtension } from "./extension.ts";
 
 function createEditor(): LexicalEditor {
   return buildEditorFromExtensions({
