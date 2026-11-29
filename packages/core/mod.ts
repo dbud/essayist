@@ -36,7 +36,7 @@ export {
   FileVersion,
   MAX_DOCUMENT_BYTES,
 } from "#/files/types.ts";
-export { pluralize } from "#/format.ts";
+export { pluralize } from "#/text/format.ts";
 export { Ids } from "#/idsRef.ts";
 export { randomId } from "#/ids.ts";
 export { jsonLogLayer } from "#/log.ts";
