@@ -30,8 +30,8 @@ import { reviewRunsLoader } from "#/models/reviewRuns.loader.ts";
 import { workspacesLoader } from "#/models/workspaces.loader.ts";
 import { RunDrivers } from "#/reviews/runDrivers.ts";
 
-import { api } from "./api";
-import { ApiBadRequest, ApiConflict, ApiFailure, ApiTooLarge } from "./errors";
+import { api } from "./api.ts";
+import { ApiBadRequest, ApiConflict, ApiFailure, ApiTooLarge } from "./errors.ts";
 import { UserSession } from "./sessionMiddleware.ts";
 
 const ALREADY_REVIEWING = "A review is already running on this file.";

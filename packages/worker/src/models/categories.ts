@@ -1,6 +1,6 @@
 import { computed, createModel, signal } from "@preact/signals";
 
-import type { CategoriesData, CategoryData } from "./categories.data";
+import type { CategoriesData, CategoryData } from "./categories.data.ts";
 import type { MarkData } from "./marks.data.ts";
 
 export const CategoriesModel = createModel((data: CategoriesData) => {

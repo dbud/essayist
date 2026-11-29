@@ -12,7 +12,7 @@ import { createModelContext } from "#/models/utils/context.ts";
 import { WorkspacesModel } from "#/models/workspaces.ts";
 import type { UserData } from "#/state.ts";
 
-import type { EditorData } from "./data";
+import type { EditorData } from "./data.ts";
 
 export default function createModels(data: EditorData, user: UserData | undefined) {
   const workspaces = new WorkspacesModel(data.workspaces);

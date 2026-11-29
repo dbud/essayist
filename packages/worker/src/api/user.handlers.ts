@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { api } from "./api";
+import { api } from "./api.ts";
 import { UserSession } from "./sessionMiddleware.ts";
 
 export const userHandlers = HttpApiBuilder.group(

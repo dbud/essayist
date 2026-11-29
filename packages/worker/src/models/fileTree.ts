@@ -6,7 +6,7 @@ import type { UploadedFile } from "#/utils/fileUpload.ts";
 
 import type { FileWriteData } from "./fileContent.data.ts";
 import { PENDING_VERSION_ID } from "./fileContent.ts";
-import type { FileData, FileEntryData, FileTreeData } from "./fileTree.data";
+import type { FileData, FileEntryData, FileTreeData } from "./fileTree.data.ts";
 import createAsyncState from "./utils/asyncState.ts";
 import { BatchAuthError, type BatchResult, runBatch } from "./utils/batch.ts";
 import { deleteJson, getJson, putJson, requestJson } from "./utils/http.ts";

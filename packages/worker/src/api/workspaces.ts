@@ -9,8 +9,8 @@ import { FileVersionsData } from "#/models/fileVersions.data.ts";
 import { ReviewRunsData } from "#/models/reviewRuns.data.ts";
 import { WorkspacesData } from "#/models/workspaces.data.ts";
 
-import { ApiBadRequest, ApiConflict, ApiFailure, ApiTooLarge } from "./errors";
-import { SessionMiddleware } from "./sessionMiddleware";
+import { ApiBadRequest, ApiConflict, ApiFailure, ApiTooLarge } from "./errors.ts";
+import { SessionMiddleware } from "./sessionMiddleware.ts";
 
 const WorkspaceRef = Schema.Struct({ wsId: Schema.NonEmptyString });
 

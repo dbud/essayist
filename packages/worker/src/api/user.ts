@@ -4,7 +4,7 @@ import { User } from "@essayist/core";
 import { Struct } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
-import { SessionMiddleware } from "./sessionMiddleware";
+import { SessionMiddleware } from "./sessionMiddleware.ts";
 
 const UserResponse = User.json.mapFields(Struct.pick(["id", "email", "name", "picture"]));
 

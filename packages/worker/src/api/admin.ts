@@ -7,8 +7,8 @@ import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effe
 import { AdminConfigData } from "#/models/admin.data.ts";
 import { CleanupData } from "#/models/reviewRuns.data.ts";
 
-import { ApiBadRequest, ApiConflict } from "./errors";
-import { AdminMiddleware } from "./sessionMiddleware";
+import { ApiBadRequest, ApiConflict } from "./errors.ts";
+import { AdminMiddleware } from "./sessionMiddleware.ts";
 
 // create and update payloads are the entities without their id, which the server sets
 const CategoryInput = Schema.Struct(Struct.omit(Category.json.fields, ["id"]));

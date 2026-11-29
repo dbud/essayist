@@ -1,8 +1,8 @@
 import { HttpApi } from "effect/http-api";
 
-import { adminGroup } from "./admin";
-import { userGroup } from "./user";
-import { workspaceGroup } from "./workspaces";
+import { adminGroup } from "./admin.ts";
+import { userGroup } from "./user.ts";
+import { workspaceGroup } from "./workspaces.ts";
 
 export const api = HttpApi.make("api")
   .add(userGroup)

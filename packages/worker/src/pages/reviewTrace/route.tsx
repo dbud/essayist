@@ -6,7 +6,7 @@ import { encodeUser } from "#/auth/user.ts";
 import { env } from "#/env.ts";
 import { runtime } from "#/runtime.ts";
 
-import Page from "./page";
+import Page from "./page.tsx";
 
 export default new Hono<{ Bindings: Cloudflare.Env }>().get("/:wsId/:runId", async (c) => {
   const user = c.get("auth-user");

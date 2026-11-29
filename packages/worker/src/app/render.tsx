@@ -8,8 +8,8 @@ import { type Preferences, preferencesFromCookie } from "#/models/preferences.ts
 import { clientScriptUrl, styleSheetUrl } from "#/pages/meta.ts";
 import { type AppState } from "#/state.ts";
 
-import { AppProviders } from "./providers";
-import { AppStateScript, PageDataScript } from "./seeds";
+import { AppProviders } from "./providers.tsx";
+import { AppStateScript, PageDataScript } from "./seeds.tsx";
 
 export interface DocumentProps {
   readonly title: string;

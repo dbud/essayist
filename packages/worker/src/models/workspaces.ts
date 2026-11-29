@@ -3,7 +3,7 @@ import { computed, createModel, signal } from "@preact/signals";
 
 import createAsyncState from "./utils/asyncState.ts";
 import { deleteJson, getJson, postJson } from "./utils/http.ts";
-import type { WorkspacesData } from "./workspaces.data";
+import type { WorkspacesData } from "./workspaces.data.ts";
 
 export const WorkspacesModel = createModel((data: WorkspacesData) => {
   const list = signal(data.workspaces);

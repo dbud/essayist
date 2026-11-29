@@ -6,8 +6,8 @@ import { AdminConfigData } from "#/models/admin.data.ts";
 import { adminConfigLoader } from "#/models/admin.loader.ts";
 import { runtime } from "#/runtime.ts";
 
-import createModels, { AdminModelsProvider } from "./models";
-import Page from "./page";
+import createModels, { AdminModelsProvider } from "./models.ts";
+import Page from "./page.tsx";
 
 export default new Hono<{ Bindings: Cloudflare.Env }>().get("/", async (c) => {
   const user = c.get("auth-user");

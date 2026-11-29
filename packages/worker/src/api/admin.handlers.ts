@@ -17,8 +17,8 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import { adminConfigLoader } from "#/models/admin.loader.ts";
 
-import { api } from "./api";
-import { ApiBadRequest, ApiConflict } from "./errors";
+import { api } from "./api.ts";
+import { ApiBadRequest, ApiConflict } from "./errors.ts";
 import { UserSession } from "./sessionMiddleware.ts";
 
 export const adminHandlers = HttpApiBuilder.group(

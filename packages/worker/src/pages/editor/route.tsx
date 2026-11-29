@@ -12,8 +12,8 @@ import { runtime } from "#/runtime.ts";
 
 import { EditorData } from "./data.ts";
 import { parseEditorPath } from "./editorPath.ts";
-import createModels, { EditorModelsProvider } from "./models";
-import Page from "./page";
+import createModels, { EditorModelsProvider } from "./models.ts";
+import Page from "./page.tsx";
 import { workspaceIdOf } from "./workspaceParam.ts";
 
 // the URL names the workspace and the file in its path, and the version by its seq; an unknown one
