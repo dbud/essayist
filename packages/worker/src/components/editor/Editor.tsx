@@ -12,11 +12,11 @@ import ActiveEditorRef from "#/components/editor/ActiveEditorRef.tsx";
 import { createEditorExtension } from "#/editor/extension.ts";
 import { MARK_RANGE_TAG } from "#/editor/markExtension.ts";
 import { withDOM } from "#/editor/withDOM.ts";
+import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
 import { usePreferences } from "#/models/preferences.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 import { activeEditor } from "#/signals/activeEditor.ts";
-import { getEditorSelection } from "#/signals/editorSelection.ts";
 
 interface EditorProps extends VersionKey {
   initialState: EditorState;

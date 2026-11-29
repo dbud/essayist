@@ -1,6 +1,6 @@
 import type { ReadonlySignal } from "@preact/signals";
 
-import type { CaretRect } from "#/signals/editorSelection.ts";
+import type { CaretRect } from "#/models/editorSelection.ts";
 
 export function Caret({ rect }: { rect: ReadonlySignal<CaretRect | null> }) {
   const value = rect.value;

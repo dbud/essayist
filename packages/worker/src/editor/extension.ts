@@ -10,9 +10,9 @@ import { configExtension, defineExtension, type NodeKey } from "lexical";
 
 import { PartialUpdateExtension } from "#/editor/partialUpdateExtension.ts";
 import type { MeasuredMarks, Spacer } from "#/geometry/layout.ts";
+import type { EditorSelection } from "#/models/editorSelection.ts";
 import type { Mark } from "#/models/resolvedMarks.ts";
 import type { MarkFragmentBadge, MarkFragmentRect, MarkOrdinals } from "#/models/sidenotes.ts";
-import type { EditorSelection } from "#/signals/editorSelection.ts";
 
 import { ApplyBlockMarginExtension } from "./applyBlockMarginExtension.ts";
 import { CaretExtension } from "./caretExtension.ts";

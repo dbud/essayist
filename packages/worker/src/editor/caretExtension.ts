@@ -12,7 +12,7 @@ import {
   SELECTION_CHANGE_COMMAND,
 } from "lexical";
 
-import { defaultEditorSelection } from "#/signals/editorSelection.ts";
+import { defaultEditorSelection } from "#/models/editorSelection.ts";
 
 import {
   adjacentElementRect,

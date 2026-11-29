@@ -18,9 +18,9 @@ import Overlay from "#/components/ui/Overlay.tsx";
 import { useAutoSave } from "#/hooks/useAutoSave.ts";
 import { useKeydown } from "#/hooks/useKeydown.ts";
 import { useScrollViewport, type ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
+import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
-import { getEditorSelection } from "#/signals/editorSelection.ts";
 
 // Floating nav and toolbar rows over a full-height scroll area, content scrolling underneath. The
 // local dim paints above the toolbar and stats rows and the version pill, while the filenav cluster

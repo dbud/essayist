@@ -14,7 +14,7 @@ import {
 } from "lexical";
 import { test } from "vitest";
 
-import { type EditorSelection, EditorSelectionModel } from "#/signals/editorSelection.ts";
+import { type EditorSelection, EditorSelectionModel } from "#/models/editorSelection.ts";
 
 import { MarksAtCursorExtension } from "./marksAtCursorExtension.ts";
 

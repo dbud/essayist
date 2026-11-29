@@ -10,9 +10,9 @@ import {
   type Spacer,
 } from "#/geometry/layout.ts";
 import type { Categories } from "#/models/categories.ts";
+import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
 import type { Mark, ResolvedMarks } from "#/models/resolvedMarks.ts";
-import { getEditorSelection } from "#/signals/editorSelection.ts";
 
 import { deepComputed } from "./utils/deepComputed.ts";
 

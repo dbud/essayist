@@ -11,7 +11,7 @@ import {
   SELECTION_CHANGE_COMMAND,
 } from "lexical";
 
-import { defaultEditorSelection, type EditorSelection } from "#/signals/editorSelection.ts";
+import { defaultEditorSelection, type EditorSelection } from "#/models/editorSelection.ts";
 
 import { $getBlockType } from "./blockFormat.ts";
 
