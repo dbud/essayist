@@ -3,8 +3,8 @@ import { Hono } from "hono";
 import { env } from "#/env.ts";
 
 import { apiHandler } from "./api/api.handlers.ts";
-import { streamRoutes } from "./api/streams.ts";
 import { webApp } from "./app/hono.ts";
+import { streamRoutes } from "./reviews/streamRoutes.ts";
 import { scheduled } from "./scheduled.ts";
 
 const app = new Hono<{ Bindings: Cloudflare.Env }>();
