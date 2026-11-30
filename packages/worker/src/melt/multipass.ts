@@ -1,3 +1,5 @@
+import { type Target } from "#/gl/targets.ts";
+
 import COMMON from "./common.glsl?raw";
 import FIELD from "./field.frag?raw";
 import FILL from "./fill.frag?raw";
@@ -9,7 +11,7 @@ import RESOLVE_FRAGMENT from "./resolve.frag?raw";
 import RESOLVE_VERTEX from "./resolve.vert?raw";
 import SHAPE from "./shape.vert?raw";
 import { createShapeTexture } from "./shapeTexture.ts";
-import { fieldSize, type MeltTargets, type Target } from "./targets.ts";
+import { fieldSize, type MeltTargets } from "./targets.ts";
 
 const VERSION = "#version 300 es";
 const vertexSource = (body: string) => [VERSION, COMMON, body].join("\n");

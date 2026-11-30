@@ -1,6 +1,6 @@
 /**
- * Compiles and links a program, with a #define for each entry of defines, or returns null and logs
- * why under the label.
+ * Compiles and links a shader program, adding a #define for each entry in `defines`. Returns null
+ * on failure and logs the error, prefixed with `label`.
  */
 export function compileProgram(
   gl: WebGL2RenderingContext,
@@ -33,7 +33,7 @@ export function compileProgram(
   return program;
 }
 
-/** Adds a #define for each entry, after the #version line, which has to come first. */
+/** Inserts the #defines after the #version line, which must come first. */
 function withDefines(source: string, defines: Record<string, number>): string {
   const [version, ...rest] = source.split("\n");
   const lines = Object.entries(defines).map(([name, value]) => `#define ${name} ${value}`);

@@ -1,23 +1,27 @@
 /**
- * A single WebGL2 context for the whole page. A page gets a few contexts at most, so every user
- * renders through this one into the lower left corner of its canvas, and copies the result into a
- * 2D canvas of its own. Each kind of user registers a pipeline: what it sets up in the context, and
- * how to take it down. The context goes when the last user leaves, and comes back with the next.
+ * A single WebGL2 context shared by the whole page. Browsers allow only a few contexts per page,
+ * so every user renders into the bottom-left corner of the canvas of this context and copies the
+ * result into its own 2D canvas. Each feature registers a pipeline: the resources it creates in the
+ * context, and how to delete them. The context is created for the first user and destroyed when the
+ * last one leaves.
  */
 
 export interface LossListener {
-  /** The context is lost: what was drawn through it is gone, and render returns false. */
+  /**
+   * Called when the context is lost. Everything drawn through it is gone, and render returns false
+   * until it is restored.
+   */
   lost(): void;
-  /** The context and the pipeline are back, set up afresh. */
+  /** Called when the context is restored and the pipeline has been set up again. */
   restored(): void;
 }
 
 export interface Handle<P> {
   /**
-   * Runs draw with the context and the pipeline, on a canvas at least width by height, then
-   * copies that lower left corner of it into the target. Returns false while the context is lost.
-   * Other pipelines draw in the same context, so draw sets every piece of state it relies on: the
-   * framebuffer, viewport, program, blending and scissor.
+   * Runs `draw` with the context and pipeline on a canvas of at least `width` by `height`, then
+   * copies that bottom-left region into `target`. Returns false while the context is lost. Other
+   * pipelines share the context, so `draw` must set all the state it depends on: framebuffer,
+   * viewport, program, blending and scissor.
    */
   render(
     width: number,
@@ -25,13 +29,18 @@ export interface Handle<P> {
     draw: (gl: WebGL2RenderingContext, pipeline: P) => void,
     target: CanvasRenderingContext2D,
   ): boolean;
+  /**
+   * Runs `work` with the context and pipeline, for example to delete resources the user created.
+   * Returns false while the context is lost, since those resources are already gone.
+   */
+  run(work: (gl: WebGL2RenderingContext, pipeline: P) => void): boolean;
   release(): void;
 }
 
 export interface Pipeline<P> {
   /**
-   * Joins the context, or returns null where the pipeline can't run: without WebGL2, or when its
-   * set up fails. A set up that fails once isn't tried again.
+   * Joins the shared context. Returns null if the pipeline can't run: without WebGL2, or when its
+   * setup fails. A failed setup is not retried.
    */
   acquire(listener: LossListener): Handle<P> | null;
 }
@@ -58,7 +67,7 @@ function createShared(): Shared | null {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false });
   if (context === null) return null;
-  // narrowed here, so the handlers below see it as a context
+  // Assigning to a const keeps the narrowed type inside the handlers below.
   const gl: WebGL2RenderingContext = context;
   const state: Shared = { canvas, gl, lost: false, users: new Map(), dispose };
 
@@ -95,7 +104,7 @@ function join(user: Registered): Shared | null {
     return null;
   }
   const count = shared.users.get(user) ?? 0;
-  // while the context is lost, its restore sets the pipeline up
+  // If the context is lost, the pipeline is set up when it is restored.
   if (count === 0 && !shared.lost) user.setUp(shared.gl);
   shared.users.set(user, count + 1);
   return shared;
@@ -115,9 +124,9 @@ function leave(state: Shared, user: Registered) {
 }
 
 /**
- * Registers a pipeline: setUp makes its programs and resources in the context, or returns null
- * where it can't run, and tearDown deletes them. It is set up when its first user joins, again
- * after the context is restored, and taken down when its last user leaves.
+ * Registers a pipeline. `setUp` creates its programs and resources, or returns null if it can't
+ * run; `tearDown` deletes them. The pipeline is set up when its first user joins and again after
+ * the context is restored, and torn down when its last user leaves.
  */
 export function sharedPipeline<P>(
   setUp: (gl: WebGL2RenderingContext) => P | null,
@@ -159,18 +168,23 @@ export function sharedPipeline<P>(
       return {
         render(width, height, draw, target) {
           if (state.lost || pipeline === null) return false;
-          // The canvas only grows, so users of different sizes don't reallocate it on every frame.
+          // The canvas only grows, so users of different sizes don't reallocate it every frame.
           if (state.canvas.width < width) state.canvas.width = width;
           if (state.canvas.height < height) state.canvas.height = height;
           draw(state.gl, pipeline);
-          // The frame sits in the lower left corner, and drawImage counts from the top.
+          // The frame is in the bottom-left corner, but drawImage measures y from the top.
           const top = state.canvas.height - height;
           target.clearRect(0, 0, width, height);
           target.drawImage(state.canvas, 0, top, width, height, 0, 0, width, height);
           return true;
         },
+        run(work) {
+          if (state.lost || pipeline === null) return false;
+          work(state.gl, pipeline);
+          return true;
+        },
         release() {
-          // a second release would count another user out
+          // Releasing twice would remove another user.
           if (released) return;
           released = true;
           listeners.delete(listener);
