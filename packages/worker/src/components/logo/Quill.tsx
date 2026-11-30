@@ -8,6 +8,8 @@ interface QuillProps {
   ductus: Ductus;
   /** The moment of the writing to show, in milliseconds; without it the writing plays once. */
   clock?: ReadonlySignal<number>;
+  /** How much faster than the ductus the writing plays, when it plays by itself. */
+  tempo?: number;
   class?: string;
 }
 
@@ -15,7 +17,7 @@ interface QuillProps {
  * Writes out the letters of a ductus on a canvas, as a pen would: its nib stamped along each stroke
  * as far as the pen has got, clipped to the letters, in the colour of the text.
  */
-export default function Quill({ ductus, clock, class: className = "" }: QuillProps) {
+export default function Quill({ ductus, clock, tempo = 1, class: className = "" }: QuillProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const all = useMemo(() => stamps(ductus), [ductus]);
   const [left, top, width, height] = ductus.viewBox.split(" ").map(Number);
@@ -66,14 +68,15 @@ export default function Quill({ ductus, clock, class: className = "" }: QuillPro
     }
     const begun = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      show(now - begun);
-      if (now - begun < ductus.duration) frame = requestAnimationFrame(tick);
+      const time = (now - begun) * tempo;
+      show(time);
+      if (time < ductus.duration) frame = requestAnimationFrame(tick);
     });
     return () => {
       cancelAnimationFrame(frame);
       resized.disconnect();
     };
-  }, [all, clock]);
+  }, [all, clock, tempo]);
 
   return (
     <canvas
