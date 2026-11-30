@@ -1,14 +1,7 @@
 import { createMultiPassRenderer } from "./multipass.ts";
 import type { PackedFrame } from "./pack.ts";
 import type { MeltRenderer } from "./renderer.ts";
-import { addTime } from "./stats.ts";
-import {
-  createMeltTargets,
-  enableFloatTargets,
-  type FloatSupport,
-  type MeltTargets,
-  type Target,
-} from "./targets.ts";
+import { createMeltTargets, enableFloatTargets, type MeltTargets } from "./targets.ts";
 
 export interface MeltContextListener {
   lost(): void;
@@ -24,7 +17,6 @@ export interface MeltContext {
 
 /** What draws in the shared context: the multi-pass renderer and the targets it draws into. */
 interface Pipeline {
-  readonly floatSupport: FloatSupport;
   readonly targets: MeltTargets;
   readonly renderer: MeltRenderer;
 }
@@ -43,7 +35,6 @@ interface Shared {
 let shared: Shared | null = null;
 // Set up fails the same way for every root of the page, and costs a context and the shaders.
 let unsupported = false;
-const PIXEL = new Uint8Array(4);
 
 /** Joins the shared context, or returns null where the melt can't run: without WebGL2, without
     float render targets, or when a target or a shader is refused. Its groups then keep their CSS
@@ -66,13 +57,6 @@ export function acquireMeltContext(listener: MeltContextListener): MeltContext |
       if (current.canvas.width < frame.width) current.canvas.width = frame.width;
       if (current.canvas.height < frame.height) current.canvas.height = frame.height;
       pipeline.renderer.draw(frame);
-      // Reading a pixel back waits for the GPU, unlike finish in some browsers, so the readout can
-      // show how long the shader takes. It stalls the pipeline, so only while debugging.
-      if (frame.debug) {
-        const waited = performance.now();
-        current.gl.readPixels(0, 0, 1, 1, current.gl.RGBA, current.gl.UNSIGNED_BYTE, PIXEL);
-        addTime("gpu", performance.now() - waited);
-      }
       // The frame sits in the lower left corner, and drawImage counts from the top.
       const top = current.canvas.height - frame.height;
       target.clearRect(0, 0, frame.width, frame.height);
@@ -101,8 +85,7 @@ export function acquireMeltContext(listener: MeltContextListener): MeltContext |
 /** Sets up the renderer and its targets, or returns null where they can't run. Whether a target
     is refused depends on its format, not its size, so the first, smallest targets tell. */
 function setUp(gl: WebGL2RenderingContext): Pipeline | null {
-  const floatSupport = enableFloatTargets(gl);
-  if (floatSupport === null) return null;
+  if (!enableFloatTargets(gl)) return null;
   const targets = createMeltTargets(gl);
   if (![targets.fieldA, targets.fieldB, targets.fill].every((target) => target.complete)) {
     targets.dispose();
@@ -113,7 +96,7 @@ function setUp(gl: WebGL2RenderingContext): Pipeline | null {
     targets.dispose();
     return null;
   }
-  return { floatSupport, targets, renderer };
+  return { targets, renderer };
 }
 
 function createShared(): Shared | null {
@@ -156,27 +139,4 @@ function createShared(): Shared | null {
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
   return state;
-}
-
-/** For the debug readout: the extension that allows float targets, and the size of the targets. */
-export function meltTargetStatus(): string {
-  if (unsupported) return "unsupported: CSS fallback";
-  if (shared === null) return "no context yet";
-  if (shared.pipeline === null) return "context lost";
-  const { floatSupport, targets } = shared.pipeline;
-  const describe = (name: string, target: Target) => `${name} ${target.width}×${target.height}`;
-  return [
-    floatSupport,
-    describe("field A", targets.fieldA),
-    describe("field B", targets.fieldB),
-    describe("fill", targets.fill),
-  ].join(" · ");
-}
-
-/** Loses the shared context and restores it after a delay, to try the fallback by hand. */
-export function simulateContextLoss(delay = 2000) {
-  const lose = shared?.gl.getExtension("WEBGL_lose_context");
-  if (lose === null || lose === undefined) return;
-  lose.loseContext();
-  setTimeout(() => lose.restoreContext(), delay);
 }

@@ -5,7 +5,6 @@ import { createFrameLoop } from "./loop.ts";
 import { measure, readShapeStyle, type ShapeStyle } from "./measure.ts";
 import { readMotion, shapesAndAncestors, watchMotion } from "./motion.ts";
 import { packFrame } from "./pack.ts";
-import { timed } from "./stats.ts";
 
 const LEFT_OUT = "data-melt-left-out";
 // The step in device pixels that the edges of the frame snap to. While a shadow grows, the canvas
@@ -16,14 +15,10 @@ const FRAME_GRID = 16;
 /** Draws the melt of a group root on a canvas behind its content, and returns a function to stop.
     While the canvas draws, the root has the data-melt-drawn attribute, which turns off the
     backgrounds of the shapes in it. With debug, the canvas also outlines the measured box of each
-    shape. A pixel ratio draws the canvas at that resolution instead of the one of the device. */
+    shape. */
 export function attachMelt(
   root: HTMLElement,
-  {
-    debug = false,
-    fieldScale,
-    pixelRatio,
-  }: { debug?: boolean; fieldScale?: number; pixelRatio?: number } = {},
+  { debug = false }: { debug?: boolean } = {},
 ): () => void {
   const canvas = document.createElement("canvas");
   canvas.className = "melt-canvas";
@@ -75,21 +70,19 @@ export function attachMelt(
   let moving = false;
   const loop = createFrameLoop(
     () => {
-      const motionNow = timed("animations", () => readMotion(root, withShapes));
+      const motionNow = readMotion(root, withShapes);
       moving = motionNow.moving;
       const measurement = measure(root, nodes, styleOf(motionNow.restyled));
-      const ratio = pixelRatio ?? devicePixelRatio;
-      const frame = timed("layout", () => layoutFrame(measurement, FRAME_GRID / ratio));
+      const ratio = devicePixelRatio;
+      const frame = layoutFrame(measurement, FRAME_GRID / ratio);
       markLeftOut(frame?.leftOut ?? []);
       if (frame === null) {
         canvas.hidden = true;
         return;
       }
-      timed("draw", () => {
-        const packed = packFrame(frame, ratio, { debug, fieldScale });
-        placeCanvas(canvas, frame, packed, ratio);
-        drawn(context.render(packed, target));
-      });
+      const packed = packFrame(frame, ratio, { debug });
+      placeCanvas(canvas, frame, packed, ratio);
+      drawn(context.render(packed, target));
     },
     () => moving,
   );

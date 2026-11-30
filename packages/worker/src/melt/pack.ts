@@ -88,7 +88,7 @@ export function reachOf(shape: MeltShape, sigma: number, pixelRatio: number): nu
 export function packFrame(
   frame: MeltFrame,
   pixelRatio: number,
-  { debug = false, fieldScale = FIELD_SCALE }: { debug?: boolean; fieldScale?: number } = {},
+  { debug = false }: { debug?: boolean } = {},
 ): PackedFrame {
   const drawn = frame.shapes.slice(0, MAX_SHAPES);
   // At least one column, as a texture can't be empty.
@@ -164,6 +164,6 @@ export function packFrame(
     count,
     groupList,
     debug,
-    fieldScale,
+    fieldScale: FIELD_SCALE,
   };
 }
