@@ -32,6 +32,9 @@ SMALLEST = 0.5
 SPAN = 250
 # the edges of what the nib paints are looked for at this many angles round it
 ANGLES = 24
+# the ten values at a place along a stretch that its edges depend on: where the pen is, the
+# half axes and the angle of the nib, and how fast each of them changes along the stretch
+QUANTITIES = ("x", "y", "a", "b", "angle", "dx", "dy", "da", "db", "dangle")
 # the swept shape is drawn from the nib at this many places along a stretch
 STEPS = 400
 LEFT_COLOUR = "#1f6fff"
@@ -92,9 +95,34 @@ def edges(knots, path, a, b, angle, u: np.ndarray):
     is square to the outline's normal there. Round the nib this happens at two angles, one each
     side of the way the pen goes."""
     splines = [BSpline(knots, c, 3) for c in (path, a, b, angle)]
-    at, moving = splines[0](u), splines[0].derivative()(u)
-    ha, hb, phi = (s(u) for s in splines[1:])
-    da, db, dphi = (s.derivative()(u) for s in splines[1:])
+    values = [s(u) for s in splines]
+    rates = [s.derivative()(u) for s in splines]
+    left, right, nib = edges_of(values, rates)
+    return left, right, nib[0], nib[-1]
+
+
+def edges_of(values, rates):
+    """The two edges of what the nib paints, from the path, the half axes and the angle at some
+    places, and how fast each of them changes there; and the nib's outline at each place."""
+    left, right, point, _ = found_edges(values, rates, False)
+    return left, right, point
+
+
+def edges_and_moves(values, rates):
+    """The edges as edges_of() gives them, and how each edge point and each point of the nib's
+    outline moves with the ten values at its place, in the order QUANTITIES names them: the edge
+    point is where the outline of the nib turns from moving out of the swept shape to moving
+    into it, found between two of the angles round the nib, and how it moves follows from
+    that."""
+    left, right, point, moves = found_edges(values, rates, True)
+    assert moves is not None
+    return left, right, point, *moves
+
+
+def found_edges(values, rates, moves: bool):
+    """The edges, the nib's outline, and with moves how they move; see edges_and_moves()."""
+    at, ha, hb, phi = values
+    moving, da, db, dphi = rates
     theta = np.linspace(0, 2 * math.pi, ANGLES, endpoint=False)
     cos, sin = np.cos(theta)[None, :], np.sin(theta)[None, :]
     c, s = np.cos(phi)[:, None], np.sin(phi)[:, None]
@@ -102,25 +130,76 @@ def edges(knots, path, a, b, angle, u: np.ndarray):
     def turned(x, y):
         return np.stack([c * x - s * y, s * x + c * y], -1)
 
+    def quarter(v):
+        """Turned a quarter turn, as turning by the angle changes a turned vector."""
+        return np.stack([-v[..., 1], v[..., 0]], -1)
+
+    def cross(a, b):
+        return a[..., 1] * b[..., 0] - a[..., 0] * b[..., 1]
+
     lx, ly = ha[:, None] * cos, hb[:, None] * sin
-    point = at[:, None, :] + turned(lx, ly)
+    spoke = turned(lx, ly)
+    point = at[:, None, :] + spoke
     tangent = turned(-ha[:, None] * sin, hb[:, None] * cos)
-    velocity = (
-        moving[:, None, :]
-        + turned(da[:, None] * cos, db[:, None] * sin)
-        + turned(-ly, lx) * dphi[:, None, None]
-    )
-    along = tangent[..., 1] * velocity[..., 0] - tangent[..., 0] * velocity[..., 1]
+    spin = turned(-ly, lx)
+    growth = turned(da[:, None] * cos, db[:, None] * sin)
+    velocity = moving[:, None, :] + growth + spin * dphi[:, None, None]
+    along = cross(tangent, velocity)
     following = np.roll(along, -1, axis=1)
     change = np.sign(along) != np.sign(following)
     share = np.where(change, along / np.where(along == following, 1, along - following), 0)
-    roots = point + share[..., None] * (np.roll(point, -1, axis=1) - point)
+    ahead = np.roll(point, -1, axis=1)
+    roots = point + share[..., None] * (ahead - point)
     offset = roots - at[:, None, :]
     side = moving[:, None, 0] * offset[..., 1] - moving[:, None, 1] * offset[..., 0]
     left = np.where(change, side, -np.inf).argmax(axis=1)
     right = np.where(change, side, np.inf).argmin(axis=1)
-    rows = np.arange(len(u))
-    return roots[rows, left], roots[rows, right], point[0], point[-1]
+    rows = np.arange(len(at))
+    if not moves:
+        return roots[rows, left], roots[rows, right], point, None
+
+    # how the nib's outline points move with each value, and the measure whose sign change
+    # finds the edge
+    zero, one = np.zeros_like(lx), np.ones_like(lx)
+    shape = (*lx.shape, 2, len(QUANTITIES))
+    point_moves = np.zeros(shape)
+    point_moves[..., 0, 0] = one
+    point_moves[..., 1, 1] = one
+    point_moves[..., :, 2] = turned(cos + zero, zero)
+    point_moves[..., :, 3] = turned(zero, sin + zero)
+    point_moves[..., :, 4] = quarter(spoke)
+    turning = dphi[:, None, None]
+    along_moves = np.zeros((*lx.shape, len(QUANTITIES)))
+    along_moves[..., 2] = cross(turned(-sin + zero, zero), velocity) + cross(
+        tangent, turned(zero, cos + zero) * turning
+    )
+    along_moves[..., 3] = cross(turned(zero, cos + zero), velocity) + cross(
+        tangent, turned(-sin + zero, zero) * turning
+    )
+    along_moves[..., 4] = cross(quarter(tangent), velocity) + cross(
+        tangent, quarter(growth + spin * turning)
+    )
+    along_moves[..., 5] = tangent[..., 1]
+    along_moves[..., 6] = -tangent[..., 0]
+    along_moves[..., 7] = cross(tangent, turned(cos + zero, zero))
+    along_moves[..., 8] = cross(tangent, turned(zero, sin + zero))
+    along_moves[..., 9] = cross(tangent, spin)
+
+    def root_moves(index):
+        after = (index + 1) % ANGLES
+        f, g = along[rows, index], following[rows, index]
+        df, dg = along_moves[rows, index], along_moves[rows, after]
+        part = share[rows, index][:, None, None]
+        moved = (1 - part) * point_moves[rows, index] + part * point_moves[rows, after]
+        slide = (f[:, None] * dg - g[:, None] * df) / np.where(f == g, 1, f - g)[:, None] ** 2
+        return moved + (ahead[rows, index] - point[rows, index])[:, :, None] * slide[:, None, :]
+
+    return (
+        roots[rows, left],
+        roots[rows, right],
+        point,
+        (root_moves(left), root_moves(right), point_moves),
+    )
 
 
 def stretch_edges(stretch: Stretch, u: np.ndarray):

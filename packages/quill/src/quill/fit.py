@@ -9,13 +9,14 @@ a knot is added to it there, and the fit runs again.
 import json
 import math
 from dataclasses import asdict, dataclass
+from typing import Any, cast
 
 import numpy as np
 import shapely
 from PIL import Image, ImageDraw
 from scipy.interpolate import BSpline
 from scipy.optimize import least_squares
-from scipy.sparse import lil_matrix
+from scipy.sparse import csr_matrix, vstack
 from scipy.spatial import KDTree
 from shapely import unary_union
 from shapely.geometry.base import BaseGeometry
@@ -23,7 +24,17 @@ from shapely.geometry.base import BaseGeometry
 from . import svg
 from .model import Outline, Plan
 from .outline import filled, flattened
-from .pen import ANGLES, Stretch, draw_stretch, edges, starting, stretch_edges, stretches_of, swept
+from .pen import (
+    ANGLES,
+    Stretch,
+    draw_stretch,
+    edges_and_moves,
+    edges_of,
+    starting,
+    stretch_edges,
+    stretches_of,
+    swept,
+)
 from .project import Project
 from .report import Report
 from .skeleton import Frame, Skeleton, as_mask
@@ -42,6 +53,11 @@ NIB_BEND = 200.0
 ANGLE_BEND = 200.0
 # how much the ends of two stretches joined at a turn count against being apart
 JOIN = 10.0
+# how far each kind of value naturally moves, so the fit steps them alike: font units for the
+# path, the log of the half axes, so about a tenth of their size, and radians
+PATH_SCALE = 10.0
+NIB_SCALE = 0.1
+ANGLE_SCALE = 0.1
 # the fit of a round stops after this many tries of the strokes, or once a try improves the
 # fit by less than this share
 TRIES = 30
@@ -49,8 +65,8 @@ SETTLED = 1e-2
 # a span of a stretch that misses the letters by more than this many font units gets a knot in
 # its middle, and the fit runs again, at most this many rounds; no span gets shorter than
 # SHORTEST_SPAN font units
-TOLERANCE = 3.0
-ROUNDS = 2
+TOLERANCE = 2.0
+ROUNDS = 4
 SHORTEST_SPAN = 20.0
 ADDED_COLOUR = "#00b8d4"
 SHORT_COLOUR = (150, 150, 150, 255)
@@ -91,6 +107,17 @@ class Layout:
         block = x[at : at + 5 * n].reshape(5, n)
         return np.stack([block[0], block[1]], -1), np.exp(block[2]), np.exp(block[3]), block[4]
 
+    def scales(self) -> np.ndarray:
+        """How far each kind of value naturally moves: the fit steps them in proportion."""
+        found = []
+        for n in self.sizes:
+            found += [
+                np.full(2 * n, PATH_SCALE),
+                np.full(2 * n, NIB_SCALE),
+                np.full(n, ANGLE_SCALE),
+            ]
+        return np.concatenate(found)
+
     def columns(self, k: int, controls) -> list[int]:
         """Where the given controls of stretch k sit, all five values of each."""
         n, at = self.sizes[k], self.starts[k]
@@ -116,101 +143,80 @@ def outline_points(outline: Outline) -> np.ndarray:
     return np.concatenate(rings)
 
 
-def outside_distance(outline: Outline):
-    """How far a point is outside the ink, in font units, measured to the outline itself:
-    nothing inside."""
-    ink = filled(outline)
-    shapely.prepare(ink)
-    rim = np.concatenate([np.array(r) for c in outline.contours for r in flattened(c.d, 0.25)])
-    nearest = KDTree(rim)
+class Ink:
+    """The letters, for telling how far points are outside them, measured to the outline
+    itself: nothing inside."""
 
-    def at(points: np.ndarray) -> np.ndarray:
-        inside = shapely.contains_xy(ink, points[:, 0], points[:, 1])
-        return np.where(inside, 0.0, np.asarray(nearest.query(points)[0]))
+    def __init__(self, outline: Outline):
+        self.shape = filled(outline)
+        shapely.prepare(self.shape)
+        rings = [np.array(r) for c in outline.contours for r in flattened(c.d, 1.0)]
+        self.rim = np.concatenate(rings)
+        self.nearest = KDTree(self.rim)
 
-    return at
+    def __call__(self, points: np.ndarray) -> np.ndarray:
+        return self.pulls(points)[0]
+
+    def pulls(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """How far each point is outside, and the way that grows: away from the nearest point
+        of the outline."""
+        inside = shapely.contains_xy(self.shape, points[:, 0], points[:, 1])
+        far, index = self.nearest.query(points)
+        far = np.where(inside, 0.0, np.asarray(far))
+        away = points - self.rim[np.asarray(index)]
+        way = np.where(far[:, None] > 0, away / np.maximum(far, 1e-12)[:, None], 0.0)
+        return far, way
+
+
+def outside_distance(outline: Outline) -> Ink:
+    return Ink(outline)
+
+
+@dataclass(frozen=True)
+class Closest:
+    """For each point of the outline, the nearest line between edge points: how far it is, the
+    point at its start and the point at its end, the same where the nearest is a point alone,
+    and how far along the line the nearest point of it is, from 0 to 1."""
+
+    distance: np.ndarray
+    start: np.ndarray
+    end: np.ndarray
+    share: np.ndarray
+
+
+def closest(found: list[np.ndarray], target: np.ndarray, count: int = 8) -> Closest:
+    """The lines between each of the count edge points nearest each point of the outline and
+    their neighbours on the same edge, and the nearest of them."""
+    drawn = np.concatenate(found)
+    line = np.concatenate([np.full(len(f), k) for k, f in enumerate(found)])
+    near = np.asarray(KDTree(drawn).query(target, k=count)[1])
+    each_start, each_end, each_share = [near], [near], [np.zeros(near.shape)]
+    each_gap = [np.linalg.norm(drawn[near] - target[:, None, :], axis=2)]
+    for step in (-1, 1):
+        other = np.clip(near + step, 0, len(drawn) - 1)
+        same = line[other] == line[near]
+        a, b = drawn[near], drawn[other]
+        ab = b - a
+        offset = target[:, None, :] - a
+        share = np.clip((offset * ab).sum(2) / np.maximum((ab * ab).sum(2), 1e-12), 0, 1)
+        gap = np.linalg.norm(a + share[..., None] * ab - target[:, None, :], axis=2)
+        each_start.append(near)
+        each_end.append(other)
+        each_share.append(share)
+        each_gap.append(np.where(same, gap, np.inf))
+    gaps, starts, ends, shares = (
+        np.concatenate(v, axis=1) for v in (each_gap, each_start, each_end, each_share)
+    )
+    best = gaps.argmin(axis=1)
+    rows = np.arange(len(target))
+    return Closest(gaps[rows, best], starts[rows, best], ends[rows, best], shares[rows, best])
 
 
 def missed_by(found: list[np.ndarray], target: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """How far each point of the outline is from the nearest edge, measured to the lines
     between the points of each edge, not just to the points; and the nearest of those points."""
-    drawn = np.concatenate(found)
-    line = np.concatenate([np.full(len(f), k) for k, f in enumerate(found)])
-    nearest = np.asarray(KDTree(drawn).query(target)[1])
-    best = np.linalg.norm(drawn[nearest] - target, axis=1)
-    for step in (-1, 1):
-        other = np.clip(nearest + step, 0, len(drawn) - 1)
-        same = line[other] == line[nearest]
-        a, b = drawn[nearest], drawn[other]
-        ab = b - a
-        share = np.clip(((target - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-12), 0, 1)
-        gap = np.linalg.norm(a + share[:, None] * ab - target, axis=1)
-        best = np.where(same, np.minimum(best, gap), best)
-    return best, nearest
-
-
-def bending(knots: np.ndarray, path, a, b, angle, u: np.ndarray, length: float) -> np.ndarray:
-    """How much the path bends and the nib changes, at the places u: their second derivatives
-    along the stretch, per font unit of its length, weighed by the length each place stands
-    for, so the sum does not depend on how many controls the stretch has."""
-    weight = math.sqrt(length / len(u))
-    parts = []
-    for values, scale in ((path, PATH_BEND), (a, NIB_BEND), (b, NIB_BEND), (angle, ANGLE_BEND)):
-        second = BSpline(knots, values, 3).derivative(2)(u) / length**2
-        parts.append(scale * weight * np.asarray(second).ravel())
-    return np.concatenate(parts)
-
-
-def controls_at(knots: np.ndarray, u: np.ndarray) -> list[range]:
-    """The controls of a cubic B-spline that shape it at each place u: four in a row."""
-    count = len(knots) - 4
-    span = np.clip(np.searchsorted(knots, u, side="right") - 4, 0, count - 4)
-    return [range(int(j), int(j) + 4) for j in span]
-
-
-def reach(layout, knots, places, bends, joins, start, target, rows: int) -> lil_matrix:
-    """Which controls each residual can move: a control shapes its stretch only near it, so a
-    point of an edge, or of the outline next to it, depends on a few controls only. The fit
-    can then try many far-apart controls at once."""
-    found = lil_matrix((rows, len(start)), dtype=int)
-    owners = owners_of(places)
-    drawn = []
-    for k in range(len(places)):
-        path, a, b, angle = layout.unpack(start, k)
-        drawn += list(edges(knots[k], path, a, b, angle, places[k]))
-    nearest = np.asarray(KDTree(np.concatenate(drawn)).query(target, k=2)[1])
-    row = 0
-    for near in nearest:
-        for i in near.tolist():
-            k, u = owners[i]
-            for column in layout.columns(k, controls_at(knots[k], np.array([u]))[0]):
-                found[row, column] = 1
-        row += 1
-    for k, u in owners:
-        for column in layout.columns(k, controls_at(knots[k], np.array([u]))[0]):
-            found[row, column] = 1
-        row += 1
-    for a, b in joins:
-        ends = layout.columns(a, [layout.sizes[a] - 1]) + layout.columns(b, [0])
-        for _ in range(2):
-            for column in ends:
-                found[row, column] = 1
-            row += 1
-    for k, u in enumerate(bends):
-        n, at = layout.sizes[k], layout.starts[k]
-        spans = controls_at(knots[k], u)
-        for controls in spans:
-            for d in range(2):
-                for j in controls:
-                    found[row + d, at + d * n + j] = 1
-            row += 2
-        for r in (2, 3, 4):
-            for controls in spans:
-                for j in controls:
-                    found[row, at + r * n + j] = 1
-                row += 1
-    assert row == rows
-    return found
+    near = closest(found, target)
+    return near.distance, np.where(near.share > 0.5, near.end, near.start)
 
 
 def with_knot(stretch: Stretch, at: float) -> Stretch:
@@ -245,48 +251,202 @@ def with_knot(stretch: Stretch, at: float) -> Stretch:
     )
 
 
+def basis(knots: np.ndarray, count: int, u: np.ndarray, order: int = 0) -> np.ndarray:
+    """The cubic B-spline basis on the knots, or its derivative of the given order, at the
+    places u: a row for each place and a column for each of the count controls, so the values of
+    a spline there are this matrix times its controls."""
+    spline = BSpline(knots, np.eye(count), 3)
+    return np.asarray((spline.derivative(order) if order else spline)(u))
+
+
+class Problem:
+    """The fit as least squares: the residuals of the stretches, and how they change with each
+    control. The knots stay put while it runs, so the values of a stretch's splines at its
+    places are fixed matrices times its controls; how the edge points move with those values
+    follows from how they are found, so the change is worked out exactly, not by trying."""
+
+    def __init__(self, stretches, places, joins, target, ink: Ink):
+        self.layout = Layout(stretches)
+        self.places, self.joins, self.target, self.ink = places, joins, target, ink
+        self.lengths = [len(u) * SAMPLE_STEP for u in places]
+        self.bends = [np.linspace(0, 1, max(8, round(n / BEND_STEP))) for n in self.lengths]
+        self.knots = [np.array(s.knots) for s in stretches]
+        sizes = self.layout.sizes
+        self.at = [basis(t, n, u) for t, n, u in zip(self.knots, sizes, places, strict=True)]
+        self.rate = [basis(t, n, u, 1) for t, n, u in zip(self.knots, sizes, places, strict=True)]
+        self.curve = [
+            basis(t, n, u, 2) for t, n, u in zip(self.knots, sizes, self.bends, strict=True)
+        ]
+        drawn = [2 * len(u) + 2 * ANGLES for u in places]
+        self.drawn_at = np.cumsum([0, *drawn])
+        joined = len(target) + self.drawn_at[-1]
+        self.smooth_at = joined + 2 * len(joins) + np.cumsum([0, *[5 * len(u) for u in self.bends]])
+        self.weights = [
+            np.array([PATH_BEND, PATH_BEND, NIB_BEND, NIB_BEND, ANGLE_BEND])
+            * math.sqrt(length / len(u))
+            / length**2
+            for length, u in zip(self.lengths, self.bends, strict=True)
+        ]
+
+    def controls(self, x: np.ndarray, k: int) -> np.ndarray:
+        """The controls of stretch k as columns: x, y, a, b and the angle."""
+        path, a, b, angle = self.layout.unpack(x, k)
+        return np.column_stack([path, a, b, angle])
+
+    def quantities(self, controls: np.ndarray, k: int):
+        values = self.at[k] @ controls
+        rates = self.rate[k] @ controls
+
+        def split(v):
+            return v[:, :2], v[:, 2], v[:, 3], v[:, 4]
+
+        return split(values), split(rates)
+
+    def found(self, x: np.ndarray) -> list[np.ndarray]:
+        found = []
+        for k in range(len(self.places)):
+            left, right, nib = edges_of(*self.quantities(self.controls(x, k), k))
+            found += [left, right, nib[0], nib[-1]]
+        return found
+
+    def bending(self, controls: np.ndarray, k: int) -> np.ndarray:
+        """The second derivatives along the stretch at its checks, weighed: x and y of each
+        check one after another, then a, b and the angle."""
+        second = (self.curve[k] @ controls) * self.weights[k]
+        return np.concatenate([second[:, :2].ravel(), second[:, 2], second[:, 3], second[:, 4]])
+
+    def residuals(self, x: np.ndarray) -> np.ndarray:
+        found = self.found(x)
+        controls = [self.controls(x, k) for k in range(len(self.places))]
+        joined = [JOIN * (controls[a][-1, :2] - controls[b][0, :2]) for a, b in self.joins]
+        smooth = [self.bending(c, k) for k, c in enumerate(controls)]
+        missed = closest(found, self.target).distance
+        return np.concatenate([missed, self.ink(np.concatenate(found)), *joined, *smooth])
+
+    def point_moves(self, x: np.ndarray) -> tuple[list[np.ndarray], csr_matrix]:
+        """The edge points, and how they move with every value the fit moves: a row for the x
+        and one for the y of each edge point, a column for each value."""
+        found, rows, columns, values = [], [], [], []
+        for k in range(len(self.places)):
+            controls = self.controls(x, k)
+            n, count = self.layout.sizes[k], len(self.places[k])
+            left, right, nib, left_moves, right_moves, nib_moves = edges_and_moves(
+                *self.quantities(controls, k)
+            )
+            found += [left, right, nib[0], nib[-1]]
+            # a value of a control moves its quantity by the basis there, and its rate of change
+            # by the basis's slope; the half axes are fitted as logs, so in proportion to size
+            drawn = self.drawn_at[k]
+            for r in range(5):
+                scale = controls[:, r] if r in (2, 3) else np.ones(n)
+                columns_r = np.array(self.layout.columns(k, range(n)))[r::5]
+                at, rate = self.at[k] * scale, self.rate[k] * scale
+                for moves, first in ((left_moves, drawn), (right_moves, drawn + count)):
+                    for d in range(2):
+                        change = moves[:, d, r, None] * at + moves[:, d, r + 5, None] * rate
+                        p, j = np.nonzero(change)
+                        rows.append(2 * (first + p) + d)
+                        columns.append(columns_r[j])
+                        values.append(change[p, j])
+                for place, first in (
+                    (0, drawn + 2 * count),
+                    (count - 1, drawn + 2 * count + ANGLES),
+                ):
+                    for d in range(2):
+                        change = nib_moves[place, :, d, r, None] * at[place][None, :]
+                        a, j = np.nonzero(change)
+                        rows.append(2 * (first + a) + d)
+                        columns.append(columns_r[j])
+                        values.append(change[a, j])
+        shape = (2 * self.drawn_at[-1], len(x))
+        moves = csr_matrix(
+            (np.concatenate(values), (np.concatenate(rows), np.concatenate(columns))), shape
+        )
+        return found, moves
+
+    def jacobian(self, x: np.ndarray) -> csr_matrix:
+        """How each residual changes with each value: the misses and the edge points outside the
+        ink through how the edge points move; the bending and the joins in proportion to the
+        controls."""
+        found, moves = self.point_moves(x)
+        drawn = np.concatenate(found)
+        count = len(drawn)
+        near = closest(found, self.target)
+        meeting = drawn[near.start] + near.share[:, None] * (drawn[near.end] - drawn[near.start])
+        way = (meeting - self.target) / np.maximum(near.distance, 1e-12)[:, None]
+        way[near.distance == 0] = 0
+        targets = np.arange(len(self.target))
+        rows = np.concatenate([targets] * 4)
+        columns = np.concatenate(
+            [2 * near.start, 2 * near.start + 1, 2 * near.end, 2 * near.end + 1]
+        )
+        values = np.concatenate(
+            [
+                (1 - near.share) * way[:, 0],
+                (1 - near.share) * way[:, 1],
+                near.share * way[:, 0],
+                near.share * way[:, 1],
+            ]
+        )
+        missed = csr_matrix((values, (rows, columns)), (len(self.target), 2 * count)) @ moves
+        _, pull = self.ink.pulls(drawn)
+        each = np.arange(count)
+        spill = csr_matrix(
+            (pull.ravel(), (np.repeat(each, 2), np.stack([2 * each, 2 * each + 1], 1).ravel())),
+            (count, 2 * count),
+        )
+        spilled = spill @ moves
+        exact = self.exact(x)
+        return csr_matrix(vstack([missed, spilled, exact]))
+
+    def exact(self, x: np.ndarray) -> csr_matrix:
+        """How the joins and the bending change with each value: in proportion to the controls."""
+        rows, columns, values = [], [], []
+        for index, (a, b) in enumerate(self.joins):
+            for d in range(2):
+                rows += [2 * index + d] * 2
+                columns += [
+                    self.layout.columns(a, [self.layout.sizes[a] - 1])[d],
+                    self.layout.columns(b, [0])[d],
+                ]
+                values += [JOIN, -JOIN]
+        joined = 2 * len(self.joins)
+        for k in range(len(self.places)):
+            controls = self.controls(x, k)
+            n, m = self.layout.sizes[k], len(self.bends[k])
+            start = self.smooth_at[k] - self.smooth_at[0] + joined
+            for r in range(5):
+                scale = controls[:, r] if r in (2, 3) else np.ones(n)
+                change = self.curve[k] * scale * self.weights[k][r]
+                p, j = np.nonzero(change)
+                rows += list(start + (2 * p + r if r < 2 else r * m + p))
+                columns += list(np.array(self.layout.columns(k, range(n)))[r::5][j])
+                values += list(change[p, j])
+        size = joined + self.smooth_at[-1] - self.smooth_at[0]
+        return csr_matrix((values, (rows, columns)), (size, self.layout.starts[-1]))
+
+
 def solve(stretches, places, joins, target, outside) -> tuple[list[Stretch], list]:
     """The stretches moved to fit the letters, and how far each outline point and each edge
     point is off at the end, with the stretch and the place along it that it belongs to."""
-    layout = Layout(stretches)
-    knots = [np.array(s.knots) for s in stretches]
-    lengths = [len(u) * SAMPLE_STEP for u in places]
-    bends = [np.linspace(0, 1, max(8, round(n / BEND_STEP))) for n in lengths]
-
-    def drawn_at(x: np.ndarray) -> tuple[list[np.ndarray], list, list]:
-        found, ends, smooth = [], [], []
-        for k in range(len(stretches)):
-            path, a, b, angle = layout.unpack(x, k)
-            found += list(edges(knots[k], path, a, b, angle, places[k]))
-            ends.append((path[0], path[-1]))
-            smooth.append(bending(knots[k], path, a, b, angle, bends[k], lengths[k]))
-        return found, ends, smooth
-
-    def residuals(x: np.ndarray) -> np.ndarray:
-        found, ends, smooth = drawn_at(x)
-        missed = missed_by(found, target)[0]
-        spilled = outside(np.concatenate(found))
-        joined = [JOIN * (ends[a][1] - ends[b][0]) for a, b in joins]
-        return np.concatenate([missed, spilled, *joined, *smooth])
-
-    start = layout.pack(stretches)
-    rows = len(residuals(start))
+    problem = Problem(stretches, places, joins, target, outside)
     result = least_squares(
-        residuals,
-        start,
-        jac_sparsity=reach(layout, knots, places, bends, joins, start, target, rows),
+        problem.residuals,
+        problem.layout.pack(stretches),
+        jac=cast(Any, problem.jacobian),
         max_nfev=TRIES,
         ftol=SETTLED,
-        x_scale="jac",
+        x_scale=problem.layout.scales(),
         method="trf",
+        tr_solver="lsmr",
     )
     moved = []
     for k, s in enumerate(stretches):
-        path, a, b, angle = layout.unpack(result.x, k)
+        path, a, b, angle = problem.layout.unpack(result.x, k)
         points = [tuple(p) for p in path.tolist()]
         moved.append(Stretch(s.name, s.knots, points, a.tolist(), b.tolist(), angle.tolist()))
     owners = owners_of(places)
-    found, _, _ = drawn_at(result.x)
+    found = problem.found(result.x)
     missed, nearest = missed_by(found, target)
     pairs = zip(np.asarray(nearest).tolist(), np.asarray(missed).tolist(), strict=True)
     off = [(owners[i], d) for i, d in pairs]
