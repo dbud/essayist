@@ -127,6 +127,12 @@ def length_of(points: list[LinePoint]) -> float:
     return float(distances(points)[-1]) if points else 0.0
 
 
+def turns_back(step: Step, following: Step) -> bool:
+    """Whether the pen goes back along the strand it came, from the end of a strand."""
+    same = following.strand == step.strand and following.start == step.end
+    return same and following.reversed != step.reversed
+
+
 def resolve(strokes: list[StrokeText], graph: Graph) -> tuple[list[Stroke], dict[str, set[int]]]:
     """The strokes laid out along their strands, and the point indexes each strand has drawn."""
     drawn: dict[str, set[int]] = {s.id: set() for s in graph.strands}

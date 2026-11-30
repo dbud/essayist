@@ -29,7 +29,11 @@ CARD = """<section>
   <h2>{number}. {title}</h2>
   <p>{about} <a href="{data}">{data}</a></p>
   <a href="{stem}.svg"><img src="{stem}.svg" alt="{title}"></a>
-</section>"""
+{more}</section>"""
+
+MORE = """  <p>{about}</p>
+  <a href="{stem}.svg"><img src="{stem}.svg" alt="{about}"></a>
+"""
 
 
 def run(project: Project) -> None:
@@ -40,6 +44,11 @@ def run(project: Project) -> None:
             about=escape(stage.about),
             stem=stage.stem,
             data=f"{stage.stem}.json",
+            more="".join(
+                MORE.format(stem=stem, about=escape(about))
+                for stem, about in stage.more
+                if (project.out / f"{stem}.svg").exists()
+            ),
         )
         for i, stage in enumerate(STAGES)
         if (project.out / f"{stage.stem}.svg").exists()

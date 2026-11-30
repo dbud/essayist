@@ -1,11 +1,14 @@
 """Stage 1: the outlines of the text in the font, as the font draws them."""
 
 import math
+import re
 
 import uharfbuzz as hb
 from fontTools.pens.basePen import BasePen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
+from shapely import Polygon
+from shapely.geometry.base import BaseGeometry
 
 from . import svg
 from .errors import QuillError
@@ -27,6 +30,35 @@ def bezier(controls: list[Point], t: float) -> Point:
             for a, b in zip(controls, controls[1:], strict=False)
         ]
     return controls[0]
+
+
+COMMAND = re.compile(r"([MLQCZ])([^MLQCZ]*)")
+
+
+def flattened(d: str, step: float = 1.0) -> list[list[Point]]:
+    """The rings of SVG path data made of M, L, Q, C and Z commands, as points about step font
+    units apart along lines and curves alike."""
+    rings: list[list[Point]] = []
+    for letter, args in COMMAND.findall(d):
+        values = [float(v) for v in args.split()]
+        pts = list(zip(values[::2], values[1::2], strict=True))
+        if letter == "M":
+            rings.append([pts[0]])
+        elif letter in "LQC":
+            controls = [rings[-1][-1], *pts]
+            reach = sum(math.dist(a, b) for a, b in zip(controls, controls[1:], strict=False))
+            count = max(1, math.ceil(reach / step))
+            rings[-1] += [bezier(controls, i / count) for i in range(1, count + 1)]
+    return [ring[:-1] if ring[-1] == ring[0] else ring for ring in rings]
+
+
+def filled(outline: Outline) -> BaseGeometry:
+    """The letters as a single shape: the contours filled even-odd, so inner ones cut holes."""
+    rings = [Polygon(r) for c in outline.contours for r in flattened(c.d, 1.0)]
+    shape: BaseGeometry = rings[0]
+    for ring in rings[1:]:
+        shape = shape.symmetric_difference(ring)
+    return shape
 
 
 def number(value: float) -> str:

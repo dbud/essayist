@@ -3,7 +3,8 @@
 import base64
 import colorsys
 import io
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from html import escape
 from pathlib import Path
 
@@ -47,6 +48,22 @@ class Picture:
 
     def ink(self, d: str, fill: str = INK) -> None:
         self.parts.append(f'<path d="{d}" fill="{fill}" fill-rule="evenodd"/>')
+
+    def fill(
+        self, rings: Iterable[Iterable[Sequence[float]]], fill: str, opacity: float = 1
+    ) -> None:
+        """Rings filled even-odd, so inner rings cut holes."""
+        d = "".join("M" + "L".join(f"{p[0]:.1f} {p[1]:.1f}" for p in ring) + "Z" for ring in rings)
+        self.parts.append(
+            f'<path d="{d}" fill="{fill}" fill-opacity="{opacity}" fill-rule="evenodd"/>'
+        )
+
+    @contextmanager
+    def moved(self, dx: float, dy: float) -> Iterator[None]:
+        """What is drawn inside moved by dx and dy."""
+        self.parts.append(f'<g transform="translate({dx:.1f} {dy:.1f})">')
+        yield
+        self.parts.append("</g>")
 
     def path(self, d: str, stroke: str, width: float = 1) -> None:
         self.parts.append(
