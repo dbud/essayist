@@ -214,12 +214,15 @@ def run(project: Project) -> Report:
     fitted = json.loads((project.out / fit.FILE).read_text())
     strokes = [[Stretch(**s) for s in stroke["stretches"]] for stroke in fitted]
     data, duration = timed(strokes)
+    picture(outline, skeleton, data, duration).save(project.out / "7-export.svg")
+    writing_gif(outline, data, duration, project.out / "7-writing.gif")
+    if project.glyph is not None:
+        # a glyph is written as part of a text; only texts become modules for the app
+        return Report(f"{duration / 1000:.1f}s of writing", [])
     text = module(outline, data, duration)
     target = project.dir.parent.parent / "ductus" / f"{project.name}.ts"
     target.parent.mkdir(exist_ok=True)
     target.write_text(text)
-    picture(outline, skeleton, data, duration).save(project.out / "7-export.svg")
-    writing_gif(outline, data, duration, project.out / "7-writing.gif")
     return Report(
         f"{len(text) / 1024:.1f} KB to @essayist/quill/ductus/{project.name}"
         + f", {duration / 1000:.1f}s",

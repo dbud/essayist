@@ -34,7 +34,9 @@ class Project:
     name: str
     dir: Path
     font: Path
+    # what the project writes: a text, shaped with the font, or a single glyph of it by name
     text: str
+    glyph: str | None
     raster: Raster
     graph: Graph
 
@@ -66,19 +68,21 @@ def load(name_or_path: str) -> Project:
     except json.JSONDecodeError as error:
         raise QuillError(f"{config_file} is not valid JSON: {error}") from error
 
-    missing = {"font", "text"} - set(config)
-    if missing:
-        raise QuillError(f"{config_file} needs {' and '.join(sorted(missing))}")
+    if "font" not in config:
+        raise QuillError(f"{config_file} needs a font")
+    if ("text" in config) == ("glyph" in config):
+        raise QuillError(f"{config_file} needs either a text or a glyph")
     font = (folder / config["font"]).resolve()
     if not font.exists():
         raise QuillError(f"the font {font} does not exist")
-    if not config["text"]:
-        raise QuillError(f"the text in {config_file} is empty")
+    if not config.get("text", config.get("glyph")):
+        raise QuillError(f"the text or glyph in {config_file} is empty")
     return Project(
         name=folder.name,
         dir=folder,
         font=font,
-        text=config["text"],
+        text=config.get("text", config.get("glyph", "")),
+        glyph=config.get("glyph"),
         raster=settings(Raster, "raster", config.get("raster", {})),
         graph=settings(Graph, "graph", config.get("graph", {})),
     )

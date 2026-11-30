@@ -132,7 +132,10 @@ def outline(project: Project) -> Outline:
     font = Font(project)
     glyphs = font.tt.getGlyphSet()
     pen = ContourPen(glyphs)
-    for name, x in font.shape(project.text):
+    if project.glyph is not None and project.glyph not in glyphs:
+        raise QuillError(f"{project.font.name} has no glyph named {project.glyph}")
+    placed = [(project.glyph, 0)] if project.glyph is not None else font.shape(project.text)
+    for name, x in placed:
         # fonts draw with y going up; SVG and images go down
         glyphs[name].draw(TransformPen(pen, (1, 0, 0, -1, x, 0)))
 

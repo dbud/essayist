@@ -1,0 +1,4 @@
+# up the hairline into the teardrop, back down to the fork at n2 and down the thick stroke
+# into the ball; then the flick, out from the thick stroke
+stroke s: s1~ > s1 to n2 > s3
+stroke flick: s2~

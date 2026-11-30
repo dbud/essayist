@@ -1,0 +1,11 @@
+{
+  "font": "../../../fonts/PinyonScript-Regular.ttf",
+  "glyph": "y",
+  "raster": {
+    "scale": 1,
+    "pad": 40
+  },
+  "graph": {
+    "prune": 20
+  }
+}
