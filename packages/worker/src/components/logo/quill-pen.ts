@@ -31,60 +31,42 @@ function spline(knots: readonly number[], controls: ArrayLike<number>, u: number
   return d[3];
 }
 
-interface Sampled {
-  x: number[];
-  y: number[];
-  a: number[];
-  b: number[];
-  angle: number[];
-  along: number[];
+/** The value at u of evenly spaced values over 0 to 1, linearly in between. */
+function table(values: readonly number[], u: number): number {
+  const place = u * (values.length - 1);
+  const i = Math.min(Math.floor(place), values.length - 2);
+  return values[i] + (place - i) * (values[i + 1] - values[i]);
 }
 
 /**
- * A stretch at evenly spaced values of its parameter, close enough together that neighbouring nibs
- * are no more than a font unit or so apart: as many places as its control polygon is long.
+ * The nibs of a stretch at evenly spaced values of its parameter, close enough together that
+ * neighbours are no more than a font unit or so apart: as many as its control polygon is long.
  */
-function sample(stretch: Stretch): Sampled {
+function sample(stretch: Stretch, columns: number[][]) {
   const xs = stretch.path.filter((_, i) => i % 2 === 0);
   const ys = stretch.path.filter((_, i) => i % 2 === 1);
   let reach = 0;
   for (let i = 1; i < xs.length; i++) reach += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
   const count = Math.max(2, Math.ceil(reach));
-  const found: Sampled = { x: [], y: [], a: [], b: [], angle: [], along: [] };
   for (let k = 0; k <= count; k++) {
     const u = k / count;
-    const x = spline(stretch.knots, xs, u);
-    const y = spline(stretch.knots, ys, u);
-    const last = found.x.length - 1;
-    const step = last < 0 ? 0 : Math.hypot(x - found.x[last], y - found.y[last]);
-    found.x.push(x);
-    found.y.push(y);
-    found.a.push(spline(stretch.knots, stretch.a, u));
-    found.b.push(spline(stretch.knots, stretch.b, u));
-    found.angle.push(spline(stretch.knots, stretch.angle, u));
-    found.along.push((last < 0 ? 0 : found.along[last]) + step);
+    const row = [
+      spline(stretch.knots, xs, u),
+      spline(stretch.knots, ys, u),
+      spline(stretch.knots, stretch.a, u),
+      spline(stretch.knots, stretch.b, u),
+      spline(stretch.knots, stretch.angle, u),
+      table(stretch.time, u),
+    ];
+    row.forEach((value, column) => columns[column].push(value));
   }
-  return found;
 }
 
-/**
- * All the nibs of a ductus, in writing order: within a stroke the pen keeps a steady pace, so a
- * nib's time is its share of the way along the stroke.
- */
+/** All the nibs of a ductus, in writing order. */
 export function stamps(ductus: Ductus): Stamps {
   const columns: number[][] = [[], [], [], [], [], []];
   for (const stroke of ductus.strokes) {
-    const stretches = stroke.stretches.map(sample);
-    const total = stretches.reduce((sum, s) => sum + s.along[s.along.length - 1], 0) || 1;
-    let before = 0;
-    for (const s of stretches) {
-      for (let i = 0; i < s.x.length; i++) {
-        const time = stroke.start + (stroke.duration * (before + s.along[i])) / total;
-        const row = [s.x[i], s.y[i], s.a[i], s.b[i], s.angle[i], time];
-        row.forEach((value, column) => columns[column].push(value));
-      }
-      before += s.along[s.along.length - 1];
-    }
+    for (const stretch of stroke.stretches) sample(stretch, columns);
   }
   const [x, y, a, b, angle, time] = columns.map((c) => Float32Array.from(c));
   return { x, y, a, b, angle, time };

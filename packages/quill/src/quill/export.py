@@ -1,10 +1,11 @@
 """Stage 7: the fitted strokes exported for the app, as a TypeScript module the worker imports
-as @essayist/quill/ductus/<project>, typed by types.ts. Each stroke gets its time: the pen
-moves at a steady pace along its path, and lifts for a moment between strokes. The stage then
-draws moments of the writing from what it exported, clipped to the letters as the app clips
-them.
+as @essayist/quill/ductus/<project>, typed by types.ts. Each stretch gets its time, paced as
+pace.py describes, as a table of times along it. The stage then draws moments of the
+writing from what it exported, clipped to the letters as the app clips them, and the speed of
+the pen along the strokes.
 """
 
+import colorsys
 import json
 import math
 
@@ -17,14 +18,12 @@ from shapely.geometry.base import BaseGeometry
 from . import fit, svg
 from .model import Outline
 from .outline import filled
+from .pace import Paced, paced_strokes, speed_along
 from .pen import Nib, Stretch, nib, outline_points
 from .project import Project
 from .report import Report
 from .skeleton import Skeleton
 
-# the pen moves this many font units in a millisecond, and lifts for this long between strokes
-SPEED = 3.6
-LIFT = 120.0
 # moments of the writing drawn, and how far apart the nib is stamped along a stretch to draw
 # them, in font units
 MOMENTS = 8
@@ -41,32 +40,23 @@ def rounded(values, places: int) -> list[float]:
     return [round(float(v), places) for v in values]
 
 
-def stretch_data(stretch: Stretch) -> dict:
+def stretch_data(paced: Paced) -> dict:
+    stretch = paced.stretch
     return {
         "knots": rounded(stretch.knots, 4),
         "path": rounded(np.array(stretch.path).ravel(), 1),
         "a": rounded(stretch.a, 1),
         "b": rounded(stretch.b, 1),
         "angle": rounded(stretch.angle, 3),
+        "time": rounded(paced.time, 1),
     }
 
 
 def timed(strokes: list[list[Stretch]]) -> tuple[list[dict], float]:
-    """Each stroke with its start and duration, and when the pen lifts after the last."""
-    found, at = [], 0.0
-    for k, stretches in enumerate(strokes):
-        if k > 0:
-            at += LIFT
-        duration = sum(s.length() for s in stretches) / SPEED
-        found.append(
-            {
-                "start": round(at),
-                "duration": round(duration),
-                "stretches": [stretch_data(s) for s in stretches],
-            }
-        )
-        at += duration
-    return found, round(at)
+    """Each stroke with its paced stretches, and when the pen lifts after the last."""
+    paced = paced_strokes(strokes)
+    found = [{"stretches": [stretch_data(p) for p in stroke]} for stroke in paced]
+    return found, round(paced[-1][-1].end)
 
 
 def module(outline: Outline, strokes: list[dict], duration: float) -> str:
@@ -84,16 +74,26 @@ def module(outline: Outline, strokes: list[dict], duration: float) -> str:
     )
 
 
-def read_back(strokes: list[dict]) -> list[list[Stretch]]:
+def read_back(strokes: list[dict]) -> list[list[Paced]]:
     """The strokes as the app gets them, rounded."""
     found = []
     for stroke in strokes:
         stretches = []
         for s in stroke["stretches"]:
             path = [tuple(p) for p in np.array(s["path"]).reshape(-1, 2).tolist()]
-            stretches.append(Stretch("", s["knots"], path, s["a"], s["b"], s["angle"]))
+            stretch = Stretch("", s["knots"], path, s["a"], s["b"], s["angle"])
+            stretches.append(Paced(stretch, np.array(s["time"], float)))
         found.append(stretches)
     return found
+
+
+def reached_at(paced: Paced, time: float) -> float:
+    """How far along its stretch the pen is at a time, as a share of the parameter."""
+    if time <= paced.start:
+        return 0.0
+    if time >= paced.end:
+        return 1.0
+    return float(np.interp(time, paced.time, np.linspace(0, 1, len(paced.time))))
 
 
 def painted_until(stretch: Stretch, share: float) -> BaseGeometry | None:
@@ -106,22 +106,14 @@ def painted_until(stretch: Stretch, share: float) -> BaseGeometry | None:
     return unary_union([Polygon(r).buffer(0) for r in rings])
 
 
-def moment(strokes: list[dict], stretches: list[list[Stretch]], time: float):
+def moment(paced: list[list[Paced]], time: float):
     """Everything painted at a time, before the clip to the letters."""
     shapes = []
-    for stroke, parts in zip(strokes, stretches, strict=True):
-        done = (time - stroke["start"]) / max(stroke["duration"], 1)
-        if done <= 0:
-            continue
-        lengths = [s.length() for s in parts]
-        reached = min(done, 1.0) * sum(lengths)
-        for s, length in zip(parts, lengths, strict=True):
-            shape = painted_until(s, min(1.0, reached / length) if length else 1.0)
+    for stroke in paced:
+        for p in stroke:
+            shape = painted_until(p.stretch, reached_at(p, time))
             if shape is not None:
                 shapes.append(shape)
-            reached -= length
-            if reached <= 0:
-                break
     return unary_union(shapes) if shapes else None
 
 
@@ -132,13 +124,13 @@ def picture(outline: Outline, skeleton: Skeleton, strokes: list[dict], duration:
     rows = math.ceil(MOMENTS / columns)
     drawing = svg.Picture((0, 0, columns * (width + gap), rows * (height + gap)))
     ink = filled(outline)
-    stretches = read_back(strokes)
+    paced = read_back(strokes)
     for i in range(MOMENTS):
         time = duration * (i + 1) / MOMENTS
         x, y = (i % columns) * (width + gap), (i // columns) * (height + gap)
         with drawing.moved(x - left, y - top):
             drawing.ink(outline.path)
-            painted = moment(strokes, stretches, time)
+            painted = moment(paced, time)
             if painted is not None:
                 shown = shapely.intersection(painted, ink)
                 for polygon in getattr(shown, "geoms", [shown]):
@@ -152,22 +144,41 @@ def picture(outline: Outline, skeleton: Skeleton, strokes: list[dict], duration:
 
 def stamps(strokes: list[dict]) -> np.ndarray:
     """The nib about every font unit along every stroke, in writing order: where it is, its half
-    axes and angle, and when the pen gets there at a steady pace."""
+    axes and angle, and when the pen gets there."""
     found = []
-    for stroke, stretches in zip(strokes, read_back(strokes), strict=True):
-        parts = []
-        for stretch in stretches:
-            count = max(2, math.ceil(stretch.length()))
-            pen = nib(stretch, np.linspace(0, 1, count + 1))
-            steps = np.linalg.norm(np.diff(pen.at, axis=0), axis=1)
-            parts.append((pen, np.concatenate([[0.0], np.cumsum(steps)])))
-        total = sum(along[-1] for _, along in parts) or 1.0
-        before = 0.0
-        for pen, along in parts:
-            time = stroke["start"] + stroke["duration"] * (before + along) / total
+    for stroke in read_back(strokes):
+        for p in stroke:
+            u = np.linspace(0, 1, max(2, math.ceil(p.stretch.length())) + 1)
+            pen = nib(p.stretch, u)
+            time = p.at(u)
             found.append(np.column_stack([pen.at, pen.a, pen.b, pen.angle, time]))
-            before += along[-1]
     return np.concatenate(found)
+
+
+def speed_colour(share: float) -> str:
+    """From blue for a pen at rest to red at its fastest."""
+    r, g, b = colorsys.hsv_to_rgb(0.66 * (1 - share), 0.85, 0.85)
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+
+
+def speed_picture(outline: Outline, skeleton: Skeleton, strokes: list[dict]) -> svg.Picture:
+    drawing = svg.Picture(skeleton.frame.bounds(skeleton.ink.shape))
+    drawing.ink(outline.path)
+    sampled = []
+    for stroke in read_back(strokes):
+        for p in stroke:
+            u = np.linspace(0, 1, max(16, math.ceil(p.stretch.length() / 4)) + 1)
+            at = p.stretch.spline(p.stretch.path)(u)
+            sampled.append((at, speed_along(p, u)))
+    fastest = max(float(v.max()) for _, v in sampled)
+    for at, v in sampled:
+        for i in range(len(at) - 1):
+            share = float(v[i]) / fastest
+            drawing.line(at[i : i + 2], speed_colour(share), 3)
+    left, top, width, height = outline.bounds
+    note = f"blue at rest, red at {fastest:.1f} font units/ms"
+    drawing.label(left + width / 2, top + height + 20, note, size=12)
+    return drawing
 
 
 def writing_gif(outline: Outline, strokes: list[dict], duration: float, path) -> None:
@@ -215,6 +226,7 @@ def run(project: Project) -> Report:
     strokes = [[Stretch(**s) for s in stroke["stretches"]] for stroke in fitted]
     data, duration = timed(strokes)
     picture(outline, skeleton, data, duration).save(project.out / "7-export.svg")
+    speed_picture(outline, skeleton, data).save(project.out / "7-speed.svg")
     writing_gif(outline, data, duration, project.out / "7-writing.gif")
     if project.glyph is not None:
         # a glyph is written as part of a text; only texts become modules for the app

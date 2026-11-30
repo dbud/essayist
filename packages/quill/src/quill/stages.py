@@ -95,11 +95,20 @@ STAGES = [
         "export",
         "7-export",
         "Export",
-        "The fitted splines and the timing of each stroke, at a constant pen speed, as a typed"
-        + " TypeScript module for the app. Here it is read back and rendered at uniform time"
-        + " steps by stamping the nib along each path as far as the pen has got, clipped to the"
-        + " glyphs, as the app does on a canvas.",
+        "The fitted splines and the timing of each stretch as a typed TypeScript module for the"
+        + " app. Time is a table along each stretch, linear in between. The top speed of the pen"
+        + " goes as a power of the radius of curvature and falls on wide shades; the speed"
+        + " changes at a bounded rate and is zero at both ends of every stretch, including the"
+        + " turn-backs. Here it is read back and rendered at uniform time steps by stamping the"
+        + " nib along each path as far as the pen has got, clipped to the glyphs, as the app"
+        + " does on a canvas.",
         export.run,
+        (
+            (
+                "7-speed",
+                "The speed of the pen along the strokes, from blue at rest to red at its fastest.",
+            ),
+        ),
     ),
 ]
 

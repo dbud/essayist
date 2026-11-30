@@ -17,12 +17,10 @@ export interface Ductus {
 }
 
 /**
- * A stroke: the pen moves at a steady pace from its start for its duration, through its stretches
- * one after another. Stretches meet end to end where the pen turns back on itself.
+ * A stroke: the pen moves through its stretches one after another. Stretches meet end to end where
+ * the pen turns back on itself, and the pen is at rest there.
  */
 export interface Stroke {
-  readonly start: number;
-  readonly duration: number;
   readonly stretches: readonly Stretch[];
 }
 
@@ -38,4 +36,9 @@ export interface Stretch {
   readonly a: readonly number[];
   readonly b: readonly number[];
   readonly angle: readonly number[];
+  /**
+   * When the pen is where along the stretch: at evenly spaced values of the parameter from 0 to 1,
+   * linearly in between.
+   */
+  readonly time: readonly number[];
 }
