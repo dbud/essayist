@@ -47,7 +47,8 @@ class Picture:
         ]
 
     def ink(self, d: str, fill: str = INK) -> None:
-        self.parts.append(f'<path d="{d}" fill="{fill}" fill-rule="evenodd"/>')
+        # the contours of the letters wind so that holes go the other way: see outline.wound()
+        self.parts.append(f'<path d="{d}" fill="{fill}" fill-rule="nonzero"/>')
 
     def fill(
         self, rings: Iterable[Iterable[Sequence[float]]], fill: str, opacity: float = 1

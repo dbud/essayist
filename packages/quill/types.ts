@@ -5,7 +5,10 @@
 export interface Ductus {
   /** The box the letters fit in, as an SVG viewBox: x, y, width and height. */
   readonly viewBox: string;
-  /** The letters, to be filled even-odd so inner contours cut holes. */
+  /**
+   * The letters, to be filled nonzero: each glyph's holes wind the other way and cut holes, and
+   * where glyphs overlap, their ink adds up.
+   */
   readonly ink: string;
   /** When the pen lifts after the last stroke. */
   readonly duration: number;

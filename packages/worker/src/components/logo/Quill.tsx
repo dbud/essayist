@@ -35,7 +35,7 @@ export default function Quill({ ductus, clock, class: className = "" }: QuillPro
       element.height = Math.round(element.clientHeight * ratio);
       const scale = element.width / width;
       context.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-      context.clip(ink, "evenodd");
+      context.clip(ink, "nonzero");
       context.fillStyle = getComputedStyle(element).color;
       painted = 0;
     };

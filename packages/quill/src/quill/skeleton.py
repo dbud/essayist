@@ -79,13 +79,17 @@ def rasterize(outline: Outline, project: Project) -> tuple[np.ndarray, Frame]:
     frame = Frame(left - pad, top - pad, scale)
     shape = (math.ceil((height + 2 * pad) * scale), math.ceil((width + 2 * pad) * scale))
     ink = np.zeros(shape, bool)
-    for contour in outline.contours:
-        mask = Image.new("1", (shape[1], shape[0]))
-        ImageDraw.Draw(mask).polygon(
-            [((x - frame.x) * scale, (y - frame.y) * scale) for x, y in contour.points], fill=1
-        )
-        # inner contours cut holes: a pixel inside an even number of contours is empty
-        ink ^= as_mask(mask)
+    for glyph in sorted({c.glyph for c in outline.contours}):
+        # within a glyph, inner contours cut holes: a pixel inside an even number is empty;
+        # where glyphs overlap, their ink adds up
+        own = np.zeros(shape, bool)
+        for contour in (c for c in outline.contours if c.glyph == glyph):
+            mask = Image.new("1", (shape[1], shape[0]))
+            ImageDraw.Draw(mask).polygon(
+                [((x - frame.x) * scale, (y - frame.y) * scale) for x, y in contour.points], fill=1
+            )
+            own ^= as_mask(mask)
+        ink |= own
     return ink, frame
 
 

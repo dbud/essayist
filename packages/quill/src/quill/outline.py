@@ -7,7 +7,8 @@ import uharfbuzz as hb
 from fontTools.pens.basePen import BasePen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
-from shapely import Polygon
+from shapely import Point as Spot
+from shapely import Polygon, unary_union
 from shapely.geometry.base import BaseGeometry
 
 from . import svg
@@ -53,12 +54,49 @@ def flattened(d: str, step: float = 1.0) -> list[list[Point]]:
 
 
 def filled(outline: Outline) -> BaseGeometry:
-    """The letters as a single shape: the contours filled even-odd, so inner ones cut holes."""
-    rings = [Polygon(r) for c in outline.contours for r in flattened(c.d, 1.0)]
-    shape: BaseGeometry = rings[0]
-    for ring in rings[1:]:
-        shape = shape.symmetric_difference(ring)
-    return shape
+    """The letters as a single shape: within a glyph, contours inside an odd number of others
+    cut holes; where glyphs overlap, their ink adds up."""
+    shapes = []
+    for glyph in sorted({c.glyph for c in outline.contours}):
+        rings = [
+            Polygon(r) for c in outline.contours if c.glyph == glyph for r in flattened(c.d, 1.0)
+        ]
+        shape: BaseGeometry = rings[0]
+        for ring in rings[1:]:
+            shape = shape.symmetric_difference(ring)
+        shapes.append(shape)
+    return unary_union(shapes)
+
+
+def reversed_path(d: str) -> str:
+    """SVG path data of a contour drawn the other way round."""
+    commands = [(letter, [float(v) for v in args.split()]) for letter, args in COMMAND.findall(d)]
+    start = tuple(commands[0][1])
+    segments, at = [], start
+    for letter, values in commands[1:]:
+        if letter == "Z":
+            continue
+        pts = list(zip(values[::2], values[1::2], strict=True))
+        segments.append((letter, at, pts[:-1]))
+        at = pts[-1]
+    parts = [f"M{number(at[0])} {number(at[1])}"]
+    for letter, begin, controls in reversed(segments):
+        pts = [*reversed(controls), begin]
+        parts.append(letter + " ".join(f"{number(x)} {number(y)}" for x, y in pts))
+    return "".join(parts) + "Z"
+
+
+def wound(contour: tuple[str, list[Point]], glyph: list[list[Point]]) -> tuple[str, list[Point]]:
+    """A contour of a glyph turned so that the ink of the glyph winds one way and its holes the
+    other, whichever way the font draws them: a contour inside an odd number of the glyph's
+    other contours is a hole. Filled nonzero, the glyphs then keep their holes, and where they
+    overlap their ink adds up."""
+    d, points = contour
+    inside = sum(Polygon(other).contains(Spot(points[0])) for other in glyph if other is not points)
+    hole = inside % 2 == 1
+    if Polygon(points).exterior.is_ccw == hole:
+        return d, points
+    return reversed_path(d), points[::-1]
 
 
 def number(value: float) -> str:
@@ -135,12 +173,20 @@ def outline(project: Project) -> Outline:
     if project.glyph is not None and project.glyph not in glyphs:
         raise QuillError(f"{project.font.name} has no glyph named {project.glyph}")
     placed = [(project.glyph, 0)] if project.glyph is not None else font.shape(project.text)
+    groups = []
     for name, x in placed:
+        first = len(pen.contours)
         # fonts draw with y going up; SVG and images go down
         glyphs[name].draw(TransformPen(pen, (1, 0, 0, -1, x, 0)))
+        groups.append(range(first, len(pen.contours)))
+    contours = [
+        (glyph, *wound(pen.contours[i], [pen.contours[j][1] for j in indices]))
+        for glyph, indices in enumerate(groups)
+        for i in indices
+    ]
 
-    xs = [x for _, pts in pen.contours for x, _ in pts]
-    ys = [y for _, pts in pen.contours for _, y in pts]
+    xs = [x for _, _, pts in contours for x, _ in pts]
+    ys = [y for _, _, pts in contours for _, y in pts]
     left, top = math.floor(min(xs)), math.floor(min(ys))
     return Outline(
         text=project.text,
@@ -148,8 +194,8 @@ def outline(project: Project) -> Outline:
         units_per_em=font.face.upem,
         bounds=(left, top, math.ceil(max(xs)) - left, math.ceil(max(ys)) - top),
         contours=[
-            Contour(f"c{i + 1}", d, [(round(x, 1), round(y, 1)) for x, y in pts])
-            for i, (d, pts) in enumerate(pen.contours)
+            Contour(f"c{i + 1}", d, [(round(x, 1), round(y, 1)) for x, y in pts], glyph)
+            for i, (glyph, d, pts) in enumerate(contours)
         ],
     )
 

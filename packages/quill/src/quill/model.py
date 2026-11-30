@@ -31,6 +31,8 @@ class Contour:
     id: str
     d: str
     points: list[tuple[float, float]]
+    # which glyph of the text the contour belongs to, counting from 0
+    glyph: int = 0
 
 
 @dataclass(frozen=True)
@@ -45,7 +47,8 @@ class Outline:
 
     @property
     def path(self) -> str:
-        """All contours as a single path, to be filled even-odd so inner contours cut holes."""
+        """All contours as a single path, to be filled nonzero: each glyph's holes wind the other
+        way and cut holes, and where glyphs overlap their ink adds up."""
         return "".join(c.d for c in self.contours)
 
     def save(self, project: Project) -> None:
@@ -60,7 +63,8 @@ class Outline:
             units_per_em=data["units_per_em"],
             bounds=tuple(data["bounds"]),
             contours=[
-                Contour(c["id"], c["d"], [(x, y) for x, y in c["points"]]) for c in data["contours"]
+                Contour(c["id"], c["d"], [(x, y) for x, y in c["points"]], c.get("glyph", 0))
+                for c in data["contours"]
             ],
         )
 
