@@ -241,8 +241,11 @@ def starting(name: str, points: np.ndarray) -> Stretch:
     along = np.concatenate([[0.0], np.cumsum(steps)])
     keep = np.concatenate([[True], steps > 1e-6])
     along, points = along[keep], points[keep]
-    u = along / along[-1]
     count = max(4, round(along[-1] / SPAN) + 3)
+    # a short stroke, as the dot of an i, may have fewer points than its spline has controls:
+    # it is resampled along its length to several points for each control
+    u = np.linspace(0, 1, max(len(points), 4 * count))
+    points = np.column_stack([np.interp(u, along / along[-1], points[:, k]) for k in range(3)])
     knots = clamped_knots(count)
     path = make_lsq_spline(u, points[:, :2], knots, 3).c
     radius = np.maximum(make_lsq_spline(u, points[:, 2] / 2, knots, 3).c, SMALLEST)
