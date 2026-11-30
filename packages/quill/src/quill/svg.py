@@ -1,0 +1,83 @@
+"""Builds the SVG pictures of the stages as text."""
+
+import base64
+import colorsys
+import io
+from collections.abc import Iterable, Sequence
+from html import escape
+from pathlib import Path
+
+from PIL import Image
+
+from .model import Bounds
+
+INK = "#d8d8d8"
+TEXT = "#202020"
+GOLDEN_RATIO = 0.618034
+# lines and labels are sized in steps of this fraction of the picture, so they look the same
+# whatever the size of the letters in font units
+UNIT_FRACTION = 1 / 600
+
+
+def colour(i: int, saturation: float = 0.75, value: float = 0.8) -> str:
+    """A distinct colour for the i-th item: hues step by the golden ratio, so neighbours differ."""
+    r, g, b = colorsys.hsv_to_rgb((i * GOLDEN_RATIO) % 1, saturation, value)
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+
+
+def points(pts: Iterable[Sequence[float]]) -> str:
+    return " ".join(f"{p[0]:.1f},{p[1]:.1f}" for p in pts)
+
+
+class Picture:
+    def __init__(self, bounds: Bounds):
+        x, y, w, h = bounds
+        self.unit: float = max(w, h) * UNIT_FRACTION
+        self.parts: list[str] = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}"'
+            + ' font-family="system-ui, sans-serif">',
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="white"/>',
+        ]
+
+    def ink(self, d: str, fill: str = INK) -> None:
+        self.parts.append(f'<path d="{d}" fill="{fill}" fill-rule="evenodd"/>')
+
+    def path(self, d: str, stroke: str, width: float = 1) -> None:
+        self.parts.append(
+            f'<path d="{d}" fill="none" stroke="{stroke}" stroke-width="{width * self.unit:.2f}"/>'
+        )
+
+    def line(self, pts: Iterable[Sequence[float]], stroke: str, width: float = 1) -> None:
+        self.parts.append(
+            f'<polyline points="{points(pts)}" fill="none" stroke="{stroke}"'
+            + f' stroke-width="{width * self.unit:.2f}"'
+            + ' stroke-linejoin="round" stroke-linecap="round"/>'
+        )
+
+    def dot(self, x: float, y: float, fill: str, r: float = 2.5, hollow: bool = False) -> None:
+        if hollow:
+            paint = f'fill="white" stroke="{fill}" stroke-width="{self.unit:.2f}"'
+        else:
+            paint = f'fill="{fill}"'
+        self.parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r * self.unit:.2f}" {paint}/>')
+
+    def label(self, x: float, y: float, text: str, fill: str = TEXT, size: float = 9) -> None:
+        # a white halo keeps a label readable over lines
+        self.parts.append(
+            f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size * self.unit:.1f}" fill="{fill}"'
+            + f' stroke="white" stroke-width="{2.5 * self.unit:.2f}" paint-order="stroke"'
+            + f' text-anchor="middle" dominant-baseline="central">{escape(text)}</text>'
+        )
+
+    def image(self, picture: Image.Image, bounds: Bounds) -> None:
+        x, y, w, h = bounds
+        data = io.BytesIO()
+        picture.save(data, format="PNG")
+        encoded = base64.b64encode(data.getvalue()).decode()
+        self.parts.append(
+            f'<image x="{x}" y="{y}" width="{w}" height="{h}" preserveAspectRatio="none"'
+            + f' style="image-rendering: pixelated" href="data:image/png;base64,{encoded}"/>'
+        )
+
+    def save(self, path: Path) -> None:
+        path.write_text("\n".join([*self.parts, "</svg>\n"]))

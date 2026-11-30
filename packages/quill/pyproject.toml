@@ -1,0 +1,34 @@
+[project]
+name = "quill"
+version = "0.1.0"
+description = "Turns letters of a font into pen strokes that can be animated"
+requires-python = ">=3.14"
+dependencies = [
+  "fonttools>=4.69.1",
+  "numpy>=2.5.5",
+  "pillow>=13.0.0",
+  "scikit-image>=0.26.0",
+  "scipy>=1.18.1",
+  "shapely>=2.2.0",
+  "uharfbuzz>=0.57.0",
+]
+
+[project.scripts]
+quill = "quill.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["basedpyright>=1.40.2", "pytest>=9.2.0", "ruff>=0.17.6"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.basedpyright]
+include = ["src", "tests"]
+typeCheckingMode = "standard"

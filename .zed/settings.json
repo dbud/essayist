@@ -68,6 +68,25 @@
         "allowed": false
       }
     },
+    "Python": {
+      "format_on_save": "on",
+      "formatter": [
+        {
+          "code_action": "source.fixAll.ruff"
+        },
+        {
+          "code_action": "source.organizeImports.ruff"
+        },
+        {
+          "language_server": {
+            "name": "ruff"
+          }
+        }
+      ],
+      "language_servers": ["basedpyright", "ruff", "!pyright", "!pylsp"],
+      "preferred_line_length": 100,
+      "allow_rewrap": "in_comments"
+    },
     "Rust": {
       "formatter": "language_server",
       "language_servers": ["rust-analyzer"]

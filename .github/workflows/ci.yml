@@ -43,6 +43,31 @@ jobs:
       - name: Check favicon assets
         run: pnpm -C packages/worker run favicon:check
 
+  quill:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/quill
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+
+      - name: Types
+        run: uv run basedpyright
+
+      - name: Test
+        run: uv run pytest
+
+      - name: Run the Es project
+        run: uv run quill es
+
   worker-deploy:
     needs: build
     if: >-

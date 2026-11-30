@@ -1,0 +1,46 @@
+"""The stages of the pipeline, in the order they run."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from . import graph, outline, skeleton
+from .project import Project
+
+
+@dataclass(frozen=True)
+class Stage:
+    name: str
+    # the files a stage writes share this stem: 1-outline.json, 1-outline.svg
+    stem: str
+    title: str
+    about: str
+    run: Callable[[Project], str]
+
+
+STAGES = [
+    Stage(
+        "outline",
+        "1-outline",
+        "Outline",
+        "The letters as the font draws them. Each contour has its own colour; the dot marks where"
+        + " it starts.",
+        outline.run,
+    ),
+    Stage(
+        "skeleton",
+        "2-skeleton",
+        "Skeleton",
+        "The filled letters as an image, thinned to a line down the middle of every stroke. The"
+        + " colour of the line shows how wide the stroke is there: blue thin, red thick.",
+        skeleton.run,
+    ),
+    Stage(
+        "graph",
+        "3-graph",
+        "Graph",
+        "The skeleton as a graph. Hollow dots are stroke ends, filled dots are crossings, and each"
+        + " line between them is an edge. The plan names the edges in the order the pen draws"
+        + " them.",
+        graph.run,
+    ),
+]
