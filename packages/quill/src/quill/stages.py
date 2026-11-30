@@ -38,9 +38,10 @@ STAGES = [
         "graph",
         "3-graph",
         "Graph",
-        "The skeleton as a graph. Hollow dots are stroke ends, filled dots are crossings, and each"
-        + " line between them is an edge. The plan names the edges in the order the pen draws"
-        + " them.",
+        "The skeleton as strands: continuous curves, each in its own colour. Near a crossing,"
+        + " inside the dashed circle, the skeleton bends towards the corners of the ink, so the"
+        + " arms that carry on most straight are joined by a smooth curve, drawn dashed. Hollow"
+        + " dots are stroke ends.",
         graph.run,
     ),
 ]

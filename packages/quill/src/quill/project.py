@@ -21,6 +21,12 @@ class Raster:
 class Graph:
     # dead ends of the skeleton shorter than this, in pixels, are dropped as noise
     prune: int = 20
+    # the zone of a crossing, in widths of the stroke there
+    zone: float = 1.0
+    # how far along an arm its direction is read, in widths of the stroke
+    reach: float = 0.75
+    # arms turning by more than this many degrees through a crossing are not paired
+    turn: float = 60.0
 
 
 @dataclass(frozen=True)

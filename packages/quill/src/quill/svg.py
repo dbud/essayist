@@ -47,11 +47,21 @@ class Picture:
             f'<path d="{d}" fill="none" stroke="{stroke}" stroke-width="{width * self.unit:.2f}"/>'
         )
 
-    def line(self, pts: Iterable[Sequence[float]], stroke: str, width: float = 1) -> None:
+    def line(
+        self, pts: Iterable[Sequence[float]], stroke: str, width: float = 1, dashed: bool = False
+    ) -> None:
+        dash = f' stroke-dasharray="{2 * self.unit:.2f} {2 * self.unit:.2f}"' if dashed else ""
         self.parts.append(
             f'<polyline points="{points(pts)}" fill="none" stroke="{stroke}"'
-            + f' stroke-width="{width * self.unit:.2f}"'
+            + f' stroke-width="{width * self.unit:.2f}"{dash}'
             + ' stroke-linejoin="round" stroke-linecap="round"/>'
+        )
+
+    def circle(self, x: float, y: float, r: float, stroke: str) -> None:
+        self.parts.append(
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="none" stroke="{stroke}"'
+            + f' stroke-width="{0.75 * self.unit:.2f}"'
+            + f' stroke-dasharray="{3 * self.unit:.2f} {2 * self.unit:.2f}"/>'
         )
 
     def dot(self, x: float, y: float, fill: str, r: float = 2.5, hollow: bool = False) -> None:

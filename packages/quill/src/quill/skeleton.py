@@ -66,6 +66,12 @@ class Skeleton:
         return cls(data["ink"], data["line"], data["distance"], Frame(x, y, scale))
 
 
+def as_mask(picture: Image.Image) -> np.ndarray:
+    """A 1-bit picture as a true boolean array. Converting it directly keeps the stored bytes,
+    255 for set pixels, and scikit-image's thinning reads those as indexes and crashes."""
+    return np.asarray(picture, dtype=np.uint8) != 0
+
+
 def rasterize(outline: Outline, project: Project) -> tuple[np.ndarray, Frame]:
     left, top, width, height = outline.bounds
     pad, scale = project.raster.pad, project.raster.scale
@@ -78,7 +84,7 @@ def rasterize(outline: Outline, project: Project) -> tuple[np.ndarray, Frame]:
             [((x - frame.x) * scale, (y - frame.y) * scale) for x, y in contour.points], fill=1
         )
         # inner contours cut holes: a pixel inside an even number of contours is empty
-        ink ^= np.array(mask, bool)
+        ink ^= as_mask(mask)
     return ink, frame
 
 

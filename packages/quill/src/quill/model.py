@@ -65,25 +65,34 @@ class Outline:
         )
 
 
-NodeKind = Literal["end", "crossing", "loop"]
+NodeKind = Literal["end", "crossing"]
 
 
 @dataclass(frozen=True)
 class Node:
+    """A stroke end, or a crossing with the zone around it where the skeleton is not trusted."""
+
     id: str
     kind: NodeKind
     x: float
     y: float
-    edges: list[str]
+    radius: float
 
 
 @dataclass(frozen=True)
-class Edge:
+class Strand:
+    """A continuous curve: the skeleton between crossings, joined through each crossing to the
+    edge that carries on most straight."""
+
     id: str
-    start: str
-    end: str
+    # a stroke end, or the crossing it branches off; neither for a closed strand
+    start: str | None
+    end: str | None
+    closed: bool
     length: float
     points: list[LinePoint]
+    # index ranges of the points curved through crossings rather than taken from the skeleton
+    bridges: list[tuple[int, int]]
 
     @property
     def middle(self) -> LinePoint:
@@ -95,7 +104,7 @@ class Graph:
     FILE = "3-graph.json"
 
     nodes: list[Node]
-    edges: list[Edge]
+    strands: list[Strand]
 
     def save(self, project: Project) -> None:
         write(project, self.FILE, asdict(self))
@@ -105,8 +114,16 @@ class Graph:
         data = read(project, cls.FILE)
         return cls(
             nodes=[Node(**n) for n in data["nodes"]],
-            edges=[
-                Edge(e["id"], e["start"], e["end"], e["length"], [tuple(p) for p in e["points"]])
-                for e in data["edges"]
+            strands=[
+                Strand(
+                    s["id"],
+                    s["start"],
+                    s["end"],
+                    s["closed"],
+                    s["length"],
+                    [tuple(p) for p in s["points"]],
+                    [tuple(b) for b in s["bridges"]],
+                )
+                for s in data["strands"]
             ],
         )

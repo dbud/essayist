@@ -1,7 +1,7 @@
 import numpy as np
 from skimage.morphology import skeletonize
 
-from quill.graph import degrees, pruned, trace
+from quill.trace import degrees, pruned, trace
 
 
 def canvas() -> np.ndarray:

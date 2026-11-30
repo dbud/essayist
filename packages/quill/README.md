@@ -30,13 +30,17 @@ projects/es/
    the font apply.
 2. **skeleton**: the filled letters as an image, thinned to a line down the middle of every
    stroke, with the width of the stroke at every point of the line.
-3. **graph**: the skeleton as a graph of nodes (stroke ends and crossings) and edges between them.
-   Ids follow the position on the page, so they stay put when a setting changes a little.
+3. **graph**: the skeleton as strands, the continuous curves a reader sees. Near a crossing the
+   skeleton bends towards the corners of the ink, or splits into two forks joined by a short link,
+   so each crossing gets a zone; the arms leaving it are paired by how straight they carry on, and
+   joined by a smooth curve. Ids follow the position on the page, so they stay put when a setting
+   changes a little.
 
 ## Code
 
 - `cli.py` runs the stages listed in `stages.py`, then writes the viewer page (`viewer.py`).
 - Each stage is a module with a `run(project)`: `outline.py`, `skeleton.py`, `graph.py`.
+- `trace.py` follows the skeleton from node to node; `strands.py` resolves the crossings.
 - `model.py` holds the data stages hand to each other, and reads and writes it in `out/`.
 - `svg.py` draws the pictures; `project.py` loads and checks `project.json`.
 - A problem with the input raises `QuillError`, which the command prints without a traceback.
