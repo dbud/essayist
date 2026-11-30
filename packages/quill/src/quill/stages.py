@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from . import fit, graph, outline, pen, plan, skeleton
+from . import export, fit, graph, outline, pen, plan, skeleton
 from .project import Project
 from .report import Report
 
@@ -89,5 +89,14 @@ STAGES = [
                 + " blue, each dot as large as it is off.",
             ),
         ),
+    ),
+    Stage(
+        "export",
+        "7-export",
+        "Export",
+        "The strokes exported for the app, read back and drawn at moments of the writing, left"
+        + " to right: the nib stamped along each stroke as far as the pen has got, clipped to"
+        + " the letters as the app clips it.",
+        export.run,
     ),
 ]

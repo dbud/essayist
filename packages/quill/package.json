@@ -1,0 +1,14 @@
+{
+  "name": "@essayist/quill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./ductus/*": "./ductus/*.ts",
+    "./types": "./types.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit"
+  }
+}

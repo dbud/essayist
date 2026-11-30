@@ -1,7 +1,7 @@
 # quill
 
-Turns letters of a font into pen strokes that can be animated: the ink is revealed along the path a
-pen would take, so the letters appear as if written.
+Turns letters of a font into pen strokes that can be animated: it finds the smooth path and the nib
+of a pen that would have written the letters, so the app can paint them as if being written.
 
 ## Running
 
@@ -38,6 +38,16 @@ projects/es/
    changes a little.
 4. **plan**: the pen strokes from `plan.quill`, checked against the strands and laid out as the
    path of the pen. Parts of the letters no stroke draws are reported as warnings.
+5. **pen**: the strokes as a pen draws them, to start the fit from. A stroke is a chain of smooth
+   stretches, joined only where the pen turns back on itself; each stretch is a path and a nib, an
+   ellipse with two half axes and an angle, all cubic B-splines on the same knots. Here the paths
+   follow the plan and the nib is round, as wide as the stroke.
+6. **fit**: the paths and nibs moved until the nib swept along every stroke paints the letters:
+   the outline on the edge of some stroke, and nothing outside the ink, with a weak pull towards
+   smooth paths and steady nibs. Where a stretch still misses by more than a few font units, a knot
+   is added there and the fit runs again.
+7. **export**: the fitted strokes as a TypeScript module for the app, timed at a steady pace of the
+   pen, and moments of the writing drawn from it.
 
 ## The plan
 
@@ -59,13 +69,23 @@ before ended.
 Without a `plan.quill`, the plan stage uses a suggested plan, a stroke for every strand, and writes
 it to `out/plan.suggested.quill` as a start for editing.
 
+## In the app
+
+The package is also `@essayist/quill` in the pnpm workspace. The export stage writes
+`ductus/<project>.ts`, imported as `@essayist/quill/ductus/<project>` and typed by `types.ts`: the
+letters' outline, and for each stroke its timing and the splines of its stretches. The worker's
+`Quill` component samples the splines once, then paints by stamping the nib along the strokes on a
+canvas clipped to the letters.
+
 ## Code
 
 - `cli.py` runs the stages listed in `stages.py`, then writes the viewer page (`viewer.py`).
 - Each stage is a module with a `run(project)`: `outline.py`, `skeleton.py`, `graph.py`,
-  `plan.py`.
+  `plan.py`, `pen.py`, `fit.py`, `export.py`.
 - `trace.py` follows the skeleton from node to node; `strands.py` resolves the crossings.
 - `plan_file.py` reads `plan.quill`; `plan.py` checks it and lays out the strokes.
+- `pen.py` holds the pen: stretches, the nib, and the edges of what it paints; `fit.py` moves them
+  to fit the letters.
 - `model.py` holds the data stages hand to each other, and reads and writes it in `out/`.
 - `svg.py` draws the pictures; `project.py` loads and checks `project.json`.
 - A problem with the input raises `QuillError`, which the command prints without a traceback.

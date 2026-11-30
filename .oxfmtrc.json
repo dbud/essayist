@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["packages/worker/worker-configuration.d.ts"],
+  "ignorePatterns": ["packages/worker/worker-configuration.d.ts", "packages/quill/ductus/**"],
   "printWidth": 100,
   "sortImports": true
 }
