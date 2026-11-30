@@ -1,11 +1,10 @@
 import type { Ductus, Stretch } from "@essayist/quill/types";
 
-import { SOAK_SCALE } from "./ink-gl.ts";
-
 /**
- * The nib at every font unit or so of the way, in writing order: where it is, its half axes and
- * angle, when the pen gets there, and its soak: how long the nib takes to pass over a place on its
- * path, its own length along the way it moves divided by its speed, in milliseconds.
+ * Nib positions about a font unit apart, in writing order: centre, half axes, angle, the time
+ * the pen gets there, and the soak. The soak is how long the nib takes to pass over a point on
+ * its path: the length of the nib along its direction of travel divided by its speed. Times are
+ * in milliseconds.
  */
 export interface Stamps {
   readonly x: Float32Array;
@@ -35,7 +34,7 @@ function spline(knots: readonly number[], controls: ArrayLike<number>, u: number
   return d[3];
 }
 
-/** The value at u of evenly spaced values over 0 to 1, linearly in between. */
+/** Linear interpolation at u of values evenly spaced over 0 to 1. */
 function table(values: readonly number[], u: number): number {
   const place = u * (values.length - 1);
   const i = Math.min(Math.floor(place), values.length - 2);
@@ -43,8 +42,8 @@ function table(values: readonly number[], u: number): number {
 }
 
 /**
- * The nibs of a stretch at evenly spaced values of its parameter, close enough together that
- * neighbours are no more than a font unit or so apart: as many as its control polygon is long.
+ * Samples a stretch at evenly spaced parameter values about a font unit apart: as many samples as
+ * the control polygon is long.
  */
 function sample(stretch: Stretch, columns: number[][]) {
   const xs = stretch.path.filter((_, i) => i % 2 === 0);
@@ -73,7 +72,7 @@ function sample(stretch: Stretch, columns: number[][]) {
     const dx = x[after] - x[before];
     const dy = y[after] - y[before];
     const speed = Math.hypot(dx, dy) / Math.max(time[after] - time[before], 1e-6);
-    // the half length of the nib along the way it moves
+    // Half the length of the nib along its direction of travel.
     const turn = Math.atan2(dy, dx) - angle[i];
     const along = Math.hypot(a[i] * Math.cos(turn), b[i] * Math.sin(turn));
     columns[6].push((2 * along) / Math.max(speed, 1e-6));
@@ -90,7 +89,7 @@ export function stamps(ductus: Ductus): Stamps {
   return { x, y, a, b, angle, time, soak };
 }
 
-/** The first stamp the pen has not reached by the time. */
+/** The index of the first stamp the pen has not reached at `time`. */
 export function reached(all: Stamps, time: number): number {
   let low = 0;
   let high = all.time.length;
@@ -108,21 +107,7 @@ function ellipse(context: CanvasRenderingContext2D, all: Stamps, i: number) {
   context.fill();
 }
 
-/**
- * Lays the ink of the nibs from first to end for the ink pass: each nib an ellipse carrying its
- * soak in red, as 1 - exp(-soak / SOAK_SCALE), and where nibs overlap the larger soak stays, so the
- * soak is even across a stroke and its coverage sharp.
- */
-export function layInk(context: CanvasRenderingContext2D, all: Stamps, first: number, end: number) {
-  context.globalCompositeOperation = "lighten";
-  for (let i = first; i < end; i++) {
-    const red = Math.round(255 * (1 - Math.exp(-all.soak[i] / SOAK_SCALE)));
-    context.fillStyle = `rgb(${red} 0 0)`;
-    ellipse(context, all, i);
-  }
-}
-
-/** Paints the nibs from first to end in a single flat colour, where the ink pass can't run. */
+/** Paints nibs `first` to `end` in a single flat colour, for when the ink can't run. */
 export function paintFlat(
   context: CanvasRenderingContext2D,
   all: Stamps,

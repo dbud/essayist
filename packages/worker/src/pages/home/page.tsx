@@ -4,7 +4,7 @@ import type { Ductus } from "@essayist/quill/types";
 import { type ReadonlySignal, useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 
-import type { InkLook } from "#/components/logo/ink-gl.ts";
+import { DEFAULT_LOOK, type InkLook } from "#/components/logo/ink/ink.ts";
 import Quill from "#/components/logo/Quill.tsx";
 import Melt from "#/components/ui/Melt.tsx";
 
@@ -14,7 +14,7 @@ interface LogoLabProps {
   sizes: string[];
   /** How much faster than the ductus the writing plays. */
   tempo: ReadonlySignal<number>;
-  look: Partial<Omit<InkLook, "colour">>;
+  look: InkLook;
 }
 
 /** A ductus written out at a few sizes, with controls to replay, pause and scrub the writing. */
@@ -114,9 +114,9 @@ function Knob({ label, value, min, max, step, unit }: KnobProps) {
 
 export default function Page() {
   const tempo = useSignal(1);
-  const spread = useSignal(10);
-  const swell = useSignal(1.35);
-  const wobble = useSignal(0.72);
+  const spread = useSignal(DEFAULT_LOOK.spread);
+  const swell = useSignal(DEFAULT_LOOK.swell);
+  const wobble = useSignal(DEFAULT_LOOK.wobble);
   const look = { spread: spread.value, swell: swell.value, wobble: wobble.value };
   return (
     <main class="min-h-svh">
