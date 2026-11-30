@@ -30,13 +30,13 @@ from .skeleton import Frame, Skeleton, as_mask
 
 FILE = "6-fit.json"
 # the outline is checked at points this many font units apart
-OUTLINE_STEP = 4.0
+OUTLINE_STEP = 12.0
 # the edges of each stretch are checked at places this many font units apart along it, closer
 # than the points of the outline, so a matching edge passes close to each of them
-SAMPLE_STEP = 2.0
+SAMPLE_STEP = 6.0
 # how much a bend in a path, or a change in the nib, counts against a font unit of miss: the
 # second derivatives along the stretch are checked every BEND_STEP font units
-BEND_STEP = 10.0
+BEND_STEP = 40.0
 PATH_BEND = 30.0
 NIB_BEND = 200.0
 ANGLE_BEND = 200.0
@@ -44,13 +44,13 @@ ANGLE_BEND = 200.0
 JOIN = 10.0
 # the fit of a round stops after this many tries of the strokes, or once a try improves the
 # fit by less than this share
-TRIES = 400
-SETTLED = 1e-4
+TRIES = 30
+SETTLED = 1e-2
 # a span of a stretch that misses the letters by more than this many font units gets a knot in
 # its middle, and the fit runs again, at most this many rounds; no span gets shorter than
 # SHORTEST_SPAN font units
 TOLERANCE = 3.0
-ROUNDS = 5
+ROUNDS = 2
 SHORTEST_SPAN = 20.0
 ADDED_COLOUR = "#00b8d4"
 SHORT_COLOUR = (150, 150, 150, 255)
@@ -59,12 +59,6 @@ MISS_COLOUR = "#d81b9a"
 SPILL_COLOUR = "#1f6fff"
 # misses smaller than this many font units are not drawn
 SHOWN = 0.5
-CHART_WIDTH = 900
-CHART_HEIGHT = 140
-CHART_GAP = 40
-A_COLOUR = "#1f6fff"
-B_COLOUR = "#e08a00"
-ANGLE_COLOUR = "#2e9e44"
 
 
 @dataclass(frozen=True)
@@ -184,7 +178,7 @@ def reach(layout, knots, places, bends, joins, start, target, rows: int) -> lil_
     for k in range(len(places)):
         path, a, b, angle = layout.unpack(start, k)
         drawn += list(edges(knots[k], path, a, b, angle, places[k]))
-    nearest = np.asarray(KDTree(np.concatenate(drawn)).query(target, k=6)[1])
+    nearest = np.asarray(KDTree(np.concatenate(drawn)).query(target, k=2)[1])
     row = 0
     for near in nearest:
         for i in near.tolist():
@@ -392,31 +386,6 @@ def picture(outline: Outline, skeleton: Skeleton, strokes: list[Fitted]) -> svg.
     return drawing
 
 
-def nib_picture(strokes: list[Fitted]) -> svg.Picture:
-    """For each stretch, the nib along it: its half axes a and b, scaled to the largest, and its
-    angle, from -180° at the bottom to 180° at the top."""
-    rows = [(stroke.name, s, k) for stroke in strokes for k, s in enumerate(stroke.stretches)]
-    drawing = svg.Picture((0, 0, CHART_WIDTH, len(rows) * (CHART_HEIGHT + CHART_GAP)))
-    u = np.linspace(0, 1, 400)
-    x = u * CHART_WIDTH
-    for row, (name, stretch, k) in enumerate(rows):
-        top = row * (CHART_HEIGHT + CHART_GAP) + CHART_GAP
-        a, b = stretch.spline(stretch.a)(u), stretch.spline(stretch.b)(u)
-        angle = np.degrees(stretch.spline(stretch.angle)(u))
-        largest = float(max(a.max(), b.max(), 1))
-        drawing.line([(0, top + CHART_HEIGHT), (CHART_WIDTH, top + CHART_HEIGHT)], svg.TEXT, 0.5)
-        for values, scale, colour in (
-            (a, largest, A_COLOUR),
-            (b, largest, B_COLOUR),
-            ((angle + 180) % 360, 360, ANGLE_COLOUR),
-        ):
-            ys = top + CHART_HEIGHT * (1 - values / scale)
-            drawing.line(list(zip(x.tolist(), ys.tolist(), strict=True)), colour, 1.2)
-        label = f"{name}, stretch {k + 1}: a blue, b orange, up to {largest:.0f}; angle green"
-        drawing.label(CHART_WIDTH / 2, top - 14, label, svg.TEXT, 11)
-    return drawing
-
-
 def misses_picture(outline: Outline, skeleton: Skeleton, strokes: list[Fitted]) -> svg.Picture:
     """Where the fit is off: each point of the outline further than SHOWN from the edge of every
     stretch, in magenta, and each point of an edge outside the ink, in blue, a dot as large as
@@ -446,7 +415,6 @@ def run(project: Project) -> Report:
     data = [{"name": s.name, "stretches": [asdict(p) for p in s.stretches]} for s in strokes]
     (project.out / FILE).write_text(json.dumps(data, indent=1))
     picture(outline, skeleton, strokes).save(project.out / "6-fit.svg")
-    nib_picture(strokes).save(project.out / "6-nib.svg")
     misses_picture(outline, skeleton, strokes).save(project.out / "6-misses.svg")
     return Report(
         f"misses {numbers['typical']:.1f} font units, at worst {numbers['worst']:.1f};"

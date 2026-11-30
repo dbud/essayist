@@ -29,9 +29,9 @@ FILE = "5-pen.json"
 # the nib is never smaller than this many font units across either way
 SMALLEST = 0.5
 # a stretch starts with a control point of its path for about this many font units of its length
-SPAN = 150
+SPAN = 250
 # the edges of what the nib paints are looked for at this many angles round it
-ANGLES = 72
+ANGLES = 24
 # the swept shape is drawn from the nib at this many places along a stretch
 STEPS = 400
 LEFT_COLOUR = "#1f6fff"

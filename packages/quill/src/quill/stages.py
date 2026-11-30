@@ -78,11 +78,6 @@ STAGES = [
         fit.run,
         (
             (
-                "6-nib",
-                "The nib along each stretch: its two half axes, blue and orange, and its angle,"
-                + " green. A smooth pen changes them without jumps or wobbles.",
-            ),
-            (
                 "6-misses",
                 "Where the fit is off: points of the outline more than half a font unit from"
                 + " the edge of every stroke in magenta, points of an edge outside the ink in"
