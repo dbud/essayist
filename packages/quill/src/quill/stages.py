@@ -3,8 +3,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from . import graph, outline, skeleton
+from . import graph, outline, plan, skeleton
 from .project import Project
+from .report import Report
 
 
 @dataclass(frozen=True)
@@ -14,7 +15,7 @@ class Stage:
     stem: str
     title: str
     about: str
-    run: Callable[[Project], str]
+    run: Callable[[Project], Report]
 
 
 STAGES = [
@@ -43,5 +44,14 @@ STAGES = [
         + " arms that carry on most straight are joined by a smooth curve, drawn dashed. Hollow"
         + " dots are stroke ends.",
         graph.run,
+    ),
+    Stage(
+        "plan",
+        "4-plan",
+        "Plan",
+        "The pen strokes from plan.quill, or the suggested plan without one. The colour shows"
+        + " when the pen gets there, from red at the start to violet at the end, and the arrows"
+        + " which way it goes. Grey dashes mark parts of the letters no stroke draws.",
+        plan.run,
     ),
 ]

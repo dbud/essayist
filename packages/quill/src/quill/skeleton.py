@@ -14,6 +14,7 @@ from . import svg
 from .errors import QuillError
 from .model import Bounds, Outline
 from .project import Project
+from .report import Report
 
 FILE = "2-skeleton.npz"
 
@@ -115,7 +116,7 @@ def picture(outline: Outline, result: Skeleton) -> svg.Picture:
     return drawing
 
 
-def run(project: Project) -> str:
+def run(project: Project) -> Report:
     outline = Outline.load(project)
     result = thin(outline, project)
     result.save(project)
@@ -129,4 +130,6 @@ def run(project: Project) -> str:
     picture(outline, result).save(project.out / "2-skeleton.svg")
 
     widths = [w for _, _, w in points]
-    return f"{len(points)} skeleton pixels, strokes {min(widths):.0f} to {max(widths):.0f} wide"
+    return Report(
+        f"{len(points)} skeleton pixels, strokes {min(widths):.0f} to {max(widths):.0f} wide"
+    )

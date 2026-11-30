@@ -25,6 +25,12 @@ def colour(i: int, saturation: float = 0.75, value: float = 0.8) -> str:
     return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
 
 
+def progress(t: float) -> str:
+    """A colour for how far along the pen is, from red at the start to violet at the end."""
+    r, g, b = colorsys.hsv_to_rgb(0.75 * t, 0.85, 0.8)
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+
+
 def points(pts: Iterable[Sequence[float]]) -> str:
     return " ".join(f"{p[0]:.1f},{p[1]:.1f}" for p in pts)
 
@@ -70,6 +76,13 @@ class Picture:
         else:
             paint = f'fill="{fill}"'
         self.parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r * self.unit:.2f}" {paint}/>')
+
+    def arrow(self, x: float, y: float, dx: float, dy: float, stroke: str) -> None:
+        """A chevron at (x, y) pointing along (dx, dy)."""
+        length = (dx * dx + dy * dy) ** 0.5 or 1
+        ux, uy = dx / length * 5 * self.unit, dy / length * 5 * self.unit
+        wing = [(x - ux - uy, y - uy + ux), (x, y), (x - ux + uy, y - uy - ux)]
+        self.line(wing, stroke, 1.5)
 
     def label(self, x: float, y: float, text: str, fill: str = TEXT, size: float = 9) -> None:
         # a white halo keeps a label readable over lines

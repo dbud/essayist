@@ -65,6 +65,8 @@ class PixelStrand:
     radii: list[float] = field(default_factory=list)
     # index ranges of points interpolated through crossings, both ends included
     bridges: list[tuple[int, int]] = field(default_factory=list)
+    # the zone each bridge goes through
+    bridge_zones: list[int] = field(default_factory=list)
     start_zone: int | None = None
     end_zone: int | None = None
     # the stroke end a strand starts or ends at, by its node label
@@ -323,6 +325,7 @@ def assemble(
             strand.points += points
             strand.radii += radii
             strand.bridges.append((start, len(strand.points)))
+            strand.bridge_zones.append(arms[leaving].zone)
             index = piece_of[entering]
             if index in used:
                 # back where it started: the strand is a closed loop through crossings

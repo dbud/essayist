@@ -16,6 +16,7 @@ from . import strands, svg
 from .model import Graph, LinePoint, Node, NodeKind, Outline, Strand
 from .project import Graph as GraphSettings
 from .project import Project
+from .report import Report
 from .skeleton import Skeleton
 from .trace import degrees, pruned
 
@@ -63,11 +64,16 @@ def build(skeleton: Skeleton, settings: GraphSettings) -> Graph:
             pts.append((round(x, 1), round(y, 1), round(2 * radius / frame.scale, 1)))
         start, end = place(f.start_zone, f.start_node), place(f.end_zone, f.end_node)
         bridges = f.bridges
+        crossings = [
+            (place_id["crossing", z], (a + b) // 2)
+            for (a, b), z in zip(f.bridges, f.bridge_zones, strict=True)
+        ]
         if not f.closed and start and end and rank[start] > rank[end]:
             last = len(pts) - 1
             pts.reverse()
             start, end = end, start
             bridges = [(last - b, last - a) for a, b in reversed(bridges)]
+            crossings = [(node, last - i) for node, i in reversed(crossings)]
         length = float(np.linalg.norm(np.diff(np.array(pts)[:, :2], axis=0), axis=1).sum())
         unnamed.append(
             Strand(
@@ -78,6 +84,7 @@ def build(skeleton: Skeleton, settings: GraphSettings) -> Graph:
                 round(length, 1),
                 pts,
                 bridges,
+                crossings,
             )
         )
     unnamed.sort(key=lambda s: (round(s.middle[1]), s.middle[0]))
@@ -117,10 +124,12 @@ def picture(outline: Outline, skeleton: Skeleton, graph: Graph) -> svg.Picture:
     return drawing
 
 
-def run(project: Project) -> str:
+def run(project: Project) -> Report:
     skeleton = Skeleton.load(project)
     graph = build(skeleton, project.graph)
     graph.save(project)
     picture(Outline.load(project), skeleton, graph).save(project.out / "3-graph.svg")
     kinds = Counter(n.kind for n in graph.nodes)
-    return f"{len(graph.strands)} strands; {kinds['end']} ends, {kinds['crossing']} crossings"
+    return Report(
+        f"{len(graph.strands)} strands; {kinds['end']} ends, {kinds['crossing']} crossings"
+    )

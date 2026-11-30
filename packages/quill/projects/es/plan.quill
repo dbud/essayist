@@ -1,0 +1,5 @@
+# The E is a single strand. The s goes up the hairline into the teardrop, back down to where
+# the stem branches off at n5, and along the stem into the ball; the flick comes last.
+stroke E: s1
+stroke s: s2~ > s2 to n5 > s4
+stroke flick: s3~

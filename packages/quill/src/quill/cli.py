@@ -20,8 +20,10 @@ def main(argv: list[str] | None = None) -> None:
         project.out.mkdir(exist_ok=True)
         for stage in STAGES:
             started = time.perf_counter()
-            summary = stage.run(project)
-            print(f"{stage.name:>10}  {summary}  ({time.perf_counter() - started:.1f}s)")
+            report = stage.run(project)
+            print(f"{stage.name:>10}  {report.summary}  ({time.perf_counter() - started:.1f}s)")
+            for warning in report.warnings:
+                print(f"{'':>10}  warning: {warning}")
         viewer.run(project)
     except QuillError as error:
         sys.exit(f"quill: {error}")

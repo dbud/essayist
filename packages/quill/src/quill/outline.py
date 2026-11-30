@@ -11,6 +11,7 @@ from . import svg
 from .errors import QuillError
 from .model import Contour, Outline
 from .project import Project
+from .report import Report
 
 # a curve is flattened into this many straight steps, for the raster and the geometry
 CURVE_STEPS = 16
@@ -131,8 +132,8 @@ def picture(project: Project, result: Outline) -> svg.Picture:
     return drawing
 
 
-def run(project: Project) -> str:
+def run(project: Project) -> Report:
     result = outline(project)
     result.save(project)
     picture(project, result).save(project.out / "1-outline.svg")
-    return f"{len(result.contours)} contours, bounds {list(result.bounds)}"
+    return Report(f"{len(result.contours)} contours, bounds {list(result.bounds)}")
