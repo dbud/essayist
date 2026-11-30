@@ -18,8 +18,9 @@ PAGE = """<!doctype html>
   h2 {{ margin: 0 0 4px; font-size: 17px; }}
   p {{ margin: 0 0 12px; color: #555; }}
   img {{ width: 100%; display: block; }}
+  @media print {{ body {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+    section {{ break-inside: avoid; }} }}
 </style>
-<h1>{name}</h1>
 <main>
 {cards}
 </main>
@@ -27,7 +28,7 @@ PAGE = """<!doctype html>
 
 CARD = """<section>
   <h2>{number}. {title}</h2>
-  <p>{about} <a href="{data}">{data}</a></p>
+  <p>{about}{data}</p>
   <a href="{stem}.svg"><img src="{stem}.svg" alt="{title}"></a>
 {more}</section>"""
 
@@ -43,7 +44,11 @@ def run(project: Project) -> None:
             title=escape(stage.title),
             about=escape(stage.about),
             stem=stage.stem,
-            data=f"{stage.stem}.json",
+            data=(
+                f' <a href="{stage.stem}.json">{stage.stem}.json</a>'
+                if (project.out / f"{stage.stem}.json").exists()
+                else ""
+            ),
             more="".join(
                 MORE.format(stem=stem, about=escape(about))
                 for stem, about in stage.more
