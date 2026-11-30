@@ -11,15 +11,6 @@ export function fieldSize(width: number, height: number, scale: number): [number
 const FIELD_A_TARGETS = 4;
 const FIELD_B_TARGETS = 4;
 
-/** Enables rendering into 16-bit float textures, which the field passes blend into, and tells
-    whether the browser allows it. Either extension does: 16-bit float targets can be blended
-    under both, so no blending extension is needed. */
-export function enableFloatTargets(gl: WebGL2RenderingContext): boolean {
-  return ["EXT_color_buffer_float", "EXT_color_buffer_half_float"].some(
-    (name) => gl.getExtension(name) !== null,
-  );
-}
-
 export interface Target {
   readonly framebuffer: WebGLFramebuffer;
   readonly textures: readonly WebGLTexture[];

@@ -114,8 +114,9 @@ Each root runs a small pipeline on every frame in which something moves:
 4. `pack.ts` packs the frame for the shaders, in device pixels: a float texture with a column per
    shape and a row per value, and the area of each group.
 
-5. `multipass.ts` draws it group by group, as below, through a single WebGL context that every
-   root shares (`context.ts`), and each root copies the result into its own 2D canvas.
+5. `multipass.ts` draws it group by group, as below, through the single WebGL context that the
+   whole page shares (`#/gl/shared.ts`, joined in `context.ts`), and each root copies the result
+   into its own 2D canvas.
 
 `loop.ts` and `motion.ts` keep drawing while a transition or animation moves a shape, and stop once
 everything is still. `attach.ts` wires the pipeline to a root.
