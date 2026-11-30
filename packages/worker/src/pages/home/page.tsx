@@ -4,6 +4,7 @@ import type { Ductus } from "@essayist/quill/types";
 import { type ReadonlySignal, useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 
+import type { InkLook } from "#/components/logo/ink-gl.ts";
 import Quill from "#/components/logo/Quill.tsx";
 import Melt from "#/components/ui/Melt.tsx";
 
@@ -13,10 +14,11 @@ interface LogoLabProps {
   sizes: string[];
   /** How much faster than the ductus the writing plays. */
   tempo: ReadonlySignal<number>;
+  look: Partial<Omit<InkLook, "colour">>;
 }
 
 /** A ductus written out at a few sizes, with controls to replay, pause and scrub the writing. */
-function LogoLab({ ductus, sizes: [first, ...rest], tempo }: LogoLabProps) {
+function LogoLab({ ductus, sizes: [first, ...rest], tempo, look }: LogoLabProps) {
   const at = useSignal(0);
   const playing = useSignal(true);
 
@@ -40,10 +42,10 @@ function LogoLab({ ductus, sizes: [first, ...rest], tempo }: LogoLabProps) {
 
   return (
     <section class="flex flex-col items-center gap-8 p-8">
-      <Quill ductus={ductus} clock={at} class={first} />
+      <Quill ductus={ductus} clock={at} look={look} class={first} />
       <div class="flex items-end gap-8">
         {rest.map((size) => (
-          <Quill key={size} ductus={ductus} clock={at} class={size} />
+          <Quill key={size} ductus={ductus} clock={at} look={look} class={size} />
         ))}
       </div>
       <div class="flex w-full max-w-xl items-center gap-4">
@@ -80,32 +82,61 @@ function LogoLab({ ductus, sizes: [first, ...rest], tempo }: LogoLabProps) {
   );
 }
 
+interface KnobProps {
+  label: string;
+  value: { value: number };
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+}
+
+function Knob({ label, value, min, max, step, unit }: KnobProps) {
+  return (
+    <label class="flex items-center gap-4">
+      <span class="w-20">{label}</span>
+      <input
+        type="range"
+        class="w-64 accent-current"
+        min={min}
+        max={max}
+        step={step}
+        value={value.value}
+        onInput={(event) => (value.value = Number(event.currentTarget.value))}
+      />
+      <span class="w-20 tabular-nums">
+        {value.value.toFixed(2)}
+        {unit}
+      </span>
+    </label>
+  );
+}
+
 export default function Page() {
   const tempo = useSignal(1);
+  const spread = useSignal(10);
+  const swell = useSignal(1.35);
+  const wobble = useSignal(0.72);
+  const look = { spread: spread.value, swell: swell.value, wobble: wobble.value };
   return (
     <main class="min-h-svh">
-      <label class="flex items-center justify-center gap-4 p-8">
-        Tempo
-        <input
-          type="range"
-          class="w-64 accent-current"
-          min={0.25}
-          max={4}
-          step={0.05}
-          value={tempo.value}
-          onInput={(event) => (tempo.value = Number(event.currentTarget.value))}
-        />
-        <span class="w-14 tabular-nums">{tempo.value.toFixed(2)}x</span>
-      </label>
-      <LogoLab
-        ductus={es}
-        tempo={tempo}
-        sizes={["h-[60svh] w-auto", "h-32 w-auto", "h-16 w-auto", "h-8 w-auto"]}
-      />
+      <div class="flex flex-col items-center gap-2 p-8">
+        <Knob label="Tempo" value={tempo} min={0.25} max={4} step={0.05} unit="x" />
+        <Knob label="Spread" value={spread} min={0} max={20} step={0.5} unit="" />
+        <Knob label="Swell" value={swell} min={0} max={3} step={0.05} unit="" />
+        <Knob label="Wobble" value={wobble} min={0} max={1} step={0.02} unit="" />
+      </div>
       <LogoLab
         ductus={essayist}
         tempo={tempo}
+        look={look}
         sizes={["w-full max-w-5xl h-auto", "h-24 w-auto", "h-12 w-auto"]}
+      />
+      <LogoLab
+        ductus={es}
+        tempo={tempo}
+        look={look}
+        sizes={["h-[60svh] w-auto", "h-32 w-auto", "h-16 w-auto", "h-8 w-auto"]}
       />
     </main>
   );

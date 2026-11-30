@@ -1,8 +1,11 @@
 import type { Ductus, Stretch } from "@essayist/quill/types";
 
+import { SOAK_SCALE } from "./ink-gl.ts";
+
 /**
  * The nib at every font unit or so of the way, in writing order: where it is, its half axes and
- * angle, and when the pen gets there, in milliseconds.
+ * angle, when the pen gets there, and its soak: how long the nib takes to pass over a place on its
+ * path, its own length along the way it moves divided by its speed, in milliseconds.
  */
 export interface Stamps {
   readonly x: Float32Array;
@@ -11,6 +14,7 @@ export interface Stamps {
   readonly b: Float32Array;
   readonly angle: Float32Array;
   readonly time: Float32Array;
+  readonly soak: Float32Array;
 }
 
 /** The value at u of a clamped cubic B-spline, by de Boor's algorithm. */
@@ -48,6 +52,7 @@ function sample(stretch: Stretch, columns: number[][]) {
   let reach = 0;
   for (let i = 1; i < xs.length; i++) reach += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
   const count = Math.max(2, Math.ceil(reach));
+  const first = columns[0].length;
   for (let k = 0; k <= count; k++) {
     const u = k / count;
     const row = [
@@ -60,16 +65,29 @@ function sample(stretch: Stretch, columns: number[][]) {
     ];
     row.forEach((value, column) => columns[column].push(value));
   }
+  const [x, y, a, b, angle, time] = columns;
+  for (let k = 0; k <= count; k++) {
+    const before = first + Math.max(k - 1, 0);
+    const after = first + Math.min(k + 1, count);
+    const i = first + k;
+    const dx = x[after] - x[before];
+    const dy = y[after] - y[before];
+    const speed = Math.hypot(dx, dy) / Math.max(time[after] - time[before], 1e-6);
+    // the half length of the nib along the way it moves
+    const turn = Math.atan2(dy, dx) - angle[i];
+    const along = Math.hypot(a[i] * Math.cos(turn), b[i] * Math.sin(turn));
+    columns[6].push((2 * along) / Math.max(speed, 1e-6));
+  }
 }
 
 /** All the nibs of a ductus, in writing order. */
 export function stamps(ductus: Ductus): Stamps {
-  const columns: number[][] = [[], [], [], [], [], []];
+  const columns: number[][] = [[], [], [], [], [], [], []];
   for (const stroke of ductus.strokes) {
     for (const stretch of stroke.stretches) sample(stretch, columns);
   }
-  const [x, y, a, b, angle, time] = columns.map((c) => Float32Array.from(c));
-  return { x, y, a, b, angle, time };
+  const [x, y, a, b, angle, time, soak] = columns.map((c) => Float32Array.from(c));
+  return { x, y, a, b, angle, time, soak };
 }
 
 /** The first stamp the pen has not reached by the time. */
@@ -84,16 +102,32 @@ export function reached(all: Stamps, time: number): number {
   return low;
 }
 
-/** Paints the nibs from first to end: each a filled ellipse, all of them in a single fill. */
-export function paint(context: CanvasRenderingContext2D, all: Stamps, first: number, end: number) {
-  if (end <= first) return;
+function ellipse(context: CanvasRenderingContext2D, all: Stamps, i: number) {
   context.beginPath();
-  for (let i = first; i < end; i++) {
-    context.moveTo(
-      all.x[i] + all.a[i] * Math.cos(all.angle[i]),
-      all.y[i] + all.a[i] * Math.sin(all.angle[i]),
-    );
-    context.ellipse(all.x[i], all.y[i], all.a[i], all.b[i], all.angle[i], 0, 2 * Math.PI);
-  }
+  context.ellipse(all.x[i], all.y[i], all.a[i], all.b[i], all.angle[i], 0, 2 * Math.PI);
   context.fill();
+}
+
+/**
+ * Lays the ink of the nibs from first to end for the ink pass: each nib an ellipse carrying its
+ * soak in red, as 1 - exp(-soak / SOAK_SCALE), and where nibs overlap the larger soak stays, so the
+ * soak is even across a stroke and its coverage sharp.
+ */
+export function layInk(context: CanvasRenderingContext2D, all: Stamps, first: number, end: number) {
+  context.globalCompositeOperation = "lighten";
+  for (let i = first; i < end; i++) {
+    const red = Math.round(255 * (1 - Math.exp(-all.soak[i] / SOAK_SCALE)));
+    context.fillStyle = `rgb(${red} 0 0)`;
+    ellipse(context, all, i);
+  }
+}
+
+/** Paints the nibs from first to end in a single flat colour, where the ink pass can't run. */
+export function paintFlat(
+  context: CanvasRenderingContext2D,
+  all: Stamps,
+  first: number,
+  end: number,
+) {
+  for (let i = first; i < end; i++) ellipse(context, all, i);
 }
