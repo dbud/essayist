@@ -14,6 +14,11 @@ interface QuillProps {
   tempo?: number;
   /** Ink settings, used where WebGL2 is available. */
   look?: InkLook;
+  /**
+   * Scales the canvas to the largest size that fits its nearest size container (an ancestor with
+   * `container-type: size`), keeping its aspect ratio.
+   */
+  fit?: boolean;
   class?: string;
 }
 
@@ -26,6 +31,7 @@ export default function Quill({
   clock,
   tempo = 1,
   look = DEFAULT_LOOK,
+  fit = false,
   class: className = "",
 }: QuillProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -61,7 +67,10 @@ export default function Quill({
     <canvas
       ref={canvas}
       class={`quill ${className}`}
-      style={{ aspectRatio: `${width} / ${height}` }}
+      style={{
+        aspectRatio: `${width} / ${height}`,
+        width: fit ? `min(100cqw, ${(100 * width) / height}cqh)` : undefined,
+      }}
       aria-hidden="true"
     />
   );
