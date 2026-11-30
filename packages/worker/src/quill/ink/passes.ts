@@ -1,7 +1,8 @@
 // The render passes of an ink frame: drawing new nibs, blurring all of them, and thresholding. Each
 // pass sets all the GL state it uses, because other pipelines share the context.
 
-import type { Stamps } from "../quill-pen.ts";
+import type { Stamps } from "#/quill/stamps.ts";
+
 import type { InkFrame, InkLook } from "./ink.ts";
 import { NIB_FLOATS } from "./pipeline.ts";
 import { blurSize, type Sheet } from "./sheet.ts";

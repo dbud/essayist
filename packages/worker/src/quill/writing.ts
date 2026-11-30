@@ -1,7 +1,7 @@
 import type { Ductus } from "@essayist/quill/types";
 
 import { createInk, type InkFrame, type InkLook } from "./ink/ink.ts";
-import { paintFlat, reached, type Stamps } from "./quill-pen.ts";
+import { paintFlat, reached, type Stamps } from "./stamps.ts";
 
 /** A ductus drawn on a canvas up to a given moment of the writing. */
 export interface Writing {

@@ -10,8 +10,8 @@
  */
 
 import type { LossListener } from "#/gl/shared.ts";
+import type { Stamps } from "#/quill/stamps.ts";
 
-import type { Stamps } from "../quill-pen.ts";
 import { blurField, clearNibs, cutOutline, layNibs } from "./passes.ts";
 import { inkPipeline, type Programs } from "./pipeline.ts";
 import { createSheet, dropSheet, type Sheet } from "./sheet.ts";

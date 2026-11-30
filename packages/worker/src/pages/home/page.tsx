@@ -4,9 +4,9 @@ import type { Ductus } from "@essayist/quill/types";
 import { type ReadonlySignal, useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 
-import { DEFAULT_LOOK, type InkLook } from "#/components/logo/ink/ink.ts";
-import Quill from "#/components/logo/Quill.tsx";
 import Melt from "#/components/ui/Melt.tsx";
+import Quill from "#/components/ui/Quill.tsx";
+import { DEFAULT_LOOK, type InkLook } from "#/quill/ink/ink.ts";
 
 interface LogoLabProps {
   ductus: Ductus;

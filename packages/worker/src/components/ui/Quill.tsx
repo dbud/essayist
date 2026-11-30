@@ -2,9 +2,9 @@ import type { Ductus } from "@essayist/quill/types";
 import type { ReadonlySignal } from "@preact/signals";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 
-import { DEFAULT_LOOK, type InkLook } from "./ink/ink.ts";
-import { stamps } from "./quill-pen.ts";
-import { createWriting } from "./writing.ts";
+import { DEFAULT_LOOK, type InkLook } from "#/quill/ink/ink.ts";
+import { stamps } from "#/quill/stamps.ts";
+import { createWriting } from "#/quill/writing.ts";
 
 interface QuillProps {
   ductus: Ductus;
