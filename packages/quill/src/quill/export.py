@@ -10,13 +10,14 @@ import math
 
 import numpy as np
 import shapely
+from PIL import Image, ImageChops, ImageDraw
 from shapely import Polygon, unary_union
 from shapely.geometry.base import BaseGeometry
 
 from . import fit, svg
 from .model import Outline
 from .outline import filled
-from .pen import Stretch, nib, outline_points
+from .pen import Nib, Stretch, nib, outline_points
 from .project import Project
 from .report import Report
 from .skeleton import Skeleton
@@ -29,6 +30,11 @@ LIFT = 120.0
 MOMENTS = 8
 STAMP_STEP = 3.0
 PAINT = "#202020"
+# the writing as a GIF: this many pixels wide, this many frames a second, and the finished
+# letters held this many milliseconds before it starts again
+GIF_WIDTH = 600
+GIF_RATE = 50
+GIF_HOLD = 1500
 
 
 def rounded(values, places: int) -> list[float]:
@@ -144,6 +150,65 @@ def picture(outline: Outline, skeleton: Skeleton, strokes: list[dict], duration:
     return drawing
 
 
+def stamps(strokes: list[dict]) -> np.ndarray:
+    """The nib about every font unit along every stroke, in writing order: where it is, its half
+    axes and angle, and when the pen gets there at a steady pace."""
+    found = []
+    for stroke, stretches in zip(strokes, read_back(strokes), strict=True):
+        parts = []
+        for stretch in stretches:
+            count = max(2, math.ceil(stretch.length()))
+            pen = nib(stretch, np.linspace(0, 1, count + 1))
+            steps = np.linalg.norm(np.diff(pen.at, axis=0), axis=1)
+            parts.append((pen, np.concatenate([[0.0], np.cumsum(steps)])))
+        total = sum(along[-1] for _, along in parts) or 1.0
+        before = 0.0
+        for pen, along in parts:
+            time = stroke["start"] + stroke["duration"] * (before + along) / total
+            found.append(np.column_stack([pen.at, pen.a, pen.b, pen.angle, time]))
+            before += along[-1]
+    return np.concatenate(found)
+
+
+def writing_gif(outline: Outline, strokes: list[dict], duration: float, path) -> None:
+    """The writing as an animated GIF: the nib stamped along the strokes frame by frame, as the
+    app paints it, clipped to the letters; drawn at twice the size and scaled down, so the edges
+    are smooth, and holding the finished letters for a moment at the end."""
+    left, top, width, height = outline.bounds
+    scale = GIF_WIDTH * 2 / width
+    size = (round(width * scale), round(height * scale))
+
+    def pixels(points) -> list[tuple[float, float]]:
+        return [((x - left) * scale, (y - top) * scale) for x, y in points]
+
+    letters = Image.new("L", size, 0)
+    draw = ImageDraw.Draw(letters)
+    shape = filled(outline)
+    for polygon in getattr(shape, "geoms", [shape]):
+        draw.polygon(pixels(polygon.exterior.coords), fill=255)
+        for hole in polygon.interiors:
+            draw.polygon(pixels(hole.coords), fill=0)
+    painted = Image.new("L", size, 0)
+    brush = ImageDraw.Draw(painted)
+    every = stamps(strokes)
+    pens = Nib(every[:, :2], every[:, 2], every[:, 3], every[:, 4])
+    rings = outline_points(pens, np.linspace(0, 2 * math.pi, 32, endpoint=False))
+    done, frames = 0, []
+    times = [*np.arange(0, duration, 1000 / GIF_RATE), duration]
+    for time in times:
+        while done < len(every) and every[done, 5] <= time:
+            brush.polygon(pixels(rings[done]), fill=255)
+            done += 1
+        ink = ImageChops.multiply(painted, letters)
+        frame = Image.new("L", size, 255)
+        frame.paste(0, mask=ink)
+        frames.append(frame.resize((GIF_WIDTH, round(size[1] / 2)), Image.Resampling.LANCZOS))
+    durations = [round(1000 / GIF_RATE)] * (len(frames) - 1) + [GIF_HOLD]
+    frames[0].save(
+        path, save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True
+    )
+
+
 def run(project: Project) -> Report:
     outline, skeleton = Outline.load(project), Skeleton.load(project)
     fitted = json.loads((project.out / fit.FILE).read_text())
@@ -154,6 +219,7 @@ def run(project: Project) -> Report:
     target.parent.mkdir(exist_ok=True)
     target.write_text(text)
     picture(outline, skeleton, data, duration).save(project.out / "7-export.svg")
+    writing_gif(outline, data, duration, project.out / "7-writing.gif")
     return Report(
         f"{len(text) / 1024:.1f} KB to @essayist/quill/ductus/{project.name}"
         + f", {duration / 1000:.1f}s",
