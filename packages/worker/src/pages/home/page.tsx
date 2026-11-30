@@ -1,38 +1,20 @@
 import es from "@essayist/quill/ductus/es";
+import essayist from "@essayist/quill/ductus/essayist";
+import type { Ductus } from "@essayist/quill/types";
 import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 
 import Quill from "#/components/logo/Quill.tsx";
-import { Toaster } from "#/components/Toaster.tsx";
 import Melt from "#/components/ui/Melt.tsx";
-import { showTaskToast, showToast } from "#/models/utils/toast.ts";
 
-import MeltDemo from "./MeltDemo.tsx";
-
-function runTask() {
-  const task = showTaskToast("Reviewing essay");
-  const total = 8;
-  let done = 0;
-  const timer = setInterval(() => {
-    done++;
-    if (done < total) {
-      task.step(`Reviewing paragraph ${done + 1} of ${total}`, { done, total });
-    } else {
-      clearInterval(timer);
-      task.settle(`Reviewed ${total} paragraphs`, true);
-    }
-  }, 600);
+interface LogoLabProps {
+  ductus: Ductus;
+  /** Classes for the canvases, the first shown alone and the rest in a row below it. */
+  sizes: string[];
 }
 
-function seedToasts() {
-  showToast("Saved");
-  showToast("Imported 3 files from Google Docs", "success");
-  showToast("Could not reach the server. Your changes are kept locally.", "error");
-  showToast("Uploading images", "info", { done: 2, total: 5 });
-}
-
-/** The logo written out at a few sizes, with controls to replay, pause and scrub the writing. */
-function LogoLab() {
+/** A ductus written out at a few sizes, with controls to replay, pause and scrub the writing. */
+function LogoLab({ ductus, sizes: [first, ...rest] }: LogoLabProps) {
   const at = useSignal(0);
   const playing = useSignal(true);
 
@@ -40,14 +22,14 @@ function LogoLab() {
     let last = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
       if (playing.value) {
-        at.value = Math.min(es.duration, at.value + now - last);
-        if (at.value >= es.duration) playing.value = false;
+        at.value = Math.min(ductus.duration, at.value + now - last);
+        if (at.value >= ductus.duration) playing.value = false;
       }
       last = now;
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [ductus]);
 
   const replay = () => {
     at.value = 0;
@@ -56,11 +38,11 @@ function LogoLab() {
 
   return (
     <section class="flex flex-col items-center gap-8 p-8">
-      <Quill ductus={es} clock={at} class="h-[60svh] w-auto" />
+      <Quill ductus={ductus} clock={at} class={first} />
       <div class="flex items-end gap-8">
-        <Quill ductus={es} clock={at} class="h-32 w-auto" />
-        <Quill ductus={es} clock={at} class="h-16 w-auto" />
-        <Quill ductus={es} clock={at} class="h-8 w-auto" />
+        {rest.map((size) => (
+          <Quill key={size} ductus={ductus} clock={at} class={size} />
+        ))}
       </div>
       <div class="flex w-full max-w-xl items-center gap-4">
         <Melt class="flex gap-2">
@@ -79,7 +61,7 @@ function LogoLab() {
           type="range"
           class="grow accent-current"
           min={0}
-          max={es.duration}
+          max={ductus.duration}
           step={1}
           value={at.value}
           aria-label="Moment of the writing"
@@ -94,44 +76,17 @@ function LogoLab() {
   );
 }
 
-function HomePage() {
-  // useEffect(seedToasts, []);
-
+export default function Page() {
   return (
     <main class="min-h-svh">
-      <LogoLab />
-      <MeltDemo />
-      <Melt class="flex flex-wrap items-start gap-4 p-8">
-        <button type="button" class="btn btn--solid" onClick={() => showToast("Saved")}>
-          Info
-        </button>
-        <button
-          type="button"
-          class="btn btn--solid"
-          onClick={() => showToast("Imported 3 files from Google Docs", "success")}
-        >
-          Success
-        </button>
-        <button
-          type="button"
-          class="btn btn--solid"
-          onClick={() => showToast("Could not reach the server", "error")}
-        >
-          Error
-        </button>
-        <button type="button" class="btn btn--solid" onClick={runTask}>
-          Task
-        </button>
-        <button type="button" class="btn btn--solid" onClick={seedToasts}>
-          All
-        </button>
-      </Melt>
-
-      <Toaster />
+      <LogoLab
+        ductus={es}
+        sizes={["h-[60svh] w-auto", "h-32 w-auto", "h-16 w-auto", "h-8 w-auto"]}
+      />
+      <LogoLab
+        ductus={essayist}
+        sizes={["w-full max-w-5xl h-auto", "h-24 w-auto", "h-12 w-auto"]}
+      />
     </main>
   );
-}
-
-export default function Page() {
-  return <HomePage />;
 }
