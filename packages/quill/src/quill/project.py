@@ -37,6 +37,8 @@ class Project:
     # what the project writes: a text, shaped with the font, or a single glyph of it by name
     text: str
     glyph: str | None
+    # for a text, the folder of the font's glyph projects its strokes are composed from
+    glyphs: Path | None
     raster: Raster
     graph: Graph
 
@@ -83,6 +85,7 @@ def load(name_or_path: str) -> Project:
         font=font,
         text=config.get("text", config.get("glyph", "")),
         glyph=config.get("glyph"),
+        glyphs=(folder / config["glyphs"]).resolve() if "glyphs" in config else None,
         raster=settings(Raster, "raster", config.get("raster", {})),
         graph=settings(Graph, "graph", config.get("graph", {})),
     )

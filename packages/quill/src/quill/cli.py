@@ -2,12 +2,10 @@
 
 import argparse
 import sys
-import time
 
-from . import viewer
 from .errors import QuillError
 from .project import load
-from .stages import STAGES
+from .runner import run_project
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -17,14 +15,7 @@ def main(argv: list[str] | None = None) -> None:
 
     try:
         project = load(args.project)
-        project.out.mkdir(exist_ok=True)
-        for stage in STAGES:
-            started = time.perf_counter()
-            report = stage.run(project)
-            print(f"{stage.name:>10}  {report.summary}  ({time.perf_counter() - started:.1f}s)")
-            for warning in report.warnings:
-                print(f"{'':>10}  warning: {warning}")
-        viewer.run(project)
+        run_project(project)
     except QuillError as error:
         sys.exit(f"quill: {error}")
     print(f"\n{project.out / 'index.html'}")

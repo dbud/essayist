@@ -1,0 +1,12 @@
+{
+  "font": "../../fonts/PinyonScript-Regular.ttf",
+  "text": "Essayist",
+  "raster": {
+    "scale": 1,
+    "pad": 40
+  },
+  "graph": {
+    "prune": 20
+  },
+  "glyphs": "../pinyon"
+}

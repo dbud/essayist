@@ -3,7 +3,7 @@
 from html import escape
 
 from .project import Project
-from .stages import STAGES
+from .stages import stages_for
 
 PAGE = """<!doctype html>
 <meta charset="utf-8">
@@ -55,7 +55,7 @@ def run(project: Project) -> None:
                 if (project.out / f"{stem}.svg").exists()
             ),
         )
-        for i, stage in enumerate(STAGES)
+        for i, stage in enumerate(stages_for(project))
         if (project.out / f"{stage.stem}.svg").exists()
     ]
     page = PAGE.format(name=escape(project.name), cards="\n".join(cards))

@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from . import export, fit, graph, outline, pen, plan, skeleton
+from . import compose, export, fit, graph, outline, pen, plan, skeleton
 from .project import Project
 from .report import Report
 
@@ -102,3 +102,31 @@ STAGES = [
         export.run,
     ),
 ]
+
+COMPOSE = Stage(
+    "compose",
+    "6-fit",
+    "Compose",
+    "The text written glyph by glyph: each glyph's strokes, fitted once in its own glyph"
+    + " project, moved to where shaping places the glyph. Grey is ink nothing paints; magenta is"
+    + " paint outside the glyphs.",
+    compose.run,
+    (
+        (
+            "6-misses",
+            "Residuals of the composed strokes against the outline of the text: outline samples"
+            + " more than 0.5 font units from every envelope in magenta, envelope samples outside"
+            + " the ink in blue.",
+        ),
+    ),
+)
+
+
+def stages_for(project: Project) -> list[Stage]:
+    """The stages a project runs: all of them for a glyph or a text fitted whole; for a text
+    composed from glyphs, the outline and skeleton of the text, the composing, and the
+    export."""
+    if project.glyphs is None:
+        return STAGES
+    by_name = {stage.name: stage for stage in STAGES}
+    return [by_name["outline"], by_name["skeleton"], COMPOSE, by_name["export"]]
