@@ -19,7 +19,7 @@
     "lint-staged": "^17.6.2",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "^7.0.2008",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
