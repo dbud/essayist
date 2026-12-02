@@ -58,6 +58,7 @@ export function Document({
         <link rel="stylesheet" href={styleSheetUrl()} />
         {data !== undefined && <PageDataScript data={data} />}
         <AppStateScript state={state} />
+        {import.meta.env.DEV && <script type="module" src="/@vite/client" />}
         {client !== undefined && <script type="module" src={clientScriptUrl(client)} />}
       </head>
       <body class="h-dvh flex flex-col">
