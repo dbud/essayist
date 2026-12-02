@@ -23,6 +23,7 @@
     ],
     "oxc/no-map-spread": "off", // immutable copy-on-write updates spread inside map
     "typescript/consistent-return": "off", // Effect-style bodies mix implicit returns
+    "typescript/no-meaningless-void-operator": "off", // `void x.value` subscribes to a signal
     "typescript/no-non-null-assertion": "error",
     "typescript/no-unsafe-type-assertion": "off", // boundary casts are by design
     "typescript/unbound-method": "off", // function passing is the Effect style
