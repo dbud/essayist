@@ -6,21 +6,22 @@ import Swap from "#/components/ui/Swap.tsx";
 import { useClickOutside } from "#/hooks/useClickOutside.ts";
 import { usePreferences } from "#/models/preferences.ts";
 
-const OPTIONS = [
+export const READING_FONT_OPTIONS: { value: string; label: string }[] = [
   { value: "font-serif", label: "Serif" },
   { value: "font-sans", label: "Sans" },
   { value: "font-mono", label: "Mono" },
-] as const;
+];
 
 export default function FontSelect() {
   const { viewerFont } = usePreferences();
   const open = useSignal(false);
   const close = () => (open.value = false);
   const ref = useClickOutside(open.value ? close : undefined);
-  const current = OPTIONS.find((o) => o.value === viewerFont.value) ?? OPTIONS[0];
+  const current =
+    READING_FONT_OPTIONS.find((o) => o.value === viewerFont.value) ?? READING_FONT_OPTIONS[0];
 
   return (
-    <Melt class="inline-flex" ref={ref}>
+    <Melt class="inline-flex tight:hidden" ref={ref}>
       <Swap on={current.value}>
         <button
           type="button"
@@ -38,7 +39,7 @@ export default function FontSelect() {
       <div class={`dropdown dropdown--origin-start ${open.value ? "is-open" : ""}`}>
         <div class="menu">
           <ul class="menu-rows" data-stagger>
-            {OPTIONS.map((o) => (
+            {READING_FONT_OPTIONS.map((o) => (
               <li key={o.value}>
                 <button
                   type="button"

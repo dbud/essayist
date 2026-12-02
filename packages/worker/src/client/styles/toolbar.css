@@ -1,1 +1,2 @@
 @custom-variant compact (@container toolbar (width < 46rem));
+@custom-variant tight (@container toolbar (width < 34rem));

@@ -22,11 +22,12 @@ interface FontAxis {
 interface FontAxisSelectProps {
   axis: FontAxis;
   label: string;
+  class?: string;
 }
 
-export default function FontAxisSelect({ axis, label }: FontAxisSelectProps) {
+export default function FontAxisSelect({ axis, label, class: extra }: FontAxisSelectProps) {
   return (
-    <div class="menu">
+    <div class={extra === undefined ? "menu" : `menu ${extra}`}>
       <ul class="menu-rows" data-stagger>
         <li class="flex flex-col gap-1">
           <span class="shrink-0 px-2">{label}</span>

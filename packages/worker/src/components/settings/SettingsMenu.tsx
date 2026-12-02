@@ -2,15 +2,19 @@ import { useSignal } from "@preact/signals";
 import {
   ChevronDown,
   LogOut,
+  Moon,
   PanelRightClose,
   PanelRightOpen,
   RotateCcw,
   Settings2,
   SlidersVertical,
+  Sun,
 } from "lucide-preact";
 
 import type { UserData } from "#/app/state.ts";
 import Avatar from "#/components/Avatar.tsx";
+import { READING_FONT_OPTIONS } from "#/components/editor/FontSelect.tsx";
+import { useDarkTheme } from "#/components/ThemeToggle.tsx";
 import Collapsible from "#/components/ui/Collapsible.tsx";
 import Melt, { meltDebug, meltEnabled } from "#/components/ui/Melt.tsx";
 import Segmented from "#/components/ui/Segmented.tsx";
@@ -33,10 +37,20 @@ const INTERVAL_OPTIONS = AUTO_SAVE_INTERVAL_VALUES.map((seconds) => ({
 }));
 
 export default function SettingsMenu({ user }: SettingsMenuProps) {
-  const { debugSidebarOpened, sansFont, serifFont, autoSave, autoSaveInterval } = usePreferences();
+  const {
+    debugSidebarOpened,
+    sansFont,
+    serifFont,
+    viewerFont,
+    autoSave,
+    autoSaveInterval,
+    toggleTheme,
+  } = usePreferences();
+  const dark = useDarkTheme();
   const open = useSignal(false);
   const close = () => (open.value = false);
   const ref = useClickOutside(open.value ? close : undefined);
+  const readingAxis = { signal: viewerFont, options: READING_FONT_OPTIONS };
   const sansAxis = { signal: sansFont, options: SANS_FONT_OPTIONS };
   const serifAxis = {
     signal: serifFont,
@@ -53,7 +67,7 @@ export default function SettingsMenu({ user }: SettingsMenuProps) {
       >
         <Settings2 />
         <span class="compact:hidden">Settings</span>
-        <ChevronDown class="hidden @sm:inline chevron" />
+        <ChevronDown class="chevron tight:hidden" />
       </button>
       <div class={`dropdown dropdown--origin-end ${open.value ? "is-open" : ""}`}>
         <div class="menu">
@@ -65,6 +79,12 @@ export default function SettingsMenu({ user }: SettingsMenuProps) {
               <div class="flex flex-col min-w-0 pt-1 pr-12">
                 <div class="truncate">{user.name ?? user.email}</div>
               </div>
+            </li>
+            <li class="hidden tight:block">
+              <button type="button" class="menu-btn" onClick={toggleTheme}>
+                {dark ? <Sun /> : <Moon />}
+                {dark ? "Switch to light theme" : "Switch to dark theme"}
+              </button>
             </li>
             <li class="flex flex-col min-w-52">
               <button
@@ -156,6 +176,7 @@ export default function SettingsMenu({ user }: SettingsMenuProps) {
             </li>
           </ul>
         </div>
+        <FontAxisSelect axis={readingAxis} label="Reading font" class="hidden tight:block" />
         <FontAxisSelect axis={sansAxis} label="Interface font" />
         <FontAxisSelect axis={serifAxis} label="Serif font" />
         <MarkStyleSelect />

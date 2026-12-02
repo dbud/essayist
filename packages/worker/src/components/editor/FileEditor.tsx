@@ -69,9 +69,9 @@ export default function FileEditor({ trailing }: FileEditorProps) {
       <div class="absolute inset-x-0 top-0 pointer-events-none" data-scroll-gap="top">
         <div class="absolute inset-0 striped-8 fade [--fade-start:100%]" aria-hidden="true" />
         <div class="content-layout relative">
-          <div class="content-main col-span-full @container/toolbar flex items-start gap-4 py-3">
+          <div class="content-main col-span-full @container/toolbar flex items-start gap-4 py-3 tight:gap-2">
             <ErrorBoundary>
-              <div class="flex min-w-0 items-start gap-4 *:pointer-events-auto">
+              <div class="flex min-w-0 items-start gap-4 tight:gap-2 *:pointer-events-auto">
                 <Melt>
                   <EssayistLogo class="size-8" />
                 </Melt>
@@ -80,7 +80,7 @@ export default function FileEditor({ trailing }: FileEditorProps) {
                 {file !== null && <ReviewButton />}
               </div>
             </ErrorBoundary>
-            <div class="relative z-panel ml-auto flex shrink-0 items-center gap-4 pointer-events-auto">
+            <div class="relative z-panel ml-auto flex shrink-0 items-center gap-4 tight:gap-2 pointer-events-auto">
               {trailing}
             </div>
           </div>
