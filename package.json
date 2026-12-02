@@ -16,10 +16,10 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.6.3",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "^7.0.2008",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
