@@ -116,7 +116,8 @@ export default function VersionPicker() {
       <Swap on={state}>
         <button
           type="button"
-          class="btn relative min-w-36"
+          class="btn relative min-w-36 compact:min-w-0"
+          aria-label={writable.value && typeof label === "string" ? label : undefined}
           aria-expanded={hasVersions ? open.value : false}
           onClick={() => {
             if (hasVersions) open.value = !open.value;
@@ -136,10 +137,12 @@ export default function VersionPicker() {
                   <CircleDashed class="text-(--btn-highlight-ink) animate-[spin_3s_linear_infinite]" />
                 )}
               </span>
-              {!pending && label && <span>{label}</span>}
+              {!pending && label && <span class="compact:hidden">{label}</span>}
             </>
           )}
-          {!pending && hasVersions && <ChevronDown class="chevron" data-static />}
+          {hasVersions && (
+            <ChevronDown class={`chevron${pending ? " invisible" : ""}`} data-static />
+          )}
         </button>
       </Swap>
       {hasVersions && (

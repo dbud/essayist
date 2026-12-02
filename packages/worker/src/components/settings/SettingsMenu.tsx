@@ -47,11 +47,12 @@ export default function SettingsMenu({ user }: SettingsMenuProps) {
       <button
         type="button"
         class="btn"
+        aria-label="Settings"
         aria-expanded={open.value}
         onClick={() => (open.value = !open.value)}
       >
         <Settings2 />
-        <span class="hidden @lg:inline">Settings</span>
+        <span class="compact:hidden">Settings</span>
         <ChevronDown class="hidden @sm:inline chevron" />
       </button>
       <div class={`dropdown dropdown--origin-end ${open.value ? "is-open" : ""}`}>

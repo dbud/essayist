@@ -1,5 +1,5 @@
 import { type Signal, useSignal } from "@preact/signals";
-import { ChevronDown, ChevronRight, Pencil, Plus, Slash, Trash2 } from "lucide-preact";
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-preact";
 
 import Melt from "#/components/ui/Melt.tsx";
 import Swap from "#/components/ui/Swap.tsx";
@@ -91,23 +91,28 @@ export default function FileNavigation({ open }: FileNavigationProps) {
   const shown = dialog.value;
   const ownsSelected = workspaces.currentRole.value === "owner";
 
+  const split = selectedPath === null ? -1 : selectedPath.lastIndexOf("/");
+  const folder = selectedPath?.slice(0, split + 1);
+  const selectedName = selectedPath?.slice(split + 1) ?? null;
+
   const breadcrumbsTrigger = (
     <Swap on={`${selectedWorkspace}/${selectedPath}`}>
       <button
         type="button"
-        class="btn max-w-lg"
+        class="btn min-w-0 max-w-lg"
         aria-expanded={open.value}
         onClick={() => (open.value = !open.value)}
       >
         <WaveBars fill amplitude={workspaces.loading.value ? 1 : 0} data-static />
-        <span class="truncate min-w-0">{selectedWorkspace}</span>
-        {selectedPath !== null && (
-          <>
-            <Slash />
-            <span class="truncate min-w-0">{selectedPath}</span>
-          </>
-        )}
-        <ChevronDown data-static />
+        <span class="flex min-w-0 flex-col items-start leading-tight">
+          {selectedName !== null && (
+            <span class="max-w-full truncate text-[0.65rem]">
+              {selectedWorkspace} / {folder}
+            </span>
+          )}
+          <span class="max-w-full truncate">{selectedName ?? selectedWorkspace}</span>
+        </span>
+        <ChevronDown class="shrink-0" data-static />
       </button>
     </Swap>
   );
@@ -243,7 +248,7 @@ export default function FileNavigation({ open }: FileNavigationProps) {
   });
 
   return (
-    <Melt class="inline-flex z-panel" ref={ref}>
+    <Melt class="inline-flex min-w-0 z-panel" ref={ref}>
       {breadcrumbsTrigger}
 
       <div class={`dropdown dropdown--detached ${showNav ? "is-open" : ""}`}>

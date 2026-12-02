@@ -53,7 +53,7 @@ export default function ReviewButton() {
           type="button"
           class={busy ? "btn" : "btn btn--accent"}
           aria-expanded={busy ? expanded : undefined}
-          aria-label={busy ? progressLabel(progress) : undefined}
+          aria-label={busy ? progressLabel(progress) : "Review"}
           onClick={busy ? () => (open.value = !open.value) : onReview}
         >
           {busy ? (
@@ -61,13 +61,13 @@ export default function ReviewButton() {
               <SegmentedRingIcon
                 segments={progress?.units.map(({ state }) => segment(state)) ?? []}
               />
-              <span>Review in progress</span>
-              <ChevronDown class="chevron ms-10" />
+              <span class="compact:hidden">Review in progress</span>
+              <ChevronDown class="chevron ms-10 compact:hidden" />
             </>
           ) : (
             <>
               <Highlighter />
-              <span>Review</span>
+              <span class="compact:hidden">Review</span>
             </>
           )}
           <WaveBars fill amplitude={busy ? 0.5 : 0} class="pointer-events-none text-accent" />
