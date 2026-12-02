@@ -9,6 +9,7 @@ import { useOutgoing } from "#/hooks/useOutgoing.ts";
 import type { TreeNode } from "#/models/fileTree.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
+import Breadcrumb from "./Breadcrumb.tsx";
 import CreateFileDialog from "./CreateFileDialog.tsx";
 import CreateWorkspaceDialog from "./CreateWorkspaceDialog.tsx";
 import DeleteWorkspaceDialog from "./DeleteWorkspaceDialog.tsx";
@@ -104,14 +105,11 @@ export default function FileNavigation({ open }: FileNavigationProps) {
         onClick={() => (open.value = !open.value)}
       >
         <WaveBars fill amplitude={workspaces.loading.value ? 1 : 0} data-static />
-        <span class="flex min-w-0 flex-col items-start leading-tight">
-          {selectedName !== null && (
-            <span class="max-w-full truncate text-[0.65rem]">
-              {selectedWorkspace} / {folder}
-            </span>
-          )}
-          <span class="max-w-full truncate">{selectedName ?? selectedWorkspace}</span>
-        </span>
+        {selectedName === null ? (
+          <span class="min-w-0 truncate">{selectedWorkspace}</span>
+        ) : (
+          <Breadcrumb path={`${selectedWorkspace} / ${folder}`} name={selectedName} />
+        )}
         <ChevronDown class="shrink-0" data-static />
       </button>
     </Swap>

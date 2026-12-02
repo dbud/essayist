@@ -28,9 +28,9 @@ interface FileEditorProps {
   readonly trailing?: ComponentChildren;
 }
 
-// Floating nav and toolbar rows over a full-height scroll area, content scrolling underneath. The
-// local dim paints above the toolbar and stats rows and the version pill, while the filenav cluster
-// rides z-panel above it so its dropdown keeps the pristine slot.
+// The editor scrolls under a top bar and a bottom row with the file stats. While the file menu is
+// open, a dim overlay covers the editor and both bars, except the file menu and the controls on the
+// right of the top bar, which sit above it on `z-panel`.
 export default function FileEditor({ trailing }: FileEditorProps) {
   const { selected, sidenotes, fileContents } = useEditorModels();
   const scrollRef = useScrollViewport(sidenotes.scrollTop, sidenotes.viewportHeight);

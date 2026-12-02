@@ -1,4 +1,4 @@
-import { useSignal } from "@preact/signals";
+import { type ReadonlySignal, useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
@@ -7,6 +7,8 @@ export interface SwapState {
   ref: { current: HTMLElement | null };
   /** Wraps the content children: held content during swaps, fresh when idle. */
   render(content: ComponentChildren): ComponentChildren;
+  /** True from the start of a swap until its size animation ends. */
+  resizing: ReadonlySignal<boolean>;
 }
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -33,6 +35,7 @@ export function useSwap(on: string | number | null | undefined): SwapState {
   const held = useSignal<ComponentChildren>(null);
   const ref = useRef<HTMLElement | null>(null);
   const running = useRef(false);
+  const resizing = useSignal(false);
   const lastOn = useRef(on);
   // The content of the last commit, i.e. what the element holds while idle.
   const shown = useRef<ComponentChildren>(null);
@@ -40,6 +43,7 @@ export function useSwap(on: string | number | null | undefined): SwapState {
   useLayoutEffect(() => {
     if (held.value === null || running.current) return;
     running.current = true;
+    resizing.value = true;
     void swap();
   });
 
@@ -47,6 +51,7 @@ export function useSwap(on: string | number | null | undefined): SwapState {
     const node = ref.current;
     if (node === null) {
       running.current = false;
+      resizing.value = false;
       return;
     }
 
@@ -97,10 +102,12 @@ export function useSwap(on: string | number | null | undefined): SwapState {
     lockSize("", "");
     delete node.dataset.phase;
     running.current = false;
+    resizing.value = false;
   }
 
   return {
     ref,
+    resizing,
     // The caller's render brings the new content. Hold the old one through the out phase, and
     // refresh the target when the render runs mid-swap.
     render(content: ComponentChildren): ComponentChildren {
