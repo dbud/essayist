@@ -16,20 +16,16 @@ export default function Page() {
       <div class="flex flex-1 min-h-0 overflow-clip">
         <main class="relative flex flex-1 flex-col min-h-0 @container text-ink">
           <ErrorBoundary>
-            <FileEditor />
+            <FileEditor
+              trailing={
+                <>
+                  <FontSelect />
+                  <ThemeToggle />
+                  {user && <SettingsMenu user={user} />}
+                </>
+              }
+            />
           </ErrorBoundary>
-          <div
-            class="content-layout z-panel absolute inset-x-0 top-0 pointer-events-none"
-            data-scroll-gap="top"
-          >
-            <div class="col-start-2 content-side relative flex justify-end py-3">
-              <div class="pointer-events-auto flex items-center gap-4">
-                <FontSelect />
-                <ThemeToggle />
-                {user && <SettingsMenu user={user} />}
-              </div>
-            </div>
-          </div>
         </main>
         <RightSidebar />
       </div>

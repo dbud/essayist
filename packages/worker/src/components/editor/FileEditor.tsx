@@ -1,4 +1,5 @@
 import { useSignal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 
 import { Caret } from "#/components/Caret.tsx";
 import ErrorBoundary from "#/components/ErrorBoundary.tsx";
@@ -23,10 +24,14 @@ import SidenoteControls from "./SidenoteControls.tsx";
 import Sidenotes from "./Sidenotes.tsx";
 import VersionPicker from "./VersionPicker.tsx";
 
+interface FileEditorProps {
+  readonly trailing?: ComponentChildren;
+}
+
 // Floating nav and toolbar rows over a full-height scroll area, content scrolling underneath. The
 // local dim paints above the toolbar and stats rows and the version pill, while the filenav cluster
 // rides z-panel above it so its dropdown keeps the pristine slot.
-export default function FileEditor() {
+export default function FileEditor({ trailing }: FileEditorProps) {
   const { selected, sidenotes, fileContents } = useEditorModels();
   const scrollRef = useScrollViewport(sidenotes.scrollTop, sidenotes.viewportHeight);
   const navigationOpen = useSignal(false);
@@ -63,10 +68,10 @@ export default function FileEditor() {
       </div>
       <div class="absolute inset-x-0 top-0 pointer-events-none" data-scroll-gap="top">
         <div class="absolute inset-0 striped-8 fade [--fade-start:100%]" aria-hidden="true" />
-        <div class="content-layout content-layout--side relative">
-          <div class="content-main flex flex-col items-start py-3">
+        <div class="content-layout relative">
+          <div class="content-main col-span-full flex flex-wrap items-start gap-4 py-3">
             <ErrorBoundary>
-              <div class="flex gap-4 pointer-events-auto">
+              <div class="flex flex-wrap gap-4 *:pointer-events-auto">
                 <Melt class="self-stretch">
                   <EssayistLogo class="h-full w-8" />
                 </Melt>
@@ -75,6 +80,9 @@ export default function FileEditor() {
                 {file !== null && <ReviewButton />}
               </div>
             </ErrorBoundary>
+            <div class="relative z-panel ml-auto flex items-center gap-4 pointer-events-auto">
+              {trailing}
+            </div>
           </div>
         </div>
         {selection !== null && file !== null && (
