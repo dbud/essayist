@@ -67,7 +67,8 @@ export default function FileEditor({ trailing }: FileEditorProps) {
         </div>
       </div>
       <div class="absolute inset-x-0 top-0 pointer-events-none" data-scroll-gap="top">
-        <div class="absolute inset-0 striped-8 fade [--fade-start:100%]" aria-hidden="true" />
+        <div class="absolute inset-0 vellum" aria-hidden="true" />
+        <div class="absolute inset-0 striped-8" aria-hidden="true" />
         <div class="content-layout relative">
           <div class="content-main col-span-full @container/toolbar flex items-start gap-4 py-3 tight:gap-2">
             <ErrorBoundary>

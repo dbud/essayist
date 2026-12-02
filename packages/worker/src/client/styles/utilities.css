@@ -49,3 +49,12 @@
 @utility separator {
   @apply h-3 bg-surface/90 striped/5;
 }
+
+@utility vellum {
+  --vellum-tint: 85%;
+  --vellum-blur: 1px;
+  --vellum-solid: 50%;
+  background-color: color-mix(in oklch, var(--color-paper) var(--vellum-tint), transparent);
+  backdrop-filter: blur(var(--vellum-blur));
+  mask-image: linear-gradient(to bottom, black var(--vellum-solid), transparent 100%);
+}
