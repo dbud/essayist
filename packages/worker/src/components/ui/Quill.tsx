@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "preact/hooks";
 
 import { DEFAULT_LOOK, type InkLook } from "#/quill/ink/ink.ts";
 import { stamps } from "#/quill/stamps.ts";
-import { createWriting } from "#/quill/writing.ts";
+import { canvasBox, createWriting } from "#/quill/writing.ts";
 
 interface QuillProps {
   ductus: Ductus;
@@ -19,6 +19,7 @@ interface QuillProps {
    * `container-type: size`), keeping its aspect ratio.
    */
   fit?: boolean;
+  oversample?: number;
   class?: string;
 }
 
@@ -32,15 +33,16 @@ export default function Quill({
   tempo = 1,
   look = DEFAULT_LOOK,
   fit = false,
+  oversample = 1,
   class: className = "",
 }: QuillProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const all = useMemo(() => stamps(ductus), [ductus]);
-  const [, , width, height] = ductus.viewBox.split(" ").map(Number);
+  const [, , width, height] = canvasBox(ductus, look);
 
   useEffect(() => {
     const element = canvas.current;
-    const writing = element && createWriting(element, ductus, all, look);
+    const writing = element && createWriting(element, ductus, all, look, oversample);
     if (!element || !writing) return;
     const resized = new ResizeObserver(() => writing.resize());
     resized.observe(element);
@@ -70,7 +72,7 @@ export default function Quill({
       ratio.removeEventListener("change", rezoomed);
       writing.release();
     };
-  }, [all, clock, tempo, look.spread, look.swell, look.wobble]);
+  }, [all, clock, tempo, oversample, look.spread, look.swell, look.wobble]);
 
   return (
     <canvas

@@ -23,19 +23,30 @@ function colourOf(element: HTMLElement): [number, number, number] {
 }
 
 /**
+ * The box the canvas covers, in font units: the box around the letters with room on every side for
+ * the ink that spreads past them. The blur reaches two sigma along each axis.
+ */
+export function canvasBox(ductus: Ductus, look: InkLook): [number, number, number, number] {
+  const [left, top, width, height] = ductus.viewBox.split(" ").map(Number);
+  const margin = 2 * look.spread;
+  return [left - margin, top - margin, width + 2 * margin, height + 2 * margin];
+}
+
+/**
  * Draws a ductus on a canvas in the text colour: as liquid ink where WebGL2 is available,
- * otherwise, and while the context is lost, as a flat fill clipped to the letters. Returns null if
- * the canvas has no 2D context.
+ * otherwise, and while the context is lost, as a flat fill clipped to the letters. The canvas has
+ * `oversample` pixels per device pixel. Returns null if the canvas has no 2D context.
  */
 export function createWriting(
   element: HTMLCanvasElement,
   ductus: Ductus,
   all: Stamps,
   look: InkLook,
+  oversample = 1,
 ): Writing | null {
   const context = element.getContext("2d");
   if (!context) return null;
-  const [left, top, width] = ductus.viewBox.split(" ").map(Number);
+  const [left, top, width] = canvasBox(ductus, look);
   const letters = new Path2D(ductus.ink);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let frame: InkFrame = { left, top, scale: 1 };
@@ -47,7 +58,7 @@ export function createWriting(
   let flowing = ink !== null;
 
   const reset = () => {
-    const ratio = devicePixelRatio || 1;
+    const ratio = (devicePixelRatio || 1) * oversample;
     element.width = Math.round(element.clientWidth * ratio);
     element.height = Math.round(element.clientHeight * ratio);
     const scale = element.width / width;
