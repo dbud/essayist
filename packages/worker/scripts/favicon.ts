@@ -1,12 +1,12 @@
-// Generates the favicon assets from the outline of the Es logo (@essayist/quill/ductus/es):
+// Generates the favicons from the outline of the Es logo:
 //
 // parfit-ignore
-//   public/favicon.svg           Vector, used by Chromium and Firefox.
-//   public/favicon.ico           16/32/48 px, PNG-compressed entries.
-//   public/apple-touch-icon.png  180 px for iOS home screens.
+//   public/favicon.svg           Chrome and Firefox. No background, light letters in dark mode.
+//   public/favicon.ico           16, 32 and 48 px on a paper squircle.
+//   public/apple-touch-icon.png  180 px for Safari and iOS, on a paper squircle.
 //
 // parfit-ignore
-// With --check, it exits with an error if the files in public/ differ from what it would write.
+// With --check, exits with an error if the files in public/ are out of date.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -16,10 +16,16 @@ import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { sumOf } from "@std/collections";
 import { formatHex } from "culori";
 
-const ICON_SCALE = 0.9;
+// How much of the icon the letters fill.
+const BARE_SCALE = 0.94;
+const PAPER_SCALE = 0.78;
+const SQUIRCLE_EXPONENT = 5;
+// Outline width in font units.
+const WEIGHT = 90;
 const COLORS = {
-  background: "oklch(15% 0.01 60)", // --color-ink, light
-  letters: "oklch(99% 0 0)", // --color-surface, light
+  paper: "oklch(100% 0 50)", // --color-paper, light
+  ink: "oklch(15% 0.01 60)", // --color-ink, light
+  darkInk: "oklch(95% 0.01 60)", // --color-ink, dark
 };
 const ICO_SIZES = [16, 32, 48];
 const TOUCH_ICON_SIZE = 180;
@@ -30,16 +36,33 @@ function toHex(color: string): string {
   return hex;
 }
 
-// The letters fill ICON_SCALE of the longer side of a square, centred.
-function markSvg(): string {
+const round = (n: number) => Math.round(n * 10) / 10;
+
+// Polygon points of a squircle filling the square at `x`, `y`.
+function squircle(x: number, y: number, side: number): string {
+  const half = side / 2;
+  const count = 128;
+  const along = (t: number) => Math.sign(t) * Math.abs(t) ** (2 / SQUIRCLE_EXPONENT) * half;
+  const points = Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * 2 * Math.PI;
+    return `${round(x + half + along(Math.cos(angle)))},${round(y + half + along(Math.sin(angle)))}`;
+  });
+  return points.join(" ");
+}
+
+function markSvg(paper: boolean): string {
   const [left, top, width, height] = es.viewBox.split(" ").map(Number);
-  const round = (n: number) => Math.round(n * 10) / 10;
-  const side = round(Math.max(width, height) / ICON_SCALE);
+  const side = round(Math.max(width, height) / (paper ? PAPER_SCALE : BARE_SCALE));
   const x = round(left - (side - width) / 2);
   const y = round(top - (side - height) / 2);
+  const ink = toHex(COLORS.ink);
+  const dark = toHex(COLORS.darkInk);
+  const background = paper
+    ? `<polygon points="${squircle(x, y, side)}" fill="${toHex(COLORS.paper)}"/>`
+    : `<style>@media (prefers-color-scheme: dark) { path { fill: ${dark}; stroke: ${dark} } }</style>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${side} ${side}">
-  <rect x="${x}" y="${y}" width="${side}" height="${side}" fill="${toHex(COLORS.background)}"/>
-  <path d="${es.ink}" fill="${toHex(COLORS.letters)}"/>
+  ${background}
+  <path d="${es.ink}" fill="${ink}" stroke="${ink}" stroke-width="${WEIGHT}" stroke-linejoin="round"/>
 </svg>
 `;
 }
@@ -70,8 +93,9 @@ function buildIco(images: { size: number; data: Uint8Array }[]): Uint8Array {
 let wasmReady: Promise<void> | undefined;
 
 async function rasterize(svg: string, size: number): Promise<Uint8Array> {
-  // Node's fetch does not take file URLs; read the wasm bytes directly. index_bg.wasm has no
-  // exports-map entry, so it resolves next to the entry file.
+  // initWasm needs the bytes of index_bg.wasm. The package doesn't export that file, so its path
+  // comes from the package entry, which is in the same folder. Node's fetch can't read file URLs,
+  // so the bytes are read from disk.
   wasmReady ??= initWasm(
     readFileSync(fileURLToPath(new URL("index_bg.wasm", import.meta.resolve("@resvg/resvg-wasm")))),
   );
@@ -88,15 +112,15 @@ async function rasterize(svg: string, size: number): Promise<Uint8Array> {
 }
 
 async function buildOutputs(): Promise<{ file: string; path: URL; data: Uint8Array }[]> {
-  const svg = markSvg();
+  const onPaper = markSvg(true);
   const icoImages = [];
   for (const size of ICO_SIZES) {
-    icoImages.push({ size, data: await rasterize(svg, size) });
+    icoImages.push({ size, data: await rasterize(onPaper, size) });
   }
   const files = {
-    "favicon.svg": new TextEncoder().encode(svg),
+    "favicon.svg": new TextEncoder().encode(markSvg(false)),
     "favicon.ico": buildIco(icoImages),
-    "apple-touch-icon.png": await rasterize(svg, TOUCH_ICON_SIZE),
+    "apple-touch-icon.png": await rasterize(onPaper, TOUCH_ICON_SIZE),
   };
   return Object.entries(files).map(([file, data]) => ({
     file,
