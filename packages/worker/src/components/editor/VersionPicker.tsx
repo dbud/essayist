@@ -116,7 +116,7 @@ export default function VersionPicker() {
       <Swap on={state}>
         <button
           type="button"
-          class="btn relative min-w-36 compact:min-w-0"
+          class="btn btn--solid relative min-w-36 compact:min-w-0"
           aria-label={writable.value && typeof label === "string" ? label : undefined}
           aria-expanded={hasVersions ? open.value : false}
           onClick={() => {

@@ -82,3 +82,10 @@
     @apply vellum striped/3;
   }
 }
+
+/* A single line of text that ends in an ellipsis if it doesn't fit. The glyphs may paint 0.2em
+   outside the box, so the descenders show even when the line is only as tall as the font. */
+@utility clip-line {
+  @apply max-w-full overflow-clip text-ellipsis whitespace-nowrap;
+  overflow-clip-margin: 0.2em;
+}
