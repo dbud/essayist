@@ -88,7 +88,7 @@ rim-white/50`), `transparent`, or any colour in brackets. `melt-glow-30` is a gl
   read as falling on paper. The shapes stay smooth.
 - All of these are set on `:root` in `tokens.css`, and a root can override them.
 - `--melt-sigma`, `--melt-gain` and `--melt-bias` on a root tune the melt itself: how far shapes
-  reach to merge (6px), and how sharp the outline is (18 and -6).
+  reach to merge (6px), and where the outline sits (18 and -6).
 - `meltEnabled` in `Melt.tsx` turns the canvas off for the whole page.
 
 ## Without the canvas

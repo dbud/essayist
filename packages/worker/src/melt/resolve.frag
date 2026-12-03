@@ -132,9 +132,16 @@ void main() {
   vec4 ambientColors = texture(u_ambientColor, at);
   vec4 shapes = texelFetch(u_fill, ivec2(gl_FragCoord.xy), 0);
 
-  // The opacity of the outline rises from 0 to 1 as the total field goes from -bias / gain to
-  // (1 - bias) / gain. At the edge, this ramp is a pixel or two wide.
-  float outline = clamp(field.a * u_gain + u_bias, 0.0, 1.0);
+  // The distance to the outline in device pixels, from the field and its slope.
+  vec2 slope = 0.5 * vec2(
+        texture(u_field, at + dx).a - texture(u_field, at - dx).a,
+        texture(u_field, at + dy).a - texture(u_field, at - dy).a
+      );
+  float steepness = max(length(slope), 1e-6);
+  float edgeField = (0.5 - u_bias) / u_gain;
+  float inside = (field.a - edgeField) / steepness;
+
+  float outline = clamp(inside + HALF_PIXEL, 0.0, 1.0);
   vec3 average = field.a > 0.0 ? field.rgb / field.a : vec3(0.0);
   vec4 around = vec4(average * outline, outline);
   // Each shape keeps its own colour, the space around the shapes takes their average colour, and
@@ -147,17 +154,6 @@ void main() {
   vec2 effect = field.a > 0.0 ? effects / field.a : vec2(0.0);
   float strokeWidth = effect.x;
   float glowStrength = effect.y;
-
-  // The slope of the field, in window coordinates, where y points up, from the field a device
-  // pixel to either side. Dividing the field by it gives the distance to the melted edge, where the
-  // outline is half opaque, in device pixels.
-  vec2 slope = 0.5 * vec2(
-    texture(u_field, at + dx).a - texture(u_field, at - dx).a,
-    texture(u_field, at + dy).a - texture(u_field, at - dy).a
-  );
-  float steepness = max(length(slope), 1e-6);
-  float edgeField = (0.5 - u_bias) / u_gain;
-  float inside = (field.a - edgeField) / steepness;
 
   // The rim and the shade change the colour but not the opacity, so the soft edge keeps its
   // coverage. An edge faces against the slope of the field.
@@ -235,10 +231,10 @@ void main() {
   float lightLeft = 1.0 - occlusion.a;
   float darkened = srgb(lightLeft);
   vec3 tinted = vec3(
-    srgb(lightLeft + occlusion.r),
-    srgb(lightLeft + occlusion.g),
-    srgb(lightLeft + occlusion.b)
-  ) - darkened;
+      srgb(lightLeft + occlusion.r),
+      srgb(lightLeft + occlusion.g),
+      srgb(lightLeft + occlusion.b)
+    ) - darkened;
   groupColor += vec4(tinted, 1.0 - darkened) * (1.0 - groupColor.a);
 
   // Noise of a level up and down, so soft gradients don't band. It scales with the opacity, which
