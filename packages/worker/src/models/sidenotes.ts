@@ -1,9 +1,10 @@
-import { type Signal, computed, createModel, signal } from "@preact/signals";
+import { type ReadonlySignal, type Signal, computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR, colorForMark } from "#/editor/markColors.ts";
 import {
   Layout,
+  type LayoutMode,
   type Measured,
   type MeasuredMarks,
   type MeasuredSidenotes,
@@ -71,6 +72,7 @@ interface SidenotesDeps {
   categories: Categories;
   scrollTop: Signal<number>;
   viewportHeight: Signal<number>;
+  layoutMode: ReadonlySignal<LayoutMode>;
 }
 
 /**
@@ -80,7 +82,7 @@ interface SidenotesDeps {
  * includes measured marks.
  */
 export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps) => {
-  const { resolvedMarks, categories, scrollTop, viewportHeight } = deps;
+  const { resolvedMarks, categories, scrollTop, viewportHeight, layoutMode } = deps;
   const measuredMarks = signal<MeasuredMarks>({ blocks: [] });
   const heights = signal<SidenoteHeights>(new Map());
   const markFragmentBadges = signal<MarkFragmentBadge[]>([]);
@@ -118,7 +120,7 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
     ...measuredSidenotes.value,
   }));
 
-  const layout = computed((): Layout => new Layout(measured.value));
+  const layout = computed((): Layout => new Layout(measured.value, layoutMode.value));
   const sidenoteTops = deepComputed((): ReadonlyMap<string, number> => layout.value.sidenoteTops);
   const margins = deepComputed((): ReadonlyMap<NodeKey, Spacer> => layout.value.margins);
 
@@ -150,8 +152,10 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
 
   // The nearest sidenote extending past this viewport edge, with a measured height. Strict:
   // at exact alignment the real sidenote wins and no ghost mounts. Ghosts render beneath real
-  // sidenotes, which hide them where they overlap.
+  // sidenotes, which hide them where they overlap. In stacked mode, sidenotes scroll with the text,
+  // so there are no ghosts.
   const edgeGhost = (direction: "top" | "bottom"): GhostSidenoteView | undefined => {
+    if (layoutMode.value === "stacked") return undefined;
     const vh = viewportHeight.value;
     if (vh <= 0) return undefined;
     const vTop = scrollTop.value;

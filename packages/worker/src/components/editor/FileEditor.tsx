@@ -36,7 +36,11 @@ interface FileEditorProps {
 // the top bar, which sit above it on `z-panel`.
 export default function FileEditor({ trailing }: FileEditorProps) {
   const { selected, sidenotes, fileContents } = useEditorModels();
-  const scrollRef = useScrollViewport(sidenotes.scrollTop, sidenotes.viewportHeight);
+  const scrollRef = useScrollViewport(
+    sidenotes.scrollTop,
+    sidenotes.viewportHeight,
+    sidenotes.viewportWidthRem,
+  );
   const dark = useDarkTheme();
 
   const selection =
@@ -141,14 +145,16 @@ function FileSurface({
   }
 
   const withSidePane = resolvedMarks.resolved.value.length > 0;
+  const layoutMode = sidenotes.layoutMode.value;
 
   return (
     <div
       class={`isolate content-layout relative bg-paper min-h-full${
-        withSidePane ? " content-layout--side" : ""
+        withSidePane && layoutMode === "aside" ? " content-layout--side" : ""
       }`}
+      data-sidenote-layout={layoutMode}
     >
-      <div class="relative min-w-0 isolate">
+      <div class="relative min-w-0 isolate col-start-1 row-start-1">
         {/* isolate: stacking context for MarkHighlights z-index; the
         overlay divs come after the editor so wavy strokes and badges
         paint over the native selection, while the negative-z band layer
@@ -178,9 +184,19 @@ function FileSurface({
           </div>
         )}
       </div>
-      <div class="content-side">
-        <Sidenotes scrollContainerRef={scrollContainerRef} />
-      </div>
+      {layoutMode === "stacked" ? (
+        // Drawn over the text column, in the bottom spacers. The layer ignores pointer events, so
+        // only the sidenotes take clicks.
+        <div class="content-main col-start-1 row-start-1 pointer-events-none">
+          <div class="ml-6 h-full">
+            <Sidenotes scrollContainerRef={scrollContainerRef} />
+          </div>
+        </div>
+      ) : (
+        <div class="content-side">
+          <Sidenotes scrollContainerRef={scrollContainerRef} />
+        </div>
+      )}
       <EditorToolbar wsId={wsId} fileId={fileId} versionId={versionId} disabled={!writable.value} />
     </div>
   );

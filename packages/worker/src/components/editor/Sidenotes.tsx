@@ -19,6 +19,7 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
   const { viewerFont } = usePreferences();
   const editor = activeEditor.value;
   const { scrollTop, viewportHeight } = sidenotes;
+  const stacked = sidenotes.layoutMode.value === "stacked";
   const { heights, entries, views, topGhost, bottomGhost } = sidenotes.current.value;
   // Measure rendered sidenote heights for stacking. Re-measure when the entries or the font change
   // and on marks-column width changes. `entries` is independent of `heights`, so this can't cycle
@@ -30,12 +31,13 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
     deps: [entries.value, viewerFont.value],
   });
 
-  // Sidenotes stay invisible until measured, and whenever they extend past a viewport edge, where
-  // the pinned ghost takes over. At exact edge alignment the regular sidenote wins: visible, with
-  // no ghost -- so a ghost click lands on the solid note.
+  // Sidenotes stay invisible until measured. In aside mode they are also invisible whenever they
+  // extend past a viewport edge, where the pinned ghost takes over. At exact edge alignment the
+  // regular sidenote wins: visible, with no ghost -- so a ghost click lands on the solid note.
   const isHidden = (v: SidenoteView) =>
     !heights.value.has(v.entry.mark.id) ||
-    (viewportHeight.value > 0 &&
+    (!stacked &&
+      viewportHeight.value > 0 &&
       (v.top < scrollTop.value || v.top + v.height > scrollTop.value + viewportHeight.value));
 
   // Ghost boxes in content coordinates; absent ghosts fall outside the panel derivation via
@@ -65,7 +67,7 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
     last ? last.top + last.height : Number.NEGATIVE_INFINITY,
     topGhostBottom,
   );
-  const hasPanel = panelTop < panelBottom;
+  const hasPanel = !stacked && panelTop < panelBottom;
 
   // The panel casts a shadow onto a ghost only while its edge sits inside the box of that ghost
   // (partial coverage).

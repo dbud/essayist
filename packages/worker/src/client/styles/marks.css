@@ -50,7 +50,7 @@
   }
   .sidenote {
     --mark-active-pct: 10%;
-    @apply absolute left-0 right-0 text-left text-sm p-2 cursor-pointer border-0 rounded-xs appearance-none transition-[background-color,box-shadow] duration-200;
+    @apply pointer-events-auto absolute left-0 right-0 text-left text-sm p-2 cursor-pointer border-0 rounded-xs appearance-none transition-[background-color,box-shadow] duration-200;
     background-color: color-mix(in oklch, var(--color-paper) 100%, transparent);
 
     &.is-active {
