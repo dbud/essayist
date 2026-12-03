@@ -49,8 +49,11 @@ export default function FileEditor({ trailing }: FileEditorProps) {
       : null;
 
   return (
-    <div class="relative isolate flex-1 min-h-0 flex flex-col @container">
-      <div class="relative flex-1 min-h-0 overflow-y-auto bg-paper" ref={scrollRef}>
+    <div class="relative isolate flex-1 min-h-0 flex flex-col @container [timeline-scope:--vellum-scroll]">
+      <div
+        class="relative flex-1 min-h-0 overflow-y-auto bg-paper [scroll-timeline:--vellum-scroll_y]"
+        ref={scrollRef}
+      >
         {selection !== null && (
           <FileSurface
             key={`${selection.fileId}:${selection.versionId}`}

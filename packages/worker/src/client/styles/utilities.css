@@ -50,6 +50,18 @@
   @apply h-3 bg-surface/90 striped/5;
 }
 
+@property --vellum-tint {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 85%;
+}
+
+@keyframes vellum-tint-in {
+  from {
+    --vellum-tint: 0%;
+  }
+}
+
 @utility vellum {
   --vellum-tint: 85%;
   --vellum-shade: 2%;
@@ -71,15 +83,19 @@
 }
 
 /* A vellum behind the children of a positioned element. It reaches past them and fades out at the
-   sides and the bottom. */
+   sides and the bottom. Its tint fades in while a scroll container with `scroll-timeline:
+   --vellum-scroll` scrolls its first 3rem. Without that timeline, the tint is always on. */
 @utility vellum-patch {
   &::before {
     content: "";
     position: absolute;
-    inset: -0.75rem -3rem -2rem;
+    inset: -2rem -4rem;
     pointer-events: none;
     --vellum-fade-x: 3rem;
     @apply vellum striped/3;
+    animation: vellum-tint-in linear both;
+    animation-timeline: --vellum-scroll;
+    animation-range: 0 3rem;
   }
 }
 
