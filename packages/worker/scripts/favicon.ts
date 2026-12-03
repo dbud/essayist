@@ -1,51 +1,50 @@
-// Generates the favicon assets from the shared logo mark (src/components/logo/logo-mark.ts):
+// Generates the favicon assets from the outline of the Es logo (@essayist/quill/ductus/es):
 //
 // parfit-ignore
 //   public/favicon.svg           Vector, used by Chromium and Firefox.
-//   public/favicon.ico           16/32/48 px, PNG-compressed entries
+//   public/favicon.ico           16/32/48 px, PNG-compressed entries.
 //   public/apple-touch-icon.png  180 px for iOS home screens.
 //
 // parfit-ignore
-// Run: pnpm -C packages/worker run favicon
-// Drift check (CI): pnpm -C packages/worker run favicon:check
+// With --check, it exits with an error if the files in public/ differ from what it would write.
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
+import es from "@essayist/quill/ductus/es";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { sumOf } from "@std/collections";
 import { formatHex } from "culori";
 
-import { logoMark } from "#/components/logo/logo-mark.ts";
-
 const ICON_SCALE = 0.9;
+const COLORS = {
+  background: "oklch(15% 0.01 60)", // --color-ink, light
+  letters: "oklch(99% 0 0)", // --color-surface, light
+};
 const ICO_SIZES = [16, 32, 48];
 const TOUCH_ICON_SIZE = 180;
 
-export function toHex(color: string): string {
+function toHex(color: string): string {
   const hex = formatHex(color);
   if (hex === undefined) throw new Error(`Unsupported color: ${color}`);
   return hex;
 }
 
-export function markSvg(): string {
-  const { viewBox, colors } = logoMark;
-  const pad = (viewBox.width * (1 - ICON_SCALE)) / 2;
-  const paths = logoMark.paths.map((d) => `      <path d="${d}"/>`).join("\n");
-  const line = (n: number) => String(Number(n.toFixed(3)));
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewBox.width} ${viewBox.height}">
-  <rect width="${viewBox.width}" height="${viewBox.height}" fill="${toHex(colors.background)}"/>
-  <g transform="translate(${line(pad)} ${line(pad)}) scale(${ICON_SCALE}) ${logoMark.transform}">
-    <g fill="none" stroke="${toHex(colors.stroke)}" stroke-width="3">
-${paths}
-    </g>
-    <rect x="${logoMark.caret.x}" y="${logoMark.caret.y}" width="${logoMark.caret.width}" height="${logoMark.caret.height}" fill="${toHex(colors.caret)}"/>
-  </g>
+// The letters fill ICON_SCALE of the longer side of a square, centred.
+function markSvg(): string {
+  const [left, top, width, height] = es.viewBox.split(" ").map(Number);
+  const round = (n: number) => Math.round(n * 10) / 10;
+  const side = round(Math.max(width, height) / ICON_SCALE);
+  const x = round(left - (side - width) / 2);
+  const y = round(top - (side - height) / 2);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${side} ${side}">
+  <rect x="${x}" y="${y}" width="${side}" height="${side}" fill="${toHex(COLORS.background)}"/>
+  <path d="${es.ink}" fill="${toHex(COLORS.letters)}"/>
 </svg>
 `;
 }
 
-export function buildIco(images: { size: number; data: Uint8Array }[]): Uint8Array {
+function buildIco(images: { size: number; data: Uint8Array }[]): Uint8Array {
   const count = images.length;
   const headerSize = 6 + count * 16;
   const dataSize = sumOf(images, (image) => image.data.length);
@@ -88,54 +87,40 @@ async function rasterize(svg: string, size: number): Promise<Uint8Array> {
   return png;
 }
 
-async function buildOutputs() {
+async function buildOutputs(): Promise<{ file: string; path: URL; data: Uint8Array }[]> {
   const svg = markSvg();
   const icoImages = [];
   for (const size of ICO_SIZES) {
     icoImages.push({ size, data: await rasterize(svg, size) });
   }
-  const touchIcon = await rasterize(svg, TOUCH_ICON_SIZE);
-  const svgBytes = new TextEncoder().encode(svg);
-  return [
-    { file: "favicon.svg", data: svgBytes },
-    { file: "favicon.ico", data: buildIco(icoImages) },
-    { file: "apple-touch-icon.png", data: touchIcon },
-  ];
+  const files = {
+    "favicon.svg": new TextEncoder().encode(svg),
+    "favicon.ico": buildIco(icoImages),
+    "apple-touch-icon.png": await rasterize(svg, TOUCH_ICON_SIZE),
+  };
+  return Object.entries(files).map(([file, data]) => ({
+    file,
+    path: new URL(`../public/${file}`, import.meta.url),
+    data,
+  }));
 }
 
-async function sameBytes(path: URL, data: Uint8Array): Promise<boolean> {
-  try {
-    const current = readFileSync(path);
-    return current.length === data.length && current.every((byte, i) => byte === data[i]);
-  } catch {
-    return false;
+function sameBytes(path: URL, data: Uint8Array): boolean {
+  return existsSync(path) && readFileSync(path).equals(data);
+}
+
+const outputs = await buildOutputs();
+if (process.argv.includes("--check")) {
+  const stale = outputs.filter(({ path, data }) => !sameBytes(path, data));
+  if (stale.length > 0) {
+    console.error(`favicon stale: ${stale.map(({ file }) => file).join(", ")}`);
+    console.error("run: pnpm -C packages/worker run favicon");
+    process.exit(1);
   }
-}
-
-async function main(): Promise<void> {
-  const check = process.argv.includes("--check");
-  const outputs = await buildOutputs();
-  if (check) {
-    const stale = [];
-    for (const { file, data } of outputs) {
-      const path = new URL(`../public/${file}`, import.meta.url);
-      if (!(await sameBytes(path, data))) stale.push(file);
-    }
-    if (stale.length > 0) {
-      console.error(`favicon stale: ${stale.join(", ")}`);
-      console.error("run: pnpm -C packages/worker run favicon");
-      process.exit(1);
-    }
-    console.log("favicon assets up to date");
-  } else {
-    for (const { file, data } of outputs) {
-      const path = new URL(`../public/${file}`, import.meta.url);
-      writeFileSync(path, data);
-      console.log(`wrote public/${file} (${data.length} bytes)`);
-    }
+  console.log("favicon assets up to date");
+} else {
+  for (const { file, path, data } of outputs) {
+    writeFileSync(path, data);
+    console.log(`wrote public/${file} (${data.length} bytes)`);
   }
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  await main();
 }
