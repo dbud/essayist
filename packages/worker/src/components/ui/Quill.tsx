@@ -44,6 +44,14 @@ export default function Quill({
     if (!element || !writing) return;
     const resized = new ResizeObserver(() => writing.resize());
     resized.observe(element);
+    // Browser zoom changes the pixel ratio without resizing the element.
+    let ratio = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    const rezoomed = () => {
+      writing.resize();
+      ratio = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      ratio.addEventListener("change", rezoomed, { once: true });
+    };
+    ratio.addEventListener("change", rezoomed, { once: true });
 
     const stopClock = clock?.subscribe((time) => writing.show(time));
     let frame = 0;
@@ -59,6 +67,7 @@ export default function Quill({
       stopClock?.();
       cancelAnimationFrame(frame);
       resized.disconnect();
+      ratio.removeEventListener("change", rezoomed);
       writing.release();
     };
   }, [all, clock, tempo, look.spread, look.swell, look.wobble]);
