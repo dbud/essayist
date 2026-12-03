@@ -93,6 +93,8 @@ export function createInk(letters: Path2D, listener: LossListener): Ink | null {
   return {
     draw(output, frame, all, end, look, colour) {
       const { width, height } = output.canvas;
+      // A hidden canvas has no pixels, and WebGL rejects textures of zero size.
+      if (width === 0 || height === 0) return true;
       const sigma = Math.max(look.spread, 0.25) * frame.scale;
       const shrink = Math.max(1, Math.floor(sigma / 2));
       return handle.render(
