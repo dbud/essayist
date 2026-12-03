@@ -1,4 +1,4 @@
-import { type Signal, useSignal } from "@preact/signals";
+import { useSignal } from "@preact/signals";
 import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-preact";
 
 import Melt from "#/components/ui/Melt.tsx";
@@ -60,10 +60,6 @@ function buildFileEntries(nodes: TreeNode[], selectedFileId: string | null): Fil
   return result;
 }
 
-interface FileNavigationProps {
-  open: Signal<boolean>;
-}
-
 type Dialog =
   | { kind: "createWorkspace" }
   | { kind: "deleteWorkspace" }
@@ -71,7 +67,8 @@ type Dialog =
   | { kind: "renameFile"; fileId: string }
   | { kind: "removeFile"; fileId: string };
 
-export default function FileNavigation({ open }: FileNavigationProps) {
+export default function FileNavigation() {
+  const open = useSignal(false);
   const dialog = useSignal<Dialog | null>(null);
   const dismiss = () => (dialog.value = null);
 

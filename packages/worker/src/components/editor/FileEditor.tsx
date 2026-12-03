@@ -1,5 +1,4 @@
 import es from "@essayist/quill/ductus/es";
-import { useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 
 import { Caret } from "#/components/Caret.tsx";
@@ -32,13 +31,12 @@ interface FileEditorProps {
   readonly trailing?: ComponentChildren;
 }
 
-// The editor scrolls under a top bar and a bottom row with the file stats. While the file menu is
-// open, a dim overlay covers the editor and both bars, except the file menu and the controls on the
-// right of the top bar, which sit above it on `z-panel`.
+// The editor scrolls under a top bar and a bottom row with the file stats. While a file loads, an
+// overlay covers the editor and both bars, except the file menu and the controls on the right of
+// the top bar, which sit above it on `z-panel`.
 export default function FileEditor({ trailing }: FileEditorProps) {
   const { selected, sidenotes, fileContents } = useEditorModels();
   const scrollRef = useScrollViewport(sidenotes.scrollTop, sidenotes.viewportHeight);
-  const navigationOpen = useSignal(false);
   const dark = useDarkTheme();
 
   const selection =
@@ -62,7 +60,6 @@ export default function FileEditor({ trailing }: FileEditorProps) {
           />
         )}
       </div>
-      <Overlay when={navigationOpen.value} local />
       <Overlay when={file !== null && file.state.value === null} local capture />
       <div
         class="content-layout z-toolbar absolute inset-x-0 bottom-0 pointer-events-none"
@@ -84,9 +81,9 @@ export default function FileEditor({ trailing }: FileEditorProps) {
                   ductus={es}
                   look={LOGO_LOOK}
                   oversample={2}
-                  class="relative h-8 w-auto shrink-0 text-ink"
+                  class="relative h-8 w-auto shrink-0 text-ink hidden"
                 />
-                <FileNavigation open={navigationOpen} />
+                <FileNavigation />
                 {file !== null && <VersionPicker />}
                 {file !== null && <ReviewButton />}
               </div>
