@@ -52,9 +52,33 @@
 
 @utility vellum {
   --vellum-tint: 85%;
+  --vellum-shade: 2%;
   --vellum-blur: 1px;
   --vellum-solid: 50%;
-  background-color: color-mix(in oklch, var(--color-paper) var(--vellum-tint), transparent);
+  --vellum-color: color-mix(in oklch, var(--color-paper), var(--color-ink) var(--vellum-shade));
+  background-color: color-mix(in oklch, var(--vellum-color) var(--vellum-tint), transparent);
   backdrop-filter: blur(var(--vellum-blur));
-  mask-image: linear-gradient(to bottom, black var(--vellum-solid), transparent 100%);
+  mask-image:
+    linear-gradient(to bottom, black var(--vellum-solid), transparent 100%),
+    linear-gradient(
+      to right,
+      transparent,
+      black var(--vellum-fade-x, 0px),
+      black calc(100% - var(--vellum-fade-x, 0px)),
+      transparent
+    );
+  mask-composite: intersect;
+}
+
+/* A vellum behind the children of a positioned element. It reaches past them and fades out at the
+   sides and the bottom. */
+@utility vellum-patch {
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -3rem -2rem;
+    pointer-events: none;
+    --vellum-fade-x: 3rem;
+    @apply vellum striped/3;
+  }
 }

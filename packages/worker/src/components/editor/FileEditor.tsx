@@ -50,7 +50,7 @@ export default function FileEditor({ trailing }: FileEditorProps) {
 
   return (
     <div class="relative isolate flex-1 min-h-0 flex flex-col @container">
-      <div class="relative flex-1 min-h-0 overflow-y-auto bg-paper striped/2" ref={scrollRef}>
+      <div class="relative flex-1 min-h-0 overflow-y-auto bg-paper" ref={scrollRef}>
         {selection !== null && (
           <FileSurface
             key={`${selection.fileId}:${selection.versionId}`}
@@ -72,26 +72,27 @@ export default function FileEditor({ trailing }: FileEditorProps) {
         </div>
       </div>
       <div class="absolute inset-x-0 top-0 pointer-events-none" data-scroll-gap="top">
-        <div class="absolute inset-0 vellum" aria-hidden="true" />
-        <div class="absolute inset-0 striped-8" aria-hidden="true" />
         <div class="content-layout relative">
           <div class="content-main col-span-full @container/toolbar flex items-start gap-4 py-3 tight:gap-2">
             <ErrorBoundary>
-              <div class="flex min-w-0 items-start gap-4 tight:gap-2 *:pointer-events-auto">
+              <div class="relative flex min-w-0 items-start gap-4 tight:gap-2 *:pointer-events-auto vellum-patch">
                 <Quill
                   key={String(dark)}
                   ductus={es}
                   look={LOGO_LOOK}
                   oversample={2}
-                  class="h-8 w-auto shrink-0 text-ink"
+                  class="relative h-8 w-auto shrink-0 text-ink"
                 />
                 <FileNavigation open={navigationOpen} />
                 {file !== null && <VersionPicker />}
                 {file !== null && <ReviewButton />}
               </div>
             </ErrorBoundary>
-            <div class="relative z-panel ml-auto flex shrink-0 items-center gap-4 tight:gap-2 pointer-events-auto">
-              {trailing}
+            {/* The patch is outside `z-panel`, so it stays under the buttons on the left. */}
+            <div class="relative ml-auto shrink-0 vellum-patch">
+              <div class="relative z-panel flex items-center gap-4 tight:gap-2 pointer-events-auto">
+                {trailing}
+              </div>
             </div>
           </div>
         </div>
