@@ -3,7 +3,7 @@ const SIDENOTE_GAP = 8;
 export interface MeasuredBlock {
   readonly key: string;
   readonly top: number;
-  readonly height: number;
+  readonly height: number; // text height, excluding spacers
   readonly before: number;
   readonly after: number;
   readonly marks: readonly MeasuredMark[]; // ordered
@@ -48,16 +48,23 @@ interface Block {
   readonly key: string;
   top: number; // measured, then normalized, then laid out
   readonly height: number;
-  before: number; // measured spacer, then the derived push
-  after: number; // measured spacer, cleared by normalize
+  before: number; // spacer height: measured on input, computed by reflow
+  after: number; // spacer height: measured on input, computed by reflow
   readonly marks: readonly Mark[];
 }
+
+// parfit-ignore
+// "aside": sidenotes are in a separate column, aligned with the lines of their marks.
+// "stacked": sidenotes are in the text column, below the block that contains their mark.
+export type LayoutMode = "aside" | "stacked";
 
 export class Layout {
   readonly #blocks: readonly Block[];
   readonly #sidenotes: ReadonlyMap<string, Sidenote>;
+  readonly #mode: LayoutMode;
 
-  constructor(measured: Measured) {
+  constructor(measured: Measured, mode: LayoutMode = "aside") {
+    this.#mode = mode;
     this.#sidenotes = new Map<string, Sidenote>(
       measured.sidenotes.map(({ id, height }) => [id, { height, top: 0 }]),
     );
@@ -82,29 +89,36 @@ export class Layout {
   }
 
   #reflow(): void {
-    let cursor = Number.NEGATIVE_INFINITY;
-    let offset = 0;
+    let cursor = Number.NEGATIVE_INFINITY; // bottom of the last placed sidenote
+    let offset = 0; // total spacer height above the current block
     let previous: Block | undefined = undefined;
+    // Sets the sidenote top to `wanted`, or to the bottom of the previous sidenote plus the gap if
+    // that is greater.
+    const place = (mark: Mark, wanted: number) => {
+      const sidenote = this.#sidenotes.get(mark.id);
+      if (sidenote === undefined) return;
+      sidenote.top = Math.max(wanted, cursor + SIDENOTE_GAP);
+      cursor = sidenote.top + sidenote.height;
+    };
     for (const block of this.#blocks) {
-      const first = block.marks[0];
-      const needed =
-        first === undefined ? 0 : Math.max(0, cursor + SIDENOTE_GAP - (first.top + offset));
-      // The push goes to the end of the block above: same effect as a spacer over this block, and
-      // the void stays with the discussion that caused it. The first block has no block above, so
-      // the push goes above its own text.
-      if (previous === undefined) {
-        block.before = needed;
-        offset += needed;
+      if (this.#mode === "aside") {
+        // Push the block down so that its first mark is at least SIDENOTE_GAP below the previous
+        // sidenote. The push is the bottom spacer of the previous block, or the top spacer of the
+        // first block. Sidenotes are aligned with their marks.
+        const first = block.marks[0];
+        const push =
+          first === undefined ? 0 : Math.max(0, cursor + SIDENOTE_GAP - (first.top + offset));
+        if (previous === undefined) block.before = push;
+        else previous.after = push;
+        offset += push;
+        for (const mark of block.marks) place(mark, mark.top + offset);
       } else {
-        previous.after = needed;
-        offset += needed;
-      }
-      for (const mark of block.marks) {
-        const sidenote = this.#sidenotes.get(mark.id);
-        if (sidenote === undefined) continue;
-        const top = Math.max(mark.top + offset, cursor + SIDENOTE_GAP);
-        sidenote.top = top;
-        cursor = top + sidenote.height;
+        // Sidenotes are placed below the block text. The bottom spacer of the block reserves their
+        // height, which also shifts the unmeasured blocks below.
+        const textBottom = block.top + offset + block.height;
+        for (const mark of block.marks) place(mark, textBottom + SIDENOTE_GAP);
+        block.after = Math.max(0, cursor - textBottom);
+        offset += block.after;
       }
       previous = block;
     }

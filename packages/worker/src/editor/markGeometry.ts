@@ -110,12 +110,14 @@ export function collectBlocks(
       if (!blocksByKey.has(blockKey)) {
         const el = editor.getElementByKey(blockKey);
         if (el === null) return;
+        const before = beforeSpacer(el);
+        const after = afterSpacer(el);
         blocksByKey.set(blockKey, {
           key: blockKey,
           top: el.offsetTop,
-          height: el.offsetHeight,
-          before: beforeSpacer(el),
-          after: afterSpacer(el),
+          height: el.offsetHeight - before - after,
+          before,
+          after,
         });
       }
       for (const id of ids) {

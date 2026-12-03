@@ -289,3 +289,99 @@ test("reflow -- unpaired marks are skipped", () => {
     ]),
   );
 });
+
+test("stack -- notes go under the text of their block and push the blocks below", () => {
+  const out = new Layout(
+    measured(
+      [
+        ["p1", 0, 40, 0],
+        ["p2", 60, 20, 0],
+      ],
+      [
+        ["m1", 0, 0],
+        ["m2", 20, 1],
+        ["m3", 60, 2],
+      ],
+      [
+        ["m1", 30],
+        ["m2", 20],
+        ["m3", 10],
+      ],
+      { m1: "p1", m2: "p1", m3: "p2" },
+    ),
+    "stacked",
+  );
+  assertEquals(
+    out.margins,
+    new Map([
+      ["p1", { before: 0, after: 66 }],
+      ["p2", { before: 0, after: 18 }],
+    ]),
+  );
+  assertEquals(
+    out.sidenoteTops,
+    new Map([
+      ["m1", 48],
+      ["m2", 86],
+      ["m3", 154],
+    ]),
+  );
+});
+
+test("stack -- reproduces its output from the settled state", () => {
+  const out = new Layout(
+    measured(
+      [
+        ["p1", 0, 40, 0, 66],
+        ["p2", 126, 20, 0, 18],
+      ],
+      [
+        ["m1", 0, 0],
+        ["m2", 20, 1],
+        ["m3", 126, 2],
+      ],
+      [
+        ["m1", 30],
+        ["m2", 20],
+        ["m3", 10],
+      ],
+      { m1: "p1", m2: "p1", m3: "p2" },
+    ),
+    "stacked",
+  );
+  assertEquals(
+    out.margins,
+    new Map([
+      ["p1", { before: 0, after: 66 }],
+      ["p2", { before: 0, after: 18 }],
+    ]),
+  );
+  assertEquals(
+    out.sidenoteTops,
+    new Map([
+      ["m1", 48],
+      ["m2", 86],
+      ["m3", 154],
+    ]),
+  );
+});
+
+test("stack -- a side layout spacer is removed and marks without notes leave no spacer", () => {
+  const out = new Layout(
+    measured(
+      [
+        ["p1", 0, 30, 20, 10],
+        ["p2", 100, 20, 0],
+      ],
+      [
+        ["m1", 20, 0],
+        ["m2", 100, 1],
+      ],
+      [["m1", 30]],
+      { m1: "p1", m2: "p2" },
+    ),
+    "stacked",
+  );
+  assertEquals(out.margins, new Map([["p1", { before: 0, after: 38 }]]));
+  assertEquals(out.sidenoteTops, new Map([["m1", 38]]));
+});
