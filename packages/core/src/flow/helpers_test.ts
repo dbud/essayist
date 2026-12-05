@@ -1,36 +1,39 @@
 import { assertEquals } from "@std/assert";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import type { ForwardSpec, PassWhenSpec } from "./helpers.ts";
-import { forward, passWhen } from "./helpers.ts";
+import { type ForwardSpec, forwardStep, type PassWhenSpec, passWhenStep } from "./helpers.ts";
+import { artifactType, defineRegistry, step } from "./registry.ts";
 import { FlowRunner } from "./runner.ts";
-import type { FlowGraph, FlowRunResult, FlowTypes, NodeRunner, NodeRunners } from "./types.ts";
+import type { FlowGraph, FlowRunResult, FlowTypes } from "./types.ts";
 
 interface HelperTypes extends FlowTypes {
   nodes: {
     source: { text: string };
-    relay: ForwardSpec<HelperTypes>;
-    gate: PassWhenSpec<HelperTypes>;
+    relay: ForwardSpec;
+    gate: PassWhenSpec;
   };
   artifacts: {
     text: string;
     token: string;
   };
-  events: unknown;
+  events: never;
 }
 
-const source: NodeRunner<HelperTypes, "source"> = {
-  execute({ text }, { artifact }) {
-    return Effect.succeed([artifact("text", text), artifact("token", text.toUpperCase())]);
-  },
-};
+type HelperStepTypes = Pick<HelperTypes, "artifacts" | "events">;
 
-const runners: NodeRunners<HelperTypes> = {
-  source,
-  relay: forward<HelperTypes, "relay">(),
-  gate: passWhen<HelperTypes, "gate">(),
-};
+const registry = defineRegistry({
+  artifacts: { text: artifactType(Schema.String), token: artifactType(Schema.String) },
+  steps: {
+    source: step<HelperStepTypes>()({
+      payload: Schema.Struct({ text: Schema.String }),
+      execute: ({ text }, { artifact }) =>
+        Effect.succeed([artifact("text", text), artifact("token", text.toUpperCase())]),
+    }),
+    relay: forwardStep<HelperStepTypes>(),
+    gate: passWhenStep<HelperStepTypes>(),
+  },
+});
 
 const run = (
   flow: FlowRunner<HelperTypes>,
@@ -38,7 +41,7 @@ const run = (
 ): Promise<FlowRunResult<HelperTypes>> => Effect.runPromise(flow.run(graph));
 
 test("forward -- re-emits selected types, keeping the producer", async () => {
-  const flow = new FlowRunner<HelperTypes>({ runners });
+  const flow = new FlowRunner<HelperTypes>({ registry });
 
   const graph: FlowGraph<HelperTypes> = {
     nodes: [
@@ -62,8 +65,8 @@ test("forward -- re-emits selected types, keeping the producer", async () => {
   ]);
 });
 
-test("passWhen -- forwards while the predicate holds", async () => {
-  const flow = new FlowRunner<HelperTypes>({ runners });
+test("passWhen -- forwards while an artifact of the condition type is present", async () => {
+  const flow = new FlowRunner<HelperTypes>({ registry });
 
   const graph: FlowGraph<HelperTypes> = {
     nodes: [
@@ -73,8 +76,8 @@ test("passWhen -- forwards while the predicate holds", async () => {
         kind: "gate",
         dependsOn: ["a"],
         payload: {
-          when: (inputs) => inputs.of("text").length > 0,
           types: ["text"],
+          when: { present: "text" },
         },
       },
     ],
@@ -90,8 +93,8 @@ test("passWhen -- forwards while the predicate holds", async () => {
   ]);
 });
 
-test("passWhen -- completes empty when the predicate fails", async () => {
-  const flow = new FlowRunner<HelperTypes>({ runners });
+test("passWhen -- completes empty when no artifact of the condition type is present", async () => {
+  const flow = new FlowRunner<HelperTypes>({ registry });
 
   const graph: FlowGraph<HelperTypes> = {
     nodes: [
@@ -101,8 +104,8 @@ test("passWhen -- completes empty when the predicate fails", async () => {
         kind: "gate",
         dependsOn: ["a"],
         payload: {
-          when: () => false,
           types: ["text"],
+          when: { present: "missing" },
         },
       },
     ],

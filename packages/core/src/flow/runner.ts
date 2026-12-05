@@ -1,8 +1,10 @@
 import { distinct, sortBy } from "@std/collections";
-import { Cause, Clock, Deferred, Effect, Exit, Result } from "effect";
+import { Cause, Clock, Deferred, Effect, Exit, Result, Schema } from "effect";
 
+import type { ArtifactDef, StepDef } from "./registry.ts";
 import type {
   Artifact,
+  ArtifactType,
   CompletedNodeRun,
   FailedNodeRun,
   FlowEvent,
@@ -13,15 +15,20 @@ import type {
   NodeContext,
   NodeKind,
   NodeRun,
-  NodeRunner,
-  NodeRunners,
   SkippedNodeRun,
+  StepTypesOf,
 } from "./types.ts";
 import { FlowGraphError } from "./types.ts";
 import { view } from "./view.ts";
 
+/** The parts of a `Registry` the runner uses. */
+export interface FlowRegistry<T extends FlowTypes, R = never> {
+  readonly artifacts: { readonly [N in ArtifactType<T>]: ArtifactDef<T["artifacts"][N]> };
+  readonly steps: { readonly [K in NodeKind<T>]: StepDef<StepTypesOf<T>, T["nodes"][K], R> };
+}
+
 export interface FlowRunnerOptions<T extends FlowTypes, R = never> {
-  runners: NodeRunners<T, R>;
+  registry: FlowRegistry<T, R>;
   /** Called per event, in emission order; a listener defect is logged and
    * ignored. */
   onEvent?: (event: FlowEvent<T>) => Effect.Effect<void>;
@@ -51,18 +58,22 @@ interface WiredNode<T extends FlowTypes> {
  * commits artifacts. Nodes never re-execute. Each node runs on its own child fiber, so an
  * interrupted run takes its in-flight nodes down. */
 export class FlowRunner<T extends FlowTypes, R = never> {
-  #runners = new Map<string, NodeRunner<T, NodeKind<T>, R>>();
+  #steps: Map<string, StepDef<StepTypesOf<T>, unknown, R>>;
+  #artifacts: Map<string, ArtifactDef>;
   #onEvent?: (event: FlowEvent<T>) => Effect.Effect<void>;
   #maxConcurrency: number;
 
-  constructor(options: FlowRunnerOptions<T, R>) {
-    // The registry key is the node kind, so the cast is sound.
-    const registry = options.runners as unknown as Record<string, NodeRunner<T, NodeKind<T>, R>>;
-    for (const [kind, runner] of Object.entries(registry)) {
-      this.#runners.set(kind, runner);
-    }
-    this.#onEvent = options.onEvent;
-    this.#maxConcurrency = options.maxConcurrency ?? Number.POSITIVE_INFINITY;
+  constructor({
+    registry,
+    onEvent,
+    maxConcurrency = Number.POSITIVE_INFINITY,
+  }: FlowRunnerOptions<T, R>) {
+    // Steps are stored with an unknown payload type. This is safe because wiring checks each
+    // payload against its step's schema.
+    this.#steps = new Map(Object.entries<StepDef<StepTypesOf<T>, unknown, R>>(registry.steps));
+    this.#artifacts = new Map(Object.entries<ArtifactDef>(registry.artifacts));
+    this.#onEvent = onEvent;
+    this.#maxConcurrency = maxConcurrency;
   }
 
   run(
@@ -70,7 +81,7 @@ export class FlowRunner<T extends FlowTypes, R = never> {
     options: FlowRunOptions<T> = {},
   ): Effect.Effect<FlowRunResult<T>, FlowGraphError, R> {
     return Effect.gen({ self: this }, function* () {
-      const wiredResult = wire(graph, this.#runners);
+      const wiredResult = wire(graph, this.#steps);
       if (Result.isFailure(wiredResult)) {
         return yield* Effect.fail(wiredResult.failure);
       }
@@ -165,12 +176,11 @@ export class FlowRunner<T extends FlowTypes, R = never> {
       const startedAt = yield* Clock.currentTimeMillis;
       yield* this.#emit({ type: "node_start", nodeId: node.id });
 
-      // The payload boundary: the host's graph construction guarantees configured kinds carry their
-      // payload.
-      const payload = node.payload as T["nodes"][NodeKind<T>];
-      const context: NodeContext<T, NodeKind<T>> = {
-        payload,
-        inputs: view(inputs),
+      const context: NodeContext<StepTypesOf<T>> = {
+        payload: node.payload,
+        // Artifact<T> and Artifact<StepTypesOf<T>> are the same type; TypeScript can't prove it for
+        // a generic T.
+        inputs: view(inputs as readonly Artifact<StepTypesOf<T>>[]),
         emit: (event) => this.#emit({ type: "custom", nodeId: node.id, event }),
         artifact: (type, data) => ({
           type,
@@ -178,11 +188,13 @@ export class FlowRunner<T extends FlowTypes, R = never> {
           producedBy: node.id,
         }),
       };
-      const runner = this.#runners.get(node.kind);
+      const step = this.#steps.get(node.kind);
       const attempt: Effect.Effect<Artifact<T>[], Error, R> =
-        runner === undefined
-          ? Effect.fail(new Error(`no runner for node kind "${node.kind}"`))
-          : runner.execute(payload, context);
+        step === undefined
+          ? Effect.fail(new Error(`no step for node kind "${node.kind}"`))
+          : Effect.flatMap(step.execute(node.payload, context), (produced) =>
+              this.#checkArtifacts(produced),
+            );
       const exit = yield* Effect.exit(attempt);
       const completedAt = yield* Clock.currentTimeMillis;
 
@@ -206,6 +218,21 @@ export class FlowRunner<T extends FlowTypes, R = never> {
     });
   }
 
+  /** Rejects invalid artifacts before they are committed or written to a trace. */
+  #checkArtifacts(produced: Artifact<T>[]): Effect.Effect<Artifact<T>[], Error> {
+    for (const { type, data } of produced) {
+      const def = this.#artifacts.get(type);
+      if (def === undefined) {
+        return Effect.fail(new Error(`unknown artifact type "${type}"`));
+      }
+      const checked = Schema.decodeUnknownExit(Schema.toType(def.schema))(data);
+      if (Exit.isFailure(checked)) {
+        return Effect.fail(new Error(`invalid "${type}" artifact: ${describe(checked.cause)}`));
+      }
+    }
+    return Effect.succeed(produced);
+  }
+
   /** A listener defect is logged and dropped, not failed into the run. */
   #emit(event: FlowEvent<T>): Effect.Effect<void> {
     return Effect.catchDefect(this.#onEvent?.(event) ?? Effect.void, (defect) =>
@@ -220,7 +247,7 @@ export class FlowRunner<T extends FlowTypes, R = never> {
  * node runs. */
 function wire<T extends FlowTypes, R>(
   graph: FlowGraph<T>,
-  runners: Map<string, NodeRunner<T, NodeKind<T>, R>>,
+  steps: Map<string, StepDef<StepTypesOf<T>, unknown, R>>,
 ): Result.Result<Map<string, WiredNode<T>>, FlowGraphError> {
   const wired = new Map<string, WiredNode<T>>();
 
@@ -228,10 +255,20 @@ function wire<T extends FlowTypes, R>(
     if (wired.has(node.id)) {
       return Result.fail(new FlowGraphError({ reason: `duplicate node id "${node.id}"` }));
     }
-    if (!runners.has(node.kind)) {
+    const step = steps.get(node.kind);
+    if (step === undefined) {
       return Result.fail(
         new FlowGraphError({
-          reason: `no runner for node kind "${node.kind}"`,
+          reason: `no step for node kind "${node.kind}"`,
+        }),
+      );
+    }
+    // toType: a graph holds decoded values, not their JSON encoding.
+    const checked = Schema.decodeUnknownExit(Schema.toType(step.payload))(node.payload);
+    if (Exit.isFailure(checked)) {
+      return Result.fail(
+        new FlowGraphError({
+          reason: `node "${node.id}" has an invalid payload for kind "${node.kind}": ${describe(checked.cause)}`,
         }),
       );
     }

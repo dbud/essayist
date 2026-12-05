@@ -1,72 +1,27 @@
-import { Schema } from "effect";
+import { forwardStep, passWhenStep } from "#/flow/helpers.ts";
+import { defineRegistry, type ServicesOf, type TypesOf } from "#/flow/registry.ts";
 
-import type { ResolvedReviewUnit } from "#/config/types.ts";
-import type { Files } from "#/files/service.ts";
-import type { ForwardSpec, PassWhenSpec } from "#/flow/helpers.ts";
-import { forward, passWhen } from "#/flow/helpers.ts";
-import type { FlowTypes, NodeRunners } from "#/flow/types.ts";
-import type { Marks } from "#/marks/service.ts";
-import { type ModelClient, ModelCallRecord } from "#/model/service.ts";
-import { type FailedMarkAttempt, MarkAttempt, type PlacedMarkAttempt } from "#/reviews/types.ts";
-import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+import { analyzeStep } from "./steps/analyze.ts";
+import { markApplyStep, markProposeStep, markRepairStep } from "./steps/mark.ts";
+import { sourceStep } from "./steps/source.ts";
+import { synthesizeStep } from "./steps/synthesize.ts";
+import { ReviewNodeEvent, reviewArtifacts, type ReviewStepTypes } from "./vocabulary.ts";
 
-import { type Analysis, analyzeRunner } from "./steps/analyze.ts";
-import {
-  type MarkContext,
-  type MarkProposal,
-  markApplyRunner,
-  markProposeRunner,
-  markRepairRunner,
-} from "./steps/mark.ts";
-import { sourceRunner } from "./steps/source.ts";
-import { synthesizeRunner } from "./steps/synthesize.ts";
+export const reviewRegistry = defineRegistry({
+  artifacts: reviewArtifacts,
+  steps: {
+    source: sourceStep,
+    analyze: analyzeStep,
+    "mark.propose": markProposeStep,
+    "mark.propose.repair": markRepairStep,
+    "mark.apply": markApplyStep,
+    "mark.repair.gate": passWhenStep<ReviewStepTypes>(),
+    "mark.collect": forwardStep<ReviewStepTypes>(),
+    synthesize: synthesizeStep,
+  },
+  event: ReviewNodeEvent,
+});
 
-export const ReviewNodeEvent = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("prompt"), text: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("reasoning"), text: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("output"), output: Schema.Unknown }),
-  Schema.Struct({ type: Schema.Literal("repair"), raw: Schema.String, error: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("retry"), attempt: Schema.Int, error: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("model_call"), call: ModelCallRecord }),
-  Schema.Struct({
-    type: Schema.Literal("applied"),
-    attempts: Schema.mutable(Schema.Array(MarkAttempt)),
-  }),
-]);
-export type ReviewNodeEvent = Schema.Schema.Type<typeof ReviewNodeEvent>;
+export type ReviewTypes = TypesOf<typeof reviewRegistry>;
 
-export interface ReviewTypes extends FlowTypes {
-  events: ReviewNodeEvent;
-  nodes: {
-    source: { fileId: string; versionId: string };
-    analyze: ResolvedReviewUnit;
-    "mark.propose": ResolvedReviewUnit;
-    "mark.propose.repair": ResolvedReviewUnit;
-    "mark.apply": MarkContext;
-    "mark.repair.gate": PassWhenSpec<ReviewTypes>;
-    "mark.collect": ForwardSpec<ReviewTypes>;
-    synthesize: ResolvedReviewUnit;
-  };
-  artifacts: {
-    content: string;
-    analysis: Analysis;
-    "mark.proposals": readonly MarkProposal[];
-    "mark.placed": PlacedMarkAttempt[];
-    "mark.failed": FailedMarkAttempt[];
-    summary: string;
-  };
-}
-
-/** The services the review graph's native steps consume. */
-export type ReviewServices = Files | WorkspaceId | Marks | ModelClient;
-
-export const reviewRunners: NodeRunners<ReviewTypes, ReviewServices> = {
-  source: sourceRunner,
-  analyze: analyzeRunner,
-  "mark.propose": markProposeRunner,
-  "mark.propose.repair": markRepairRunner,
-  "mark.apply": markApplyRunner,
-  "mark.repair.gate": passWhen<ReviewTypes, "mark.repair.gate">(),
-  "mark.collect": forward<ReviewTypes, "mark.collect">(),
-  synthesize: synthesizeRunner,
-};
+export type ReviewServices = ServicesOf<typeof reviewRegistry>;

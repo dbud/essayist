@@ -6,16 +6,12 @@ import { ModelPool, type ResolvedReviewUnit } from "#/config/types.ts";
 import type { CoreServices } from "#/d1/layer.ts";
 import type { PassWhenSpec } from "#/flow/helpers.ts";
 import { FlowRunner } from "#/flow/runner.ts";
-import type { Artifacts, FlowEvent, FlowGraph, FlowRunResult } from "#/flow/types.ts";
+import type { FlowEvent, FlowGraph, FlowRunResult } from "#/flow/types.ts";
 import { Marks } from "#/marks/service.ts";
 import { createFakeClient } from "#/model/fake_client.ts";
 import { ModelClient } from "#/model/service.ts";
-import {
-  type ReviewNodeEvent,
-  type ReviewServices,
-  type ReviewTypes,
-  reviewRunners,
-} from "#/reviews/pipeline/graph.ts";
+import { reviewRegistry, type ReviewServices, type ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import type { ReviewNodeEvent } from "#/reviews/pipeline/vocabulary.ts";
 import { openReviewDatabase, reviewedFile } from "#/reviews/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
@@ -38,9 +34,9 @@ function unitPayload(id: string, directive: string): ResolvedReviewUnit {
   };
 }
 
-const GATE_PAYLOAD: PassWhenSpec<ReviewTypes> = {
-  when: (inputs: Artifacts<ReviewTypes>) => inputs.of("mark.failed").length > 0,
+const GATE_PAYLOAD: PassWhenSpec = {
   types: ["mark.failed"],
+  when: { present: "mark.failed" },
 };
 
 function customs(events: FlowEvent[]): [string, string][] {
@@ -49,13 +45,13 @@ function customs(events: FlowEvent[]): [string, string][] {
     .map((event) => [event.nodeId, (event.event as ReviewNodeEvent).type]);
 }
 
-function artifactsOf<A extends keyof ReviewTypes["artifacts"]>(
+function artifactsOf<N extends keyof ReviewTypes["artifacts"]>(
   result: FlowRunResult<ReviewTypes>,
-  type: A,
-): ReviewTypes["artifacts"][A][] {
+  type: N,
+): ReviewTypes["artifacts"][N][] {
   return result.artifacts
     .filter((artifact) => artifact.type === type)
-    .map((artifact) => artifact.data as ReviewTypes["artifacts"][A]);
+    .map((artifact) => artifact.data as ReviewTypes["artifacts"][N]);
 }
 
 /** A file under review in its own database, with the node payloads for it. */
@@ -103,10 +99,9 @@ test("review runners -- analyze, propose, apply, and synthesize in a flow", asyn
     { text: '{"summary":"Solid draft."}' },
   ]);
   const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
-  const runners = reviewRunners;
   const events: FlowEvent[] = [];
   const flow = new FlowRunner<ReviewTypes, ReviewServices>({
-    runners,
+    registry: reviewRegistry,
     onEvent: (event) => Effect.sync(() => events.push(event)),
   });
 
@@ -189,8 +184,7 @@ test("review runners -- repair propose stays idle without failures", async () =>
     },
   ]);
   const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
-  const runners = reviewRunners;
-  const flow = new FlowRunner<ReviewTypes, ReviewServices>({ runners });
+  const flow = new FlowRunner<ReviewTypes, ReviewServices>({ registry: reviewRegistry });
 
   const result = await runFlow(fixture, env, flow, {
     nodes: [
@@ -262,8 +256,7 @@ test("review runners -- a repair round re-quotes failed spans", async () => {
     },
   ]);
   const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
-  const runners = reviewRunners;
-  const flow = new FlowRunner<ReviewTypes, ReviewServices>({ runners });
+  const flow = new FlowRunner<ReviewTypes, ReviewServices>({ registry: reviewRegistry });
 
   const result = await runFlow(fixture, env, flow, {
     nodes: [

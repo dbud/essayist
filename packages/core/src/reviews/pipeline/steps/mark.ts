@@ -1,38 +1,20 @@
 import { partition } from "@std/collections";
 import { Effect, Schema } from "effect";
 
-import type { Category } from "#/config/types.ts";
+import { ResolvedReviewUnit } from "#/config/types.ts";
 import type { FileMissingError } from "#/files/types.ts";
-import type { NodeRunner } from "#/flow/types.ts";
+import { step } from "#/flow/registry.ts";
 import { Marks } from "#/marks/service.ts";
-import type { ModelClient } from "#/model/service.ts";
 import { callStructured } from "#/reviews/pipeline/call.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import {
+  type MarkProposal,
+  MarkProposalSchema,
+  type ReviewStepTypes,
+} from "#/reviews/pipeline/vocabulary.ts";
 import type { MarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { composeCallInput, composeRepairInput } from "./input.ts";
-
-export const MarkProposalSchema = Schema.Struct({
-  selectedText: Schema.String.annotate({
-    description: "The exact text span to mark, copied verbatim from the source text.",
-    examples: ["the second sentence of paragraph three, exactly as written"],
-  }),
-  comment: Schema.String.annotate({
-    description: "Concise, actionable comment attached to the mark.",
-    examples: ["This restates the thesis instead of advancing it."],
-  }),
-  label: Schema.String.annotate({
-    description: "Which aspect this mark is about. Use the allowed labels.",
-  }),
-  lineHint: Schema.optionalKey(
-    Schema.Int.annotate({
-      description: "Line number of the span, when the text appears more than once.",
-    }),
-  ),
-});
-
-export type MarkProposal = Schema.Schema.Type<typeof MarkProposalSchema>;
 
 export const ProposedMarksSchema = Schema.Struct({
   marks: Schema.Array(MarkProposalSchema).annotate({
@@ -49,13 +31,14 @@ export const ProposedMarksSchema = Schema.Struct({
 });
 
 /** The version an apply node marks, the run that owns the marks, and the categories of the pass. */
-export interface MarkContext {
-  fileId: string;
-  versionId: string;
-  runId: string;
+export const MarkContext = Schema.Struct({
+  fileId: Schema.String,
+  versionId: Schema.String,
+  runId: Schema.String,
   /** A proposal names its category by label; any label goes when there are none. */
-  categories: ReadonlyArray<Pick<Category, "id" | "label">>;
-}
+  categories: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String })),
+});
+export type MarkContext = typeof MarkContext.Type;
 
 /** Apply proposals as marks, one attempt per proposal. Every attempt is reported, a failed one
  * with its reason for the repair round. */
@@ -99,7 +82,8 @@ export function applyProposedMarks(
   });
 }
 
-export const markApplyRunner: NodeRunner<ReviewTypes, "mark.apply", Marks | WorkspaceId> = {
+export const markApplyStep = step<ReviewStepTypes>()({
+  payload: MarkContext,
   execute: (context, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
       const attempts = yield* applyProposedMarks(inputs.of("mark.proposals").flat(), context);
@@ -113,9 +97,10 @@ export const markApplyRunner: NodeRunner<ReviewTypes, "mark.apply", Marks | Work
         ...(failed.length > 0 ? [artifact("mark.failed", failed)] : []),
       ];
     }),
-};
+});
 
-export const markProposeRunner: NodeRunner<ReviewTypes, "mark.propose", ModelClient> = {
+export const markProposeStep = step<ReviewStepTypes>()({
+  payload: ResolvedReviewUnit,
   execute: ({ prompts, pool }, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
       const result = yield* callStructured({
@@ -127,11 +112,12 @@ export const markProposeRunner: NodeRunner<ReviewTypes, "mark.propose", ModelCli
       });
       return [artifact("mark.proposals", result.marks)];
     }),
-};
+});
 
 /** Re-proposes corrected marks for the failed attempts delivered through
  * its gate. */
-export const markRepairRunner: NodeRunner<ReviewTypes, "mark.propose.repair", ModelClient> = {
+export const markRepairStep = step<ReviewStepTypes>()({
+  payload: ResolvedReviewUnit,
   execute: ({ prompts, pool }, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
       const failed = inputs.of("mark.failed").flat();
@@ -148,4 +134,4 @@ export const markRepairRunner: NodeRunner<ReviewTypes, "mark.propose.repair", Mo
       });
       return [artifact("mark.proposals", result.marks)];
     }),
-};
+});

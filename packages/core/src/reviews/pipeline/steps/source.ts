@@ -1,11 +1,14 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
 import { Files } from "#/files/service.ts";
-import type { NodeRunner } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
-import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+import { step } from "#/flow/registry.ts";
+import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 
-export const sourceRunner: NodeRunner<ReviewTypes, "source", Files | WorkspaceId> = {
+export const SourcePin = Schema.Struct({ fileId: Schema.String, versionId: Schema.String });
+export type SourcePin = typeof SourcePin.Type;
+
+export const sourceStep = step<ReviewStepTypes>()({
+  payload: SourcePin,
   execute: ({ fileId, versionId }, { artifact }) =>
     Effect.gen(function* () {
       const files = yield* Files;
@@ -16,4 +19,4 @@ export const sourceRunner: NodeRunner<ReviewTypes, "source", Files | WorkspaceId
         .join("\n");
       return [artifact("content", numbered)];
     }),
-};
+});

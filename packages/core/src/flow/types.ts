@@ -2,17 +2,24 @@
 
 import { type Effect, Schema } from "effect";
 
-/** The host's typing vocabulary: node kinds, artifact types, and custom
- * events. */
-export interface FlowTypes {
-  nodes: Record<string, unknown>;
+export interface StepTypes {
   artifacts: Record<string, unknown>;
-  /** Custom events hosts emit through the node context. */
   events?: unknown;
 }
 
+export interface FlowTypes extends StepTypes {
+  nodes: Record<string, unknown>;
+}
+
+/** Steps are typed against this view rather than the full vocabulary, so a registry can infer its
+ * node kinds from its steps. */
+export interface StepTypesOf<T extends FlowTypes> extends StepTypes {
+  artifacts: T["artifacts"];
+  events: T["events"];
+}
+
 /** Artifact type keys of a host vocabulary. */
-export type ArtifactType<T extends FlowTypes> = keyof T["artifacts"] & string;
+export type ArtifactType<T extends StepTypes> = keyof T["artifacts"] & string;
 
 /** Node kind keys of a host vocabulary. */
 export type NodeKind<T extends FlowTypes> = keyof T["nodes"] & string;
@@ -20,16 +27,16 @@ export type NodeKind<T extends FlowTypes> = keyof T["nodes"] & string;
 /** One committed artifact, distributed over the artifact type so the
  * literals split the union. */
 export type Artifact<
-  T extends FlowTypes = FlowTypes,
-  A extends ArtifactType<T> = ArtifactType<T>,
+  T extends StepTypes = StepTypes,
+  N extends ArtifactType<T> = ArtifactType<T>,
 > = {
-  [K in A]: {
+  [K in N]: {
     type: K;
     data: T["artifacts"][K];
     /** Id of the producing node, preserved by forwarding helpers. */
     producedBy: string;
   };
-}[A];
+}[N];
 
 /** A node in a flow. The payload is opaque host config. Kinds whose
  * vocabulary type is undefined take no payload; for the rest it is required. */
@@ -41,29 +48,28 @@ export type FlowNode<T extends FlowTypes = FlowTypes, K extends NodeKind<T> = No
 } & (undefined extends T["nodes"][K] ? { payload?: T["nodes"][K] } : { payload: T["nodes"][K] });
 
 /** Dependency artifacts of one node, frozen at its start. */
-export interface Artifacts<T extends FlowTypes> {
+export interface Artifacts<T extends StepTypes> {
   /** Everything committed by dependencies, in dependsOn order. */
   readonly all: readonly Artifact<T>[];
   /** Dependency data of one type, in commit order. */
-  of<A extends ArtifactType<T>>(type: A): T["artifacts"][A][];
+  of<N extends ArtifactType<T>>(type: N): T["artifacts"][N][];
   /** Exactly one dependency datum of a type; throws on zero or several. */
-  one<A extends ArtifactType<T>>(type: A): T["artifacts"][A];
+  one<N extends ArtifactType<T>>(type: N): T["artifacts"][N];
   /** Dependency artifacts of one type, in commit order, with provenance. */
-  allOf<A extends ArtifactType<T>>(type: A): Artifact<T, A>[];
+  allOf<N extends ArtifactType<T>>(type: N): Artifact<T, N>[];
 }
 
-export interface NodeContext<T extends FlowTypes, K extends NodeKind<T> = NodeKind<T>> {
-  /** The node's payload, typed by the vocabulary for this kind. */
-  payload: T["nodes"][K];
+export interface NodeContext<T extends StepTypes, P = unknown> {
+  payload: P;
   inputs: Artifacts<T>;
   /** Emit a host event; delivered before this node's terminal event. */
   emit(event: T["events"]): Effect.Effect<void>;
   /** Create an output artifact; provenance is stamped with this node. */
-  artifact<A extends ArtifactType<T>>(type: A, data: T["artifacts"][A]): Artifact<T, A>;
+  artifact<N extends ArtifactType<T>>(type: N, data: T["artifacts"][N]): Artifact<T, N>;
 }
 
-/** The graph is structurally invalid: a duplicate id, an unknown
- * dependency or kind, or a cycle. Rejected before any node runs. */
+/** Rejected before any node runs: a duplicate id, an unknown dependency or kind, an invalid
+ * payload, or a cycle. */
 export class FlowGraphError extends Schema.TaggedError<FlowGraphError>()("FlowGraphError", {
   reason: Schema.String,
 }) {
@@ -72,16 +78,7 @@ export class FlowGraphError extends Schema.TaggedError<FlowGraphError>()("FlowGr
   }
 }
 
-export interface NodeRunner<T extends FlowTypes, K extends NodeKind<T> = NodeKind<T>, R = never> {
-  execute(payload: T["nodes"][K], ctx: NodeContext<T, K>): Effect.Effect<Artifact<T>[], Error, R>;
-}
-
-/** One runner per node kind; a missing one is a compile error. */
-export type NodeRunners<T extends FlowTypes, R = never> = {
-  [K in NodeKind<T>]: NodeRunner<T, K, R>;
-};
-
-export interface CompletedNodeRun<T extends FlowTypes = FlowTypes> {
+export interface CompletedNodeRun<T extends StepTypes = StepTypes> {
   nodeId: string;
   status: "completed";
   startedAt: number;
@@ -104,7 +101,7 @@ export interface SkippedNodeRun {
 }
 
 /** The record of a node's execution. */
-export type NodeRun<T extends FlowTypes = FlowTypes> =
+export type NodeRun<T extends StepTypes = StepTypes> =
   | CompletedNodeRun<T>
   | FailedNodeRun
   | SkippedNodeRun;

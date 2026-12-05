@@ -1,4 +1,4 @@
-import { Effect, type Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import {
   type ModelCallError,
@@ -13,10 +13,10 @@ export type CallEvent =
   | { type: "reasoning"; text: string }
   | { type: "repair"; raw: string; error: string }
   | { type: "retry"; attempt: number; error: string }
-  | { type: "output"; output: unknown }
+  | { type: "output"; output: Schema.Json }
   | { type: "model_call"; call: ModelCallRecord };
 
-export interface CallStructuredOptions<T extends Schema.ConstraintDecoder<unknown>> {
+export interface CallStructuredOptions<T extends Schema.Codec<unknown, Schema.Json>> {
   onEvent: (event: CallEvent) => Effect.Effect<void>;
   input: string;
   models: readonly string[];
@@ -26,7 +26,7 @@ export interface CallStructuredOptions<T extends Schema.ConstraintDecoder<unknow
 
 /** Call the model for a structured output, delivering the events to
  * onEvent as they happen and ending with the output event. */
-export function callStructured<T extends Schema.ConstraintDecoder<unknown>>(
+export function callStructured<T extends Schema.Codec<unknown, Schema.Json>>(
   options: CallStructuredOptions<T>,
 ): Effect.Effect<T["Type"], StructuredParseError | ModelCallError, ModelClient> {
   return Effect.gen(function* () {
@@ -44,7 +44,9 @@ export function callStructured<T extends Schema.ConstraintDecoder<unknown>>(
         onRetry: (failure) => options.onEvent({ type: "retry", ...failure }),
       },
     );
-    yield* options.onEvent({ type: "output", output });
+    // The trace stores the encoded output. Encoding a value that was just decoded can't fail.
+    const encoded = yield* Effect.orDie(Schema.encodeEffect(options.schema)(output));
+    yield* options.onEvent({ type: "output", output: encoded });
     return output;
   });
 }

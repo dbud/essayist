@@ -1,58 +1,42 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
-import type {
-  Artifact,
-  Artifacts,
-  ArtifactType,
-  FlowTypes,
-  NodeKind,
-  NodeRunner,
-} from "./types.ts";
+import type { StepDef } from "./registry.ts";
+import type { Artifact, Artifacts, StepTypes } from "./types.ts";
 
-/** Spec carried on a forwarding node's payload. */
-export interface ForwardSpec<T extends FlowTypes> {
-  /** Artifact types to re-emit from inputs. */
-  types: ReadonlyArray<ArtifactType<T>>;
-}
+export const ForwardSpec = Schema.Struct({
+  types: Schema.Array(Schema.String),
+});
+export type ForwardSpec = typeof ForwardSpec.Type;
 
-/** Spec carried on a conditional forwarding node's payload. */
-export interface PassWhenSpec<T extends FlowTypes> {
-  /** Forward only while this holds over dependency artifacts. */
-  when: (inputs: Artifacts<T>) => boolean;
-  /** Artifact types to forward. */
-  types: ReadonlyArray<ArtifactType<T>>;
-}
+/** Forwards the artifacts of `types` if an input has the type `when.present`, and nothing
+ * otherwise. */
+export const PassWhenSpec = Schema.Struct({
+  types: Schema.Array(Schema.String),
+  when: Schema.Struct({ present: Schema.String }),
+});
+export type PassWhenSpec = typeof PassWhenSpec.Type;
 
-/** Re-emit the selected dependency artifact types, unchanged; the original
- * producer is kept. */
-export function forward<T extends FlowTypes, K extends NodeKind<T>>(): NodeRunner<T, K> {
+/** Keeps the original producer of each artifact. */
+export function forwardStep<T extends StepTypes>(): StepDef<T, ForwardSpec> {
   return {
-    execute: (payload, { inputs }) => {
-      // The payload is trusted to be this kind's spec.
-      const spec = payload as ForwardSpec<T>;
-      return Effect.succeed(picked(inputs, spec.types));
+    payload: ForwardSpec,
+    execute: (spec, { inputs }) => Effect.succeed(picked(inputs, spec.types)),
+  };
+}
+
+export function passWhenStep<T extends StepTypes>(): StepDef<T, PassWhenSpec> {
+  return {
+    payload: PassWhenSpec,
+    execute: (spec, { inputs }) => {
+      const present = inputs.all.some((input) => input.type === spec.when.present);
+      return Effect.succeed(present ? picked(inputs, spec.types) : []);
     },
   };
 }
 
-/** Forward the selected types while a predicate holds; complete with no
- * artifacts otherwise. */
-export function passWhen<T extends FlowTypes, K extends NodeKind<T>>(): NodeRunner<T, K> {
-  return {
-    execute: (payload, { inputs }) => {
-      // The payload is trusted to be this kind's spec.
-      const spec = payload as PassWhenSpec<T>;
-      if (!spec.when(inputs)) {
-        return Effect.succeed([]);
-      }
-      return Effect.succeed(picked(inputs, spec.types));
-    },
-  };
-}
-
-function picked<T extends FlowTypes>(
+function picked<T extends StepTypes>(
   inputs: Artifacts<T>,
-  types: ReadonlyArray<ArtifactType<T>>,
+  types: ReadonlyArray<string>,
 ): Artifact<T>[] {
-  return types.flatMap((type) => inputs.allOf(type));
+  return types.flatMap((type) => inputs.all.filter((input) => input.type === type));
 }

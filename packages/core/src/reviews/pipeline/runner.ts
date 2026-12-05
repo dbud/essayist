@@ -28,7 +28,7 @@ import type { ReviewRun } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { buildReviewGraph } from "./build_graph.ts";
-import { type ReviewServices, type ReviewTypes, reviewRunners } from "./graph.ts";
+import { reviewRegistry, type ReviewServices, type ReviewTypes } from "./graph.ts";
 import { tolerate } from "./observer/tolerate.ts";
 import type { ReviewObserver } from "./observer/types.ts";
 import { ReviewPacing } from "./pacing.ts";
@@ -182,7 +182,7 @@ function execute(
 
     // The native steps read their services from context.
     const flow = new FlowRunner<ReviewTypes, ReviewServices>({
-      runners: reviewRunners,
+      registry: reviewRegistry,
       onEvent: record,
     });
 

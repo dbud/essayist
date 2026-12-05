@@ -1,16 +1,18 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import type { FlowRunOptions } from "./runner.ts";
+import { artifactType, type StepDef } from "./registry.ts";
+import type { FlowRegistry, FlowRunnerOptions, FlowRunOptions } from "./runner.ts";
 import { FlowRunner } from "./runner.ts";
 import type {
   FlowEvent,
   FlowGraph,
   FlowRunResult,
   FlowTypes,
-  NodeRunners,
+  NodeKind,
   SkippedNodeRun,
+  StepTypesOf,
 } from "./types.ts";
 
 interface TestTypes extends FlowTypes {
@@ -25,6 +27,36 @@ interface TestTypes extends FlowTypes {
     token: string;
   };
   events: { kind: "produced"; content: string };
+}
+
+/** Test steps without payload schemas; testRunner adds them. */
+type NodeRunners<T extends FlowTypes> = {
+  [K in NodeKind<T>]: Pick<StepDef<StepTypesOf<T>, T["nodes"][K]>, "execute">;
+};
+
+const PAYLOADS: Record<NodeKind<TestTypes>, Schema.Codec<unknown, unknown>> = {
+  source: Schema.Struct({ text: Schema.String }),
+  produce: Schema.Struct({ token: Schema.String }),
+  boom: Schema.Undefined,
+  sink: Schema.Undefined,
+};
+
+/** Creates a flow runner for the test steps, with the payload schema of each node kind. */
+function testRunner(
+  options: { runners: NodeRunners<TestTypes> } & Omit<FlowRunnerOptions<TestTypes>, "registry">,
+): FlowRunner<TestTypes> {
+  const { runners: given, ...rest } = options;
+  const steps = Object.fromEntries(
+    Object.entries(given).map(([kind, runner]) => [
+      kind,
+      { ...runner, payload: PAYLOADS[kind as NodeKind<TestTypes>] },
+    ]),
+  );
+  const artifacts = { content: artifactType(Schema.String), token: artifactType(Schema.String) };
+  return new FlowRunner<TestTypes>({
+    registry: { artifacts, steps } as FlowRegistry<TestTypes>,
+    ...rest,
+  });
 }
 
 const runners: NodeRunners<TestTypes> = {
@@ -78,7 +110,7 @@ const runFlow = (
 ): Promise<FlowRunResult<TestTypes>> => Effect.runPromise(flow.run(graph, options));
 
 test("FlowRunner -- emit returns undefined, so callers cannot leak a value", async () => {
-  const flow = new FlowRunner<TestTypes>({ runners: emitRunners });
+  const flow = testRunner({ runners: emitRunners });
 
   await runFlow(flow, {
     nodes: [
@@ -93,7 +125,7 @@ test("FlowRunner -- emit returns undefined, so callers cannot leak a value", asy
 
 test("FlowRunner -- commits artifacts along a chain", async () => {
   const events: FlowEvent<TestTypes>[] = [];
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners,
     onEvent: (event) => Effect.sync(() => events.push(event)),
   });
@@ -128,7 +160,7 @@ test("FlowRunner -- commits artifacts along a chain", async () => {
 
 test("FlowRunner -- unions same-type artifacts in dependsOn order", async () => {
   let seen: string[] = [];
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners: {
       ...runners,
       sink: {
@@ -183,7 +215,7 @@ test("FlowRunner -- delivers a custom event while the node still runs", async ()
       },
     },
   };
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners: slow,
     onEvent: (event) =>
       Effect.sync(() => {
@@ -214,7 +246,7 @@ test("FlowRunner -- keeps custom events in emission order", async () => {
       },
     },
   };
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners: chatty,
     onEvent: (event) =>
       Effect.sync(() => {
@@ -234,7 +266,7 @@ test("FlowRunner -- keeps custom events in emission order", async () => {
 test("FlowRunner -- emits a failing node's events too", async () => {
   let delivered = false;
   let running = true;
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners: {
       ...runners,
       boom: {
@@ -262,7 +294,7 @@ test("FlowRunner -- emits a failing node's events too", async () => {
 });
 
 test("FlowRunner -- a listener defect is dropped, not failed into the run", async () => {
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners,
     onEvent: () => Effect.die(new Error("listener fault")),
   });
@@ -275,7 +307,7 @@ test("FlowRunner -- a listener defect is dropped, not failed into the run", asyn
 });
 
 test("FlowRunner -- rejects broken graphs before running", async () => {
-  const flow = new FlowRunner<TestTypes>({ runners });
+  const flow = testRunner({ runners });
 
   await assertRejects(
     () =>
@@ -287,6 +319,16 @@ test("FlowRunner -- rejects broken graphs before running", async () => {
       }),
     Error,
     'duplicate node id "a"',
+  );
+
+  await assertRejects(
+    () =>
+      runFlow(flow, {
+        // Invalid: `token` must be a string.
+        nodes: [{ id: "a", kind: "produce", dependsOn: [], payload: { token: 1 } }],
+      } as unknown as FlowGraph<TestTypes>),
+    Error,
+    'node "a" has an invalid payload for kind "produce"',
   );
 
   await assertRejects(
@@ -330,7 +372,7 @@ test("FlowRunner -- rejects broken graphs before running", async () => {
 });
 
 test("FlowRunner -- skips nodes downstream of a failure", async () => {
-  const flow = new FlowRunner<TestTypes>({ runners });
+  const flow = testRunner({ runners });
 
   const result = await runFlow(flow, {
     nodes: [
@@ -386,7 +428,7 @@ test("FlowRunner -- keeps independent branches running after a failure", async (
       },
     },
   };
-  const flow = new FlowRunner<TestTypes>({ runners: delayed });
+  const flow = testRunner({ runners: delayed });
 
   const result = await runFlow(flow, {
     nodes: [
@@ -412,7 +454,7 @@ test("FlowRunner -- keeps independent branches running after a failure", async (
 });
 
 test("FlowRunner -- accumulates failures from concurrent nodes", async () => {
-  const flow = new FlowRunner<TestTypes>({ runners });
+  const flow = testRunner({ runners });
 
   const result = await runFlow(flow, {
     nodes: [
@@ -443,7 +485,7 @@ test("FlowRunner -- respects maxConcurrency", async () => {
       },
     },
   };
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners: capped,
     maxConcurrency: 1,
   });
@@ -473,7 +515,7 @@ test("FlowRunner -- a resumed node does not re-run and seeds its artifacts", asy
     },
   };
   const events: FlowEvent<TestTypes>[] = [];
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners: counting,
     onEvent: (event) => Effect.sync(() => events.push(event)),
   });
@@ -497,7 +539,7 @@ test("FlowRunner -- a resumed node does not re-run and seeds its artifacts", asy
 
 test("FlowRunner -- a resumed node feeds its dependents", async () => {
   let seen: string[] = [];
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners: {
       ...runners,
       sink: {
@@ -537,7 +579,7 @@ test("FlowRunner -- a resumed node feeds its dependents", async () => {
 });
 
 test("FlowRunner -- a resumed node is not reported as skipped", async () => {
-  const flow = new FlowRunner<TestTypes>({ runners });
+  const flow = testRunner({ runners });
 
   const result = await runFlow(
     flow,
@@ -560,7 +602,7 @@ test("FlowRunner -- a resumed node is not reported as skipped", async () => {
 });
 
 test("FlowRunner -- ignores a completed entry the graph no longer has", async () => {
-  const flow = new FlowRunner<TestTypes>({ runners });
+  const flow = testRunner({ runners });
 
   const result = await runFlow(
     flow,
@@ -584,7 +626,7 @@ test("FlowRunner -- ignores a completed entry the graph no longer has", async ()
 });
 
 test("FlowRunner -- completes an empty graph", async () => {
-  const flow = new FlowRunner<TestTypes>({ runners });
+  const flow = testRunner({ runners });
   const result = await runFlow(flow, { nodes: [] });
 
   assertEquals(result.status, "completed");
@@ -594,7 +636,7 @@ test("FlowRunner -- completes an empty graph", async () => {
 
 test("FlowRunner -- records what a completed node committed on node_end", async () => {
   const events: FlowEvent<TestTypes>[] = [];
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners,
     onEvent: (event) => Effect.sync(() => events.push(event)),
   });
@@ -612,7 +654,7 @@ test("FlowRunner -- records what a completed node committed on node_end", async 
 
 test("FlowRunner -- a node that produces nothing records an empty artifact list", async () => {
   const events: FlowEvent<TestTypes>[] = [];
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners: {
       ...runners,
       sink: {
@@ -634,7 +676,7 @@ test("FlowRunner -- a node that produces nothing records an empty artifact list"
 
 test("FlowRunner -- a failed node records no artifacts", async () => {
   const events: FlowEvent<TestTypes>[] = [];
-  const flow = new FlowRunner<TestTypes>({
+  const flow = testRunner({
     runners,
     onEvent: (event) => Effect.sync(() => events.push(event)),
   });
@@ -646,4 +688,36 @@ test("FlowRunner -- a failed node records no artifacts", async () => {
   const end = events.find((event) => event.type === "node_end");
   assertEquals(end?.run.status, "failed");
   assertEquals("artifacts" in (end?.run ?? {}), false);
+});
+
+test("FlowRunner -- fails a node that produces an artifact its type's schema rejects", async () => {
+  const flow = testRunner({
+    runners: {
+      ...runners,
+      produce: {
+        execute: (_, { artifact }) =>
+          // Invalid: a token artifact must be a string.
+          Effect.succeed([artifact("token", 5 as unknown as string)]),
+      },
+    },
+  });
+
+  const result = await runFlow(flow, {
+    nodes: [
+      { id: "s", kind: "source", dependsOn: [], payload: { text: "x" } },
+      { id: "p", kind: "produce", dependsOn: ["s"], payload: { token: "t" } },
+      { id: "k", kind: "sink", dependsOn: ["p"] },
+    ],
+  });
+
+  assertEquals(result.status, "failed");
+  assert(result.errors[0]?.startsWith('invalid "token" artifact:'));
+  assertEquals(
+    result.nodeRuns.map((run) => [run.nodeId, run.status]),
+    [
+      ["s", "completed"],
+      ["p", "failed"],
+      ["k", "skipped"],
+    ],
+  );
 });

@@ -3,7 +3,7 @@ import { test } from "vitest";
 
 import type { ResolvedPrompts } from "#/config/types.ts";
 import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 import type { FailedMarkAttempt } from "#/reviews/types.ts";
 
 import { composeCallInput, composeRepairInput } from "./input.ts";
@@ -15,9 +15,9 @@ const PROMPTS: ResolvedPrompts = {
   categories: "",
 };
 
-function inputsOf(...artifacts: Artifact<ReviewTypes>[]): Artifacts<ReviewTypes> {
-  const matching = <A extends ArtifactType<ReviewTypes>>(type: A) =>
-    artifacts.filter((artifact) => artifact.type === type) as Artifact<ReviewTypes, A>[];
+function inputsOf(...artifacts: Artifact<ReviewStepTypes>[]): Artifacts<ReviewStepTypes> {
+  const matching = <N extends ArtifactType<ReviewStepTypes>>(type: N) =>
+    artifacts.filter((artifact) => artifact.type === type) as Artifact<ReviewStepTypes, N>[];
   return {
     all: artifacts,
     allOf: matching,

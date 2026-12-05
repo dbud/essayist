@@ -1,9 +1,9 @@
 import { Effect, Schema } from "effect";
 
-import type { NodeRunner } from "#/flow/types.ts";
-import type { ModelClient } from "#/model/service.ts";
+import { ResolvedReviewUnit } from "#/config/types.ts";
+import { step } from "#/flow/registry.ts";
 import { callStructured } from "#/reviews/pipeline/call.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 
 import { composeCallInput } from "./input.ts";
 
@@ -15,7 +15,8 @@ export const StepSummarySchema = Schema.Struct({
 
 export type StepSummary = Schema.Schema.Type<typeof StepSummarySchema>;
 
-export const synthesizeRunner: NodeRunner<ReviewTypes, "synthesize", ModelClient> = {
+export const synthesizeStep = step<ReviewStepTypes>()({
+  payload: ResolvedReviewUnit,
   execute: ({ prompts, pool }, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
       const result = yield* callStructured({
@@ -26,4 +27,4 @@ export const synthesizeRunner: NodeRunner<ReviewTypes, "synthesize", ModelClient
       });
       return [artifact("summary", result.summary)];
     }),
-};
+});

@@ -79,27 +79,35 @@ export class ReviewPass extends Model.Class<ReviewPass>("ReviewPass")({
 
 // resolved bundles (computed, not stored)
 /** Rendered prompts for a unit: pass system prompt plus unit task. */
-export interface ResolvedPrompts {
-  system: string;
-  directive: string;
-  instructions: string;
+export const ResolvedPrompts = Schema.Struct({
+  system: Schema.String,
+  directive: Schema.String,
+  instructions: Schema.String,
   /** The rendered allowed-labels section; empty for non-attempt units. */
-  categories: string;
-}
+  categories: Schema.String,
+});
+export type ResolvedPrompts = typeof ResolvedPrompts.Type;
 
 /** Resolved config for a unit, produced by resolveReviewPass. */
-export interface ResolvedReviewUnit {
-  id: string;
-  prompts: ResolvedPrompts;
-  /** The resolved model pool: ordered model refs plus the api key env. */
-  pool: ModelPool;
+export const ResolvedReviewUnit = Schema.Struct({
+  id: Schema.String,
+  prompts: ResolvedPrompts,
+  /** Uses the class fields rather than the class, so the payload check accepts plain objects as
+   * well as instances. */
+  pool: Schema.Struct(ModelPool.fields),
   /** Unit ids whose artifacts this unit receives as context. */
-  inputs: readonly string[];
+  inputs: Schema.Array(Schema.String),
   /** Mark attempt config; present only on attempt units. */
-  attempt?: { categories: ReadonlyArray<Category>; repairRounds: number };
+  attempt: Schema.optionalKey(
+    Schema.Struct({
+      categories: Schema.Array(Schema.Struct(Category.fields)),
+      repairRounds: Schema.Int,
+    }),
+  ),
   /** The unit's artifact is the run summary. */
-  summary?: boolean;
-}
+  summary: Schema.optionalKey(Schema.Boolean),
+});
+export type ResolvedReviewUnit = typeof ResolvedReviewUnit.Type;
 
 /** Resolved config for a full pass, in unit order. */
 export interface ResolvedReviewPass {

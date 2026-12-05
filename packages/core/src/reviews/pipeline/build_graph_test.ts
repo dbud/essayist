@@ -6,7 +6,6 @@ import type { ResolvedReviewPass, ReviewUnit } from "#/config/types.ts";
 import type { ForwardSpec } from "#/flow/helpers.ts";
 
 import { buildReviewGraph } from "./build_graph.ts";
-import type { ReviewTypes } from "./graph.ts";
 import type { MarkContext } from "./steps/mark.ts";
 
 const PROMPTS = {
@@ -23,7 +22,7 @@ const APPLY_PAYLOAD: MarkContext = {
   categories: [category({ id: "grammar", label: "grammar" })],
 };
 
-const COLLECT_PAYLOAD: ForwardSpec<ReviewTypes> = { types: ["mark.placed"] };
+const COLLECT_PAYLOAD: ForwardSpec = { types: ["mark.placed"] };
 
 function unitFixture(partial: Partial<ReviewUnit> & Pick<ReviewUnit, "id">): ReviewUnit {
   return { promptKey: "dir", ...partial };

@@ -2,9 +2,9 @@ import { assert, assertEquals } from "@std/assert";
 import { Effect } from "effect";
 import { test } from "vitest";
 
-import { AnalysisSchema } from "#/reviews/pipeline/steps/analyze.ts";
 import { ProposedMarksSchema } from "#/reviews/pipeline/steps/mark.ts";
 import { StepSummarySchema } from "#/reviews/pipeline/steps/synthesize.ts";
+import { AnalysisSchema } from "#/reviews/pipeline/vocabulary.ts";
 
 import { type ModelCallRecord } from "./service.ts";
 import { createStubModelClient } from "./stub.ts";

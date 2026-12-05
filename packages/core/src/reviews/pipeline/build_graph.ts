@@ -1,4 +1,4 @@
-import type { Category, ResolvedReviewPass, ResolvedReviewUnit } from "#/config/types.ts";
+import type { ResolvedReviewPass, ResolvedReviewUnit } from "#/config/types.ts";
 import type { ForwardSpec, PassWhenSpec } from "#/flow/helpers.ts";
 import type { FlowGraph, FlowNodeOf } from "#/flow/types.ts";
 import type { ReviewPlan } from "#/reviews/progress.ts";
@@ -80,7 +80,7 @@ function unitNodes(
  * configured budget, and a collect node re-emitting all placed marks. */
 function markNodes(
   unit: ResolvedReviewUnit,
-  attempt: { categories: ReadonlyArray<Category>; repairRounds: number },
+  attempt: NonNullable<ResolvedReviewUnit["attempt"]>,
   pin?: ReviewPin,
 ): { nodes: FlowNodeOf<ReviewTypes>[]; terminalId: string } {
   const applyPayload: MarkContext = {
@@ -89,9 +89,9 @@ function markNodes(
     runId: pin?.runId ?? "",
     categories: attempt.categories,
   };
-  const gatePayload: PassWhenSpec<ReviewTypes> = {
-    when: (inputs) => inputs.of("mark.failed").length > 0,
+  const gatePayload: PassWhenSpec = {
     types: ["mark.failed"],
+    when: { present: "mark.failed" },
   };
   const nodes: FlowNodeOf<ReviewTypes>[] = [
     {
@@ -139,7 +139,7 @@ function markNodes(
     id: `${unit.id}.collect`,
     kind: "mark.collect",
     dependsOn: applies,
-    payload: { types: ["mark.placed"] } satisfies ForwardSpec<ReviewTypes>,
+    payload: { types: ["mark.placed"] } satisfies ForwardSpec,
   });
   return { nodes, terminalId: `${unit.id}.collect` };
 }

@@ -1,18 +1,18 @@
 import { assert } from "@std/assert";
 
-import type { Artifact, Artifacts, ArtifactType, FlowTypes } from "./types.ts";
+import type { Artifact, Artifacts, ArtifactType, StepTypes } from "./types.ts";
 
 /** The input view handed to a node. Type-scoped reads trust artifact
  * data to match the vocabulary's declared data types. */
-export function view<T extends FlowTypes>(inputs: readonly Artifact<T>[]): Artifacts<T> {
-  const matching = <A extends ArtifactType<T>>(type: A): Artifact<T, A>[] =>
-    inputs.filter((artifact): artifact is Artifact<T, A> => artifact.type === type);
+export function view<T extends StepTypes>(inputs: readonly Artifact<T>[]): Artifacts<T> {
+  const matching = <N extends ArtifactType<T>>(type: N): Artifact<T, N>[] =>
+    inputs.filter((artifact): artifact is Artifact<T, N> => artifact.type === type);
   return {
     all: inputs,
     allOf: matching,
-    of: <A extends ArtifactType<T>>(type: A): T["artifacts"][A][] =>
+    of: <N extends ArtifactType<T>>(type: N): T["artifacts"][N][] =>
       matching(type).map((artifact) => artifact.data),
-    one: <A extends ArtifactType<T>>(type: A): T["artifacts"][A] => {
+    one: <N extends ArtifactType<T>>(type: N): T["artifacts"][N] => {
       const matches = matching(type);
       assert(
         matches.length === 1,

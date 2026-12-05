@@ -2,13 +2,11 @@ import { Option } from "effect";
 
 import { renderTemplate } from "#/config/template.ts";
 import type { Category, ResolvedPrompts } from "#/config/types.ts";
-import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
-import type { FailedMarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
-import { bulletList, joinBlocks, joinLines, listOf, section } from "#/text/markdown.ts";
-
-import type { Analysis } from "./analyze.ts";
-import type { MarkProposal } from "./mark.ts";
+import type { ArtifactDef } from "#/flow/registry.ts";
+import type { Artifact, Artifacts } from "#/flow/types.ts";
+import { reviewArtifacts, type ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
+import type { FailedMarkAttempt } from "#/reviews/types.ts";
+import { bulletList, joinBlocks, joinLines, section } from "#/text/markdown.ts";
 
 /** Renders a prompt for a model call: delegates to renderTemplate. */
 export function renderPrompt(body: string, variables?: Record<string, string>): string {
@@ -34,88 +32,12 @@ export function renderCategories(categories: readonly Category[]): string | unde
   );
 }
 
-// One renderer per artifact type: how the artifact reads inside a model call input. Exhaustive over
-// the vocabulary, so a new artifact type cannot reach a prompt without a rendering.
-const ARTIFACT_RENDERERS = {
-  content: renderContent,
-  analysis: renderAnalysis,
-  "mark.proposals": renderProposedMarks,
-  "mark.placed": renderPlacedMarks,
-  "mark.failed": renderFailedMarks,
-  summary: renderSummary,
-} satisfies {
-  [A in ArtifactType<ReviewTypes>]: (data: ReviewTypes["artifacts"][A]) => string;
-};
-
-function renderArtifact(artifact: Artifact<ReviewTypes>): string {
-  const render = ARTIFACT_RENDERERS[artifact.type] as (data: unknown) => string;
-  return render(artifact.data);
-}
-
-function renderContent(data: string): string {
-  return joinBlocks(section("Essay (numbered lines)"), data);
-}
-
-function renderSummary(data: string): string {
-  return joinBlocks(section("Summary"), data);
-}
-
-function renderProposedMarks(data: readonly MarkProposal[]): string {
-  return renderAttemptList("Proposed marks", data);
-}
-
-function renderPlacedMarks(data: PlacedMarkAttempt[]): string {
-  return renderAttemptList("Placed marks", data);
-}
-
-function renderFailedMarks(data: FailedMarkAttempt[]): string {
-  return renderAttemptList("Failed marks", data);
-}
-
-function renderAnalysis(analysis: Analysis): string {
-  return joinBlocks(
-    section("Analysis"),
-    joinLines(
-      analysis.thesis && `Thesis: ${analysis.thesis}`,
-      analysis.audience && `Audience: ${analysis.audience}`,
-      listOf("Claims, in order:", analysis.claims, { numbered: true }),
-      listOf(
-        "Outline:",
-        analysis.outline.map(
-          (entry) => `lines ${entry.first_line}-${entry.last_line}: ${entry.gist}`,
-        ),
-      ),
-      listOf("Strengths:", analysis.strengths),
-      listOf("Where a skeptical reader may resist:", analysis.risks),
-    ),
-  );
-}
-
-function renderAttemptList(
-  header: string,
-  attempts: readonly {
-    selectedText: string;
-    comment: string;
-    label?: string;
-    error?: string;
-  }[],
-): string {
-  return joinBlocks(
-    section(header),
-    attempts.map((attempt) =>
-      joinLines(
-        `"${attempt.selectedText}"`,
-        attempt.comment,
-        ...(attempt.label ? [attempt.label] : []),
-        ...(attempt.error ? [`error: ${attempt.error}`] : []),
-      ),
-    ),
-  );
-}
-
 /** Build the input of a model call: the prompts of the unit followed by the rendered dependency
  * artifacts in dependsOn order. buildReviewGraph wires the essay last, so it anchors the prompt. */
-export function composeCallInput(prompts: ResolvedPrompts, inputs: Artifacts<ReviewTypes>): string {
+export function composeCallInput(
+  prompts: ResolvedPrompts,
+  inputs: Artifacts<ReviewStepTypes>,
+): string {
   return joinBlocks(
     prompts.system,
     prompts.instructions,
@@ -137,7 +59,7 @@ const REPAIR_PREAMBLE = [
  * its slice of it. */
 export function composeRepairInput(
   prompts: ResolvedPrompts,
-  inputs: Artifacts<ReviewTypes>,
+  inputs: Artifacts<ReviewStepTypes>,
 ): string {
   const content = inputs.one("content");
   const failed = inputs.of("mark.failed").flat();
@@ -165,4 +87,9 @@ function failedAttemptBody(attempt: FailedMarkAttempt, essay: string): string {
     hint ? `Content around line ${hint}:` : "Content:",
     lines.slice(from - 1, to),
   );
+}
+
+function renderArtifact({ type, data }: Artifact<ReviewStepTypes>): string {
+  const { render }: ArtifactDef = reviewArtifacts[type];
+  return render?.(data) ?? JSON.stringify(data, null, 2);
 }
