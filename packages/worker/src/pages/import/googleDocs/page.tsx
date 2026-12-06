@@ -4,8 +4,7 @@ import { useEffect } from "preact/hooks";
 import GoogleSigninLink from "#/components/GoogleSigninLink.tsx";
 import type { PickerDoc } from "#/models/fileTree.ts";
 
-import type { PickerConfig } from "./data.ts";
-import type { GooglePickerData } from "./data.ts";
+import type { GooglePickerData, PickerConfig } from "./data.ts";
 
 type Status = "opening" | "cancelled" | "needsAccess" | "error";
 

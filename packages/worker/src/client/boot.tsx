@@ -1,7 +1,6 @@
 import "./sentry.ts";
 import { assert } from "@std/assert";
-import type { ComponentChild } from "preact";
-import { hydrate } from "preact";
+import { type ComponentChild, hydrate } from "preact";
 
 import { AppProviders } from "#/app/providers.tsx";
 import { APP_STATE_SCRIPT_ID, PAGE_DATA_SCRIPT_ID } from "#/app/seeds.tsx";

@@ -5,8 +5,7 @@ import {
 } from "@lexical/list";
 import { useModel, useSignal } from "@preact/signals";
 import { FORMAT_TEXT_COMMAND } from "lexical";
-import type { LucideIcon } from "lucide-preact";
-import { Bold, Code, Italic, Strikethrough } from "lucide-preact";
+import { Bold, Code, Italic, type LucideIcon, Strikethrough } from "lucide-preact";
 import { useLayoutEffect } from "preact/hooks";
 
 import BlockTypeSelect from "#/components/BlockTypeSelect.tsx";

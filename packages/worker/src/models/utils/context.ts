@@ -1,6 +1,5 @@
 import { assert } from "@std/assert";
-import type { ComponentChildren } from "preact";
-import { createContext, h } from "preact";
+import { type ComponentChildren, createContext, h } from "preact";
 import { useContext } from "preact/hooks";
 
 export function createModelContext<M>(name: string) {

@@ -1,5 +1,4 @@
-import type { LucideIcon } from "lucide-preact";
-import { Plus } from "lucide-preact";
+import { type LucideIcon, Plus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 
 /** Entity card: toolbar-style header row (title, optional mono id, action

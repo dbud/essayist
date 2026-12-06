@@ -1,8 +1,7 @@
 import { defineExtension } from "@lexical/extension";
 import { MarkNode } from "@lexical/mark";
 import type { ReadonlySignal, Signal } from "@preact/signals";
-import type { LexicalEditor } from "lexical";
-import { mergeRegister } from "lexical";
+import { type LexicalEditor, mergeRegister } from "lexical";
 
 import type { MeasuredMarks } from "#/geometry/layout.ts";
 import type { Mark } from "#/models/resolvedMarks.ts";

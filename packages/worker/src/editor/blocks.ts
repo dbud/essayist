@@ -1,8 +1,7 @@
 import { $isCodeNode } from "@lexical/code";
 import { $isListItemNode } from "@lexical/list";
 import { $isHeadingNode, $isQuoteNode } from "@lexical/rich-text";
-import type { LexicalNode, NodeKey } from "lexical";
-import { $getNodeByKey, $isParagraphNode } from "lexical";
+import { $getNodeByKey, $isParagraphNode, type LexicalNode, type NodeKey } from "lexical";
 
 // The blocks that can take a calculated top margin to align their marks with their sidenotes. Quote
 // and list containers are passed through; the walk stops at their inner blocks.

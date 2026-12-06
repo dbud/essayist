@@ -1,7 +1,6 @@
 import { $isCodeNode } from "@lexical/code";
 import { assert } from "@std/assert/assert";
-import type { LexicalNode, TextNode } from "lexical";
-import { $getRoot, $isElementNode, $isTextNode } from "lexical";
+import { $getRoot, $isElementNode, $isTextNode, type LexicalNode, type TextNode } from "lexical";
 
 // Chars `@lexical/markdown` escapes with a `\` prefix in non-code text nodes. `/g` for `.replace`;
 // use `HAS_ESCAPE` for `.test`.

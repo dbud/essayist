@@ -1,6 +1,5 @@
 import { $isMarkNode } from "@lexical/mark";
-import type { LexicalEditor, NodeKey } from "lexical";
-import { $getNodeByKey, $getRoot } from "lexical";
+import { $getNodeByKey, $getRoot, type LexicalEditor, type NodeKey } from "lexical";
 
 import type { MeasuredBlock } from "#/geometry/layout.ts";
 import type { Mark } from "#/models/resolvedMarks.ts";

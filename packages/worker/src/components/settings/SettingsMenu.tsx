@@ -20,8 +20,7 @@ import Melt, { meltDebug, meltEnabled } from "#/components/ui/Melt.tsx";
 import Segmented from "#/components/ui/Segmented.tsx";
 import Toggle from "#/components/ui/Toggle.tsx";
 import { useClickOutside } from "#/hooks/useClickOutside.ts";
-import { AUTO_SAVE_INTERVAL_VALUES } from "#/models/preferences.ts";
-import { usePreferences } from "#/models/preferences.ts";
+import { AUTO_SAVE_INTERVAL_VALUES, usePreferences } from "#/models/preferences.ts";
 import { clearPreferencesCookie } from "#/utils/preferencesCookie.ts";
 
 import FontAxisSelect, { SANS_FONT_OPTIONS, SERIF_FONT_OPTIONS } from "./FontAxisSelect.tsx";

@@ -4,8 +4,7 @@ import { computed, createModel, signal } from "@preact/signals";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
 
-import type { ModelPoolData, PromptData, ReviewPassData } from "./admin.data.ts";
-import type { AdminConfigData } from "./admin.data.ts";
+import type { AdminConfigData, ModelPoolData, PromptData, ReviewPassData } from "./admin.data.ts";
 import type { CategoryData } from "./categories.data.ts";
 import createAsyncState from "./utils/asyncState.ts";
 import { getJson, requestJson } from "./utils/http.ts";
