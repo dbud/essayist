@@ -1,11 +1,12 @@
 import { Schema } from "effect";
 
-import { artifactType, type ArtifactsOf } from "#/flow/registry.ts";
+import { artifactType } from "#/flow/artifact.ts";
+import type { ArtifactsOf } from "#/flow/registry.ts";
 import { ModelCallRecord } from "#/model/service.ts";
 import { FailedMarkAttempt, MarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
 import { joinBlocks, joinLines, listOf, section } from "#/text/markdown.ts";
 
-// This module is separate from graph.ts because steps are typed against it, and graph.ts builds the
+// Separate from registry.ts: steps are typed against this vocabulary, and registry.ts builds the
 // registry from the steps.
 
 export const AnalysisSchema = Schema.Struct({
@@ -93,13 +94,20 @@ export const ReviewNodeEvent = Schema.Union([
 ]);
 export type ReviewNodeEvent = Schema.Schema.Type<typeof ReviewNodeEvent>;
 
+export const SummarySchema = Schema.Struct({
+  summary: Schema.String.annotate({
+    description: "Review summary for the writer, grounded in the provided marks.",
+  }),
+});
+export type Summary = typeof SummarySchema.Type;
+
 export const reviewArtifacts = {
   content: artifactType(Schema.String, renderContent),
   analysis: artifactType(AnalysisSchema, renderAnalysis),
   "mark.proposals": artifactType(Schema.Array(MarkProposalSchema), renderProposedMarks),
   "mark.placed": artifactType(Schema.mutable(Schema.Array(PlacedMarkAttempt)), renderPlacedMarks),
   "mark.failed": artifactType(Schema.mutable(Schema.Array(FailedMarkAttempt)), renderFailedMarks),
-  summary: artifactType(Schema.String, renderSummary),
+  summary: artifactType(SummarySchema, renderSummary),
 };
 
 export interface ReviewStepTypes {
@@ -111,8 +119,8 @@ function renderContent(data: string): string {
   return joinBlocks(section("Essay (numbered lines)"), data);
 }
 
-function renderSummary(data: string): string {
-  return joinBlocks(section("Summary"), data);
+function renderSummary({ summary }: Summary): string {
+  return joinBlocks(section("Summary"), summary);
 }
 
 function renderProposedMarks(data: readonly MarkProposal[]): string {
@@ -166,4 +174,30 @@ function renderAttemptList(
       ),
     ),
   );
+}
+
+/** For types without a renderer: a section named after the type, then the data as an indented
+ * list. */
+export function renderData(type: string, data: unknown): string {
+  return joinBlocks(section(type), dataLines(data, "").join("\n"));
+}
+
+function dataLines(value: unknown, indent: string): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => nested(`${indent}- `, item, indent));
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.entries(value).flatMap(([key, field]) =>
+      nested(`${indent}${key}: `, field, indent),
+    );
+  }
+  return [`${indent}${String(value)}`];
+}
+
+/** A value after a label: on the same line when it's a scalar, indented below it otherwise. */
+function nested(label: string, value: unknown, indent: string): string[] {
+  if (value !== null && typeof value === "object") {
+    return [label.trimEnd(), ...dataLines(value, `${indent}  `)];
+  }
+  return [`${label}${String(value)}`];
 }

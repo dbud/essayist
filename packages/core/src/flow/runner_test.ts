@@ -2,9 +2,14 @@ import { assert, assertEquals, assertRejects } from "@std/assert";
 import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import { artifactType, type StepDef } from "./registry.ts";
-import type { FlowRegistry, FlowRunnerOptions, FlowRunOptions } from "./runner.ts";
-import { FlowRunner } from "./runner.ts";
+import { artifactType } from "./artifact.ts";
+import {
+  type FlowRegistry,
+  FlowRunner,
+  type FlowRunnerOptions,
+  type FlowRunOptions,
+} from "./runner.ts";
+import { type StepDef } from "./step.ts";
 import type {
   FlowEvent,
   FlowGraph,

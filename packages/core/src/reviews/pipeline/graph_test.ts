@@ -4,9 +4,9 @@ import { test } from "vitest";
 
 import { category, reviewPass } from "#/config/testing.ts";
 import type { ResolvedReviewPass, ReviewUnit } from "#/config/types.ts";
-import type { ForwardSpec } from "#/flow/helpers.ts";
+import type { ForwardSpec } from "#/flow/forward.ts";
 
-import { buildReviewGraph } from "./build_graph.ts";
+import { buildReviewGraph } from "./graph.ts";
 import type { MarkContext } from "./steps/mark.ts";
 
 const PROMPTS = {
@@ -51,6 +51,7 @@ function passFixture(units: ReviewUnit[]): ResolvedReviewPass {
       }),
       ...(unit.summary && { summary: true }),
     })),
+    artifacts: {},
   };
 }
 
@@ -76,18 +77,29 @@ test("buildReviewGraph -- decomposes a pass into nodes", () => {
     graph.nodes.map((node) => [node.id, node.kind, node.dependsOn]),
     [
       ["content", "source", []],
-      ["analyze", "analyze", ["content"]],
+      ["analyze", "model.call", ["content"]],
       ["mechanics.propose", "mark.propose", ["analyze", "content"]],
       ["mechanics.apply", "mark.apply", ["mechanics.propose"]],
       ["mechanics.repair1.gate", "mark.repair.gate", ["mechanics.apply"]],
       ["mechanics.repair1.propose", "mark.propose.repair", ["mechanics.repair1.gate", "content"]],
       ["mechanics.repair1.apply", "mark.apply", ["mechanics.repair1.propose"]],
       ["mechanics.collect", "mark.collect", ["mechanics.apply", "mechanics.repair1.apply"]],
-      ["summary", "synthesize", ["analyze", "content"]],
+      ["summary", "model.call", ["analyze", "content"]],
     ],
   );
   const payloadOf = (id: string) => graph.nodes.find((node) => node.id === id)?.payload;
-  assertEquals(payloadOf("analyze"), pass.units[0]);
+  assertEquals(payloadOf("analyze"), {
+    prompts: PROMPTS,
+    pool: pass.units[0].pool,
+    output: "analysis",
+    includeExample: true,
+  });
+  assertEquals(payloadOf("summary"), {
+    prompts: PROMPTS,
+    pool: pass.units[0].pool,
+    output: "summary",
+    includeExample: false,
+  });
   assertEquals(payloadOf("mechanics.apply"), APPLY_PAYLOAD);
   assertEquals(payloadOf("mechanics.collect"), COLLECT_PAYLOAD);
 });

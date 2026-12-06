@@ -1,20 +1,35 @@
-import type { Artifact } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import { Effect, Schema } from "effect";
+
+import type { EncodedArtifact } from "#/flow/artifact.ts";
 
 import type { TraceEvent } from "./types.ts";
 
-/**
- * The resume state of a run: nodes that completed, with what they committed.
- *
- * A later `node_end` for the same node wins, so a node re-run in a resumed attempt reports its
- * newest artifacts.
- */
-export function foldCompleted(trace: readonly TraceEvent[]): Map<string, Artifact<ReviewTypes>[]> {
-  const completed = new Map<string, Artifact<ReviewTypes>[]>();
+export class ResumeError extends Schema.TaggedError<ResumeError>()("ResumeError", {
+  nodeId: Schema.String,
+  reason: Schema.String,
+}) {
+  override get message() {
+    return `can't resume: the artifacts of node "${this.nodeId}" no longer match their types: ${this.reason}`;
+  }
+}
+
+/** Nodes that completed, with their artifacts decoded by `artifact`. A later `node_end` for a node
+ * wins, so a node re-run in a resumed attempt reports its newest artifacts. */
+export function foldCompleted<A>(
+  trace: readonly TraceEvent[],
+  artifact: Schema.Codec<A, EncodedArtifact>,
+): Effect.Effect<Map<string, A[]>, ResumeError> {
+  const stored = new Map<string, readonly EncodedArtifact[]>();
   for (const event of trace) {
     if (event.type !== "node_end") continue;
     if (event.run.status !== "completed") continue;
-    completed.set(event.nodeId, event.run.artifacts);
+    stored.set(event.nodeId, event.run.artifacts);
   }
-  return completed;
+  const decode = Schema.decodeUnknownEffect(Schema.mutable(Schema.Array(artifact)));
+  return Effect.forEach(stored, ([nodeId, artifacts]) =>
+    decode(artifacts).pipe(
+      Effect.map((decoded) => [nodeId, decoded] as const),
+      Effect.mapError((error) => new ResumeError({ nodeId, reason: error.message })),
+    ),
+  ).pipe(Effect.map((entries) => new Map(entries)));
 }

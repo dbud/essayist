@@ -54,7 +54,7 @@ export { resolveMarks } from "#/marks/resolver.ts";
 export type { ModelCallRecord } from "#/model/service.ts";
 export { ModelClient, StructuredParseError } from "#/model/service.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
-export { buildReviewGraph } from "#/reviews/pipeline/build_graph.ts";
+export { buildReviewGraph } from "#/reviews/pipeline/graph.ts";
 export { agentflowDefinition } from "#/reviews/pipeline/agentflow.ts";
 export type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
 export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/pipeline/runner.ts";

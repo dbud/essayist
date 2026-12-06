@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 
+import { asMessage } from "#/errors.ts";
+
 import type { ReviewObserver } from "./types.ts";
 
 /** A failing observer is a logged defect, never a failed run. */
@@ -14,8 +16,4 @@ function logDefect<A>(self: Effect.Effect<A>): Effect.Effect<void | A> {
   return Effect.catchDefect(self, (cause) =>
     Effect.logError("review observer failed", { error: asMessage(cause) }),
   );
-}
-
-function asMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
 }

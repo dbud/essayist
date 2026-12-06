@@ -6,7 +6,7 @@ import { category, reviewPass } from "#/config/testing.ts";
 import type { ResolvedReviewPass, ReviewUnit } from "#/config/types.ts";
 
 import { agentflowDefinition } from "./agentflow.ts";
-import { buildReviewGraph } from "./build_graph.ts";
+import { buildReviewGraph } from "./graph.ts";
 
 const PROMPTS = {
   system: "You are an editor.",
@@ -41,6 +41,7 @@ function passFixture(units: ReviewUnit[]): ResolvedReviewPass {
       }),
       ...(unit.summary && { summary: true }),
     })),
+    artifacts: {},
   };
 }
 

@@ -2,8 +2,8 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import { buildGraph, type UnitSpec } from "./graph.ts";
-import { recipe } from "./registry.ts";
+import { buildGraph, type UnitSpec } from "./recipe.ts";
+import { recipe } from "./recipe.ts";
 import type { FlowTypes } from "./types.ts";
 
 interface TestTypes extends FlowTypes {

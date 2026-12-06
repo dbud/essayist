@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 
-import type { StepDef } from "./registry.ts";
+import type { StepDef } from "./step.ts";
 import type { Artifact, Artifacts, StepTypes } from "./types.ts";
 
 export const ForwardSpec = Schema.Struct({

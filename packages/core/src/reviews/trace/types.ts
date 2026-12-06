@@ -1,6 +1,7 @@
 import { Schema, Tuple } from "effect";
 
-import { reviewRegistry } from "#/reviews/pipeline/graph.ts";
+import { EncodedArtifact } from "#/flow/artifact.ts";
+import { ReviewNodeEvent } from "#/reviews/pipeline/vocabulary.ts";
 
 const NodeRun = Schema.Union([
   Schema.Struct({
@@ -8,7 +9,8 @@ const NodeRun = Schema.Union([
     status: Schema.Literal("completed"),
     startedAt: Schema.Number,
     completedAt: Schema.Number,
-    artifacts: Schema.mutable(Schema.Array(reviewRegistry.Artifact)),
+    // Decoded with the run's registry when the run resumes, which knows the pass's own types.
+    artifacts: Schema.mutable(Schema.Array(EncodedArtifact)),
   }),
   Schema.Struct({
     nodeId: Schema.String,
@@ -27,7 +29,7 @@ const NodeRun = Schema.Union([
 export const TraceEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("node_start") }),
   Schema.Struct({ type: Schema.Literal("node_end"), run: NodeRun }),
-  Schema.Struct({ type: Schema.Literal("custom"), event: reviewRegistry.event }),
+  Schema.Struct({ type: Schema.Literal("custom"), event: ReviewNodeEvent }),
 ]).mapMembers(
   Tuple.map(Schema.fieldsAssign({ seq: Schema.Int, at: Schema.Number, nodeId: Schema.String })),
 );

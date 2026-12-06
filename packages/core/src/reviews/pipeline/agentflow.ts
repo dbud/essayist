@@ -1,17 +1,16 @@
 import type { FlowGraph, FlowNodeOf, NodeKind } from "#/flow/types.ts";
 
-import type { ReviewTypes } from "./graph.ts";
+import type { ReviewTypes } from "./registry.ts";
 
 /** Agentflow shape per review node kind. */
 const SHAPES: Record<NodeKind<ReviewTypes>, string> = {
   source: "input",
-  analyze: "task",
+  "model.call": "task",
   "mark.propose": "task",
   "mark.propose.repair": "task",
   "mark.apply": "action",
   "mark.repair.gate": "decision",
   "mark.collect": "input",
-  synthesize: "task",
 };
 
 /** Agentflow node ids accept word characters only; real ids go to labels. */

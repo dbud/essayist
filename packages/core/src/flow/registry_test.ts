@@ -2,8 +2,9 @@ import { assertEquals, assertThrows } from "@std/assert";
 import { Schema } from "effect";
 import { test } from "vitest";
 
-import { forwardStep } from "./helpers.ts";
-import { artifactType, defineRegistry } from "./registry.ts";
+import { artifactType } from "./artifact.ts";
+import { forwardStep } from "./forward.ts";
+import { defineRegistry } from "./registry.ts";
 
 const registry = defineRegistry({
   artifacts: {

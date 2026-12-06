@@ -1,8 +1,27 @@
 import { Effect, Exit, Schema } from "effect";
 
-import { describe } from "./cause.ts";
-import type { RecipeDef } from "./registry.ts";
+import { describeCause } from "#/errors.ts";
+
 import { type FlowGraph, FlowGraphError, type FlowNodeOf, type FlowTypes } from "./types.ts";
+
+/** Settings are checked before expanding. */
+export interface RecipeDef<T extends FlowTypes, P = unknown, C = unknown> {
+  readonly settings: Schema.Codec<P, Schema.Json>;
+  /** Returns the unit's nodes and its terminal, the node that holds the unit's result. Any later
+   * unit that takes this unit as an input depends on the terminal. In `unit.inputs`, each input
+   * unit is already replaced by its terminal. */
+  expand(unit: UnitOf<P>, context: C): { nodes: FlowNodeOf<T>[]; terminal: string };
+}
+
+export interface UnitOf<P> {
+  readonly id: string;
+  readonly inputs: readonly string[];
+  readonly settings: P;
+}
+
+export function recipe<T extends FlowTypes, C>() {
+  return <P>(def: RecipeDef<T, P, C>): RecipeDef<T, P, C> => def;
+}
 
 /** `inputs` are ids of earlier units. */
 export interface UnitSpec {
@@ -47,7 +66,9 @@ export function buildGraph<T extends FlowTypes, C>(
       // instances into plain objects.
       const checked = Schema.decodeUnknownExit(Schema.toType(def.settings))(unit.settings);
       if (Exit.isFailure(checked)) {
-        return yield* fail(`unit "${unit.id}" has invalid settings: ${describe(checked.cause)}`);
+        return yield* fail(
+          `unit "${unit.id}" has invalid settings: ${describeCause(checked.cause)}`,
+        );
       }
       const inputs: string[] = [];
       for (const input of unit.inputs) {

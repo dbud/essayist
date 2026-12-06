@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { Files } from "#/files/service.ts";
-import { step } from "#/flow/registry.ts";
+import { step } from "#/flow/step.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 
 /** Binds a graph to a run over one file version. */

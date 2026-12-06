@@ -1,6 +1,8 @@
 import { Schema } from "effect";
 import { Model } from "effect/schema";
 
+import type { ArtifactDef } from "#/flow/artifact.ts";
+
 /** A config item that was looked up, or that a pass names, does not exist. */
 export class ConfigMissingError extends Schema.TaggedError<ConfigMissingError>()(
   "ConfigMissingError",
@@ -114,4 +116,6 @@ export type ResolvedReviewUnit = typeof ResolvedReviewUnit.Type;
 export interface ResolvedReviewPass {
   pass: ReviewPass;
   units: ResolvedReviewUnit[];
+  /** Artifact types the pass defines in data. */
+  artifacts: Readonly<Record<string, ArtifactDef>>;
 }

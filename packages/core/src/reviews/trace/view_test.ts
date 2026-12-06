@@ -2,7 +2,7 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { FlowEvent, NodeKind } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import type { ReviewTypes } from "#/reviews/pipeline/registry.ts";
 
 import type { TraceEvent } from "./types.ts";
 import { groupTraceNodes } from "./view.ts";
@@ -238,7 +238,7 @@ test("groupTraceNodes -- a skipped node opens its own section", () => {
 });
 
 test("groupTraceNodes -- attaches kind when a map is supplied", () => {
-  const kindOf = new Map<string, NodeKind<ReviewTypes>>([["analyze", "analyze"]]);
+  const kindOf = new Map<string, NodeKind<ReviewTypes>>([["analyze", "model.call"]]);
   const { nodes } = groupTraceNodes(
     trace([
       { type: "node_start", nodeId: "analyze" },
@@ -246,7 +246,7 @@ test("groupTraceNodes -- attaches kind when a map is supplied", () => {
     ]),
     kindOf,
   );
-  assertEquals(nodes[0].kind, "analyze");
+  assertEquals(nodes[0].kind, "model.call");
   assertEquals(nodes[1].kind, undefined);
 });
 

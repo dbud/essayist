@@ -3,8 +3,7 @@ import { Effect } from "effect";
 import { test } from "vitest";
 
 import { ProposedMarksSchema } from "#/reviews/pipeline/steps/mark.ts";
-import { StepSummarySchema } from "#/reviews/pipeline/steps/synthesize.ts";
-import { AnalysisSchema } from "#/reviews/pipeline/vocabulary.ts";
+import { AnalysisSchema, SummarySchema } from "#/reviews/pipeline/vocabulary.ts";
 
 import { type ModelCallRecord } from "./service.ts";
 import { createStubModelClient } from "./stub.ts";
@@ -179,7 +178,7 @@ test("summary is grounded in the placed marks", async () => {
     "structure",
   ].join("\n");
   const result = await Effect.runPromise(
-    client.callModelStructured(input, StepSummarySchema, ["stub"]),
+    client.callModelStructured(input, SummarySchema, ["stub"]),
   );
   assertEquals(result.summary.includes("2 mark(s) placed"), true);
   assertEquals(result.summary.includes("grammar"), true);

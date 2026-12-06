@@ -2,6 +2,8 @@
 
 import { type Effect, Schema } from "effect";
 
+import type { ArtifactDef } from "./artifact.ts";
+
 export interface StepTypes {
   artifacts: Record<string, unknown>;
   events?: unknown;
@@ -66,6 +68,8 @@ export interface NodeContext<T extends StepTypes, P = unknown> {
   emit(event: T["events"]): Effect.Effect<void>;
   /** Create an output artifact; provenance is stamped with this node. */
   artifact<N extends ArtifactType<T>>(type: N, data: T["artifacts"][N]): Artifact<T, N>;
+  /** For steps whose output type comes from config, and for rendering inputs. */
+  artifactDef(type: string): ArtifactDef | undefined;
 }
 
 /** Rejected before any node runs: a duplicate id, an unknown dependency or kind, an invalid

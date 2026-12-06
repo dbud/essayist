@@ -1,49 +1,9 @@
-import { type Effect, Schema } from "effect";
+import { Schema } from "effect";
 
-import type { Artifact, FlowNodeOf, FlowTypes, NodeContext, StepTypes } from "./types.ts";
-
-export interface ArtifactDef<D = unknown> {
-  readonly schema: Schema.Codec<D, Schema.Json>;
-  render?(data: D): string;
-}
-
-export function artifactType<C extends Schema.Codec<unknown, Schema.Json>>(
-  schema: C,
-  render?: (data: C["Type"]) => string,
-): ArtifactDef<C["Type"]> {
-  return { schema, render };
-}
-
-/** The payload is data, so a graph can be checked before it runs and stored as JSON. */
-export interface StepDef<T extends StepTypes, P = unknown, R = never> {
-  readonly payload: Schema.Codec<P, Schema.Json>;
-  execute(payload: P, ctx: NodeContext<T, P>): Effect.Effect<Artifact<T>[], Error, R>;
-}
-
-/** Curried: the vocabulary is given explicitly, and the payload and service types are inferred.
- * Usage: `step<T>()({ payload, execute })`. */
-export function step<T extends StepTypes>() {
-  return <P, R = never>(def: StepDef<T, P, R>): StepDef<T, P, R> => def;
-}
-
-/** Settings are checked before expanding. */
-export interface RecipeDef<T extends FlowTypes, P = unknown, C = unknown> {
-  readonly settings: Schema.Codec<P, Schema.Json>;
-  /** Returns the unit's nodes and its terminal, the node that holds the unit's result. Any later
-   * unit that takes this unit as an input depends on the terminal. In `unit.inputs`, each input
-   * unit is already replaced by its terminal. */
-  expand(unit: UnitOf<P>, context: C): { nodes: FlowNodeOf<T>[]; terminal: string };
-}
-
-export interface UnitOf<P> {
-  readonly id: string;
-  readonly inputs: readonly string[];
-  readonly settings: P;
-}
-
-export function recipe<T extends FlowTypes, C>() {
-  return <P>(def: RecipeDef<T, P, C>): RecipeDef<T, P, C> => def;
-}
+import type { ArtifactDef, EncodedArtifact } from "./artifact.ts";
+import type { RecipeDef } from "./recipe.ts";
+import type { StepDef } from "./step.ts";
+import type { Artifact, FlowTypes } from "./types.ts";
 
 export type ArtifactDefs = Record<string, ArtifactDef<any>>;
 type StepDefs = Record<string, StepDef<any, any, any>>;
@@ -68,7 +28,7 @@ export class Registry<A extends ArtifactDefs, S extends StepDefs, E, M extends R
   readonly recipes: M;
   readonly event: Schema.Codec<E, Schema.Json>;
   /** A union tagged by `type`. */
-  readonly Artifact: Schema.Codec<Artifact<RegistryTypes<A, S, E>>, Schema.Json>;
+  readonly Artifact: Schema.Codec<Artifact<RegistryTypes<A, S, E>>, EncodedArtifact>;
 
   constructor({
     artifacts,

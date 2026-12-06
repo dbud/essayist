@@ -1,11 +1,12 @@
 import { Schema } from "effect";
 
 import { ResolvedAttempt, ResolvedReviewUnit } from "#/config/types.ts";
-import type { ForwardSpec, PassWhenSpec } from "#/flow/helpers.ts";
-import { recipe } from "#/flow/registry.ts";
+import type { ForwardSpec, PassWhenSpec } from "#/flow/forward.ts";
+import { recipe } from "#/flow/recipe.ts";
 import type { FlowNodeOf } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import type { ReviewTypes } from "#/reviews/pipeline/registry.ts";
 import type { MarkContext } from "#/reviews/pipeline/steps/mark.ts";
+import { ModelCall } from "#/reviews/pipeline/steps/model.ts";
 import type { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
 
 export interface ReviewContext {
@@ -17,18 +18,11 @@ export interface ReviewContext {
 const reviewRecipe = recipe<ReviewTypes, ReviewContext>();
 
 export const callRecipe = reviewRecipe({
-  settings: Schema.Struct({
-    step: Schema.Literals(["analyze", "synthesize"]),
-    unit: ResolvedReviewUnit,
+  settings: ModelCall,
+  expand: ({ id, inputs, settings }, { source }) => ({
+    nodes: [{ id, kind: "model.call", dependsOn: [...inputs, source], payload: settings }],
+    terminal: id,
   }),
-  expand: ({ id, inputs, settings: { step, unit } }, { source }) => {
-    const dependsOn = [...inputs, source];
-    const node: FlowNodeOf<ReviewTypes> =
-      step === "analyze"
-        ? { id, kind: "analyze", dependsOn, payload: unit }
-        : { id, kind: "synthesize", dependsOn, payload: unit };
-    return { nodes: [node], terminal: id };
-  },
 });
 
 /** Repair rounds run only while marks fail to match the text. The collect node re-emits every

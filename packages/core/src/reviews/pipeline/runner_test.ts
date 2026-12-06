@@ -58,6 +58,7 @@ function passFixture(units: ReviewUnit[]): ResolvedReviewPass {
       }),
       ...(unit.summary && { summary: true }),
     })),
+    artifacts: {},
   };
 }
 

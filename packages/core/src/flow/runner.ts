@@ -1,8 +1,10 @@
 import { distinct, sortBy } from "@std/collections";
 import { Clock, Deferred, Effect, Exit, Result, Schema } from "effect";
 
-import { asMessage, describe } from "./cause.ts";
-import type { ArtifactDef, StepDef } from "./registry.ts";
+import { asMessage, describeCause } from "#/errors.ts";
+
+import type { ArtifactDef } from "./artifact.ts";
+import type { StepDef } from "./step.ts";
 import type {
   Artifact,
   ArtifactType,
@@ -188,6 +190,7 @@ export class FlowRunner<T extends FlowTypes, R = never> {
           data,
           producedBy: node.id,
         }),
+        artifactDef: (type) => this.#artifacts.get(type),
       };
       const step = this.#steps.get(node.kind);
       const attempt: Effect.Effect<Artifact<T>[], Error, R> =
@@ -212,7 +215,7 @@ export class FlowRunner<T extends FlowTypes, R = never> {
             status: "failed",
             startedAt,
             completedAt,
-            error: describe(exit.cause),
+            error: describeCause(exit.cause),
           };
       yield* this.#emit({ type: "node_end", nodeId: node.id, run });
       return run;
@@ -228,7 +231,9 @@ export class FlowRunner<T extends FlowTypes, R = never> {
       }
       const checked = Schema.decodeUnknownExit(Schema.toType(def.schema))(data);
       if (Exit.isFailure(checked)) {
-        return Effect.fail(new Error(`invalid "${type}" artifact: ${describe(checked.cause)}`));
+        return Effect.fail(
+          new Error(`invalid "${type}" artifact: ${describeCause(checked.cause)}`),
+        );
       }
     }
     return Effect.succeed(produced);
@@ -269,7 +274,7 @@ function wire<T extends FlowTypes, R>(
     if (Exit.isFailure(checked)) {
       return Result.fail(
         new FlowGraphError({
-          reason: `node "${node.id}" has an invalid payload for kind "${node.kind}": ${describe(checked.cause)}`,
+          reason: `node "${node.id}" has an invalid payload for kind "${node.kind}": ${describeCause(checked.cause)}`,
         }),
       );
     }

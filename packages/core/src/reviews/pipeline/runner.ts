@@ -12,6 +12,7 @@ import {
 } from "effect";
 
 import type { ResolvedReviewPass } from "#/config/types.ts";
+import { asMessage } from "#/errors.ts";
 import type { Files } from "#/files/service.ts";
 import { FlowRunner } from "#/flow/runner.ts";
 import type { FlowEvent } from "#/flow/types.ts";
@@ -27,11 +28,11 @@ import type { TraceEvent } from "#/reviews/trace/types.ts";
 import type { ReviewRun } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
-import { buildReviewGraph } from "./build_graph.ts";
-import { reviewRegistry, type ReviewServices, type ReviewTypes } from "./graph.ts";
+import { buildReviewGraph } from "./graph.ts";
 import { tolerate } from "./observer/tolerate.ts";
 import type { ReviewObserver } from "./observer/types.ts";
 import { ReviewPacing } from "./pacing.ts";
+import { registryFor, type ReviewServices, type ReviewTypes } from "./registry.ts";
 
 /** Services the review pass runs on: the steps pull them from context. */
 type RunnerServices =
@@ -134,7 +135,16 @@ function execute(
     const { wsId } = yield* WorkspaceId;
     const { heartbeatMs, staleMs } = yield* ReviewPacing;
     const owner = yield* claim(runs, run.id, staleMs);
-    const completed = foldCompleted(priorTrace);
+    const registry = registryFor(pass.artifacts);
+    const encodeArtifacts = Schema.encodeEffect(Schema.mutable(Schema.Array(registry.Artifact)));
+    // The runner checked these artifacts against their schemas, so encoding them can't fail.
+    const stored = (event: FlowEvent<ReviewTypes>) =>
+      event.type === "node_end" && event.run.status === "completed"
+        ? Effect.map(Effect.orDie(encodeArtifacts(event.run.artifacts)), (artifacts) => ({
+            ...event,
+            run: { ...event.run, artifacts },
+          }))
+        : Effect.succeed(event);
 
     const settled = (
       done: ReviewRun,
@@ -150,11 +160,7 @@ function execute(
     const record = (event: FlowEvent<ReviewTypes>): Effect.Effect<void> =>
       Effect.gen(function* () {
         const at = yield* Clock.currentTimeMillis;
-        const entry: TraceEvent = {
-          seq: seq++,
-          at,
-          ...event,
-        };
+        const entry: TraceEvent = { seq: seq++, at, ...(yield* stored(event)) };
         yield* Queue.offer(queue, entry);
         yield* logTraceEvent(entry);
       });
@@ -177,17 +183,16 @@ function execute(
 
     // The native steps read their services from context.
     const flow = new FlowRunner<ReviewTypes, ReviewServices>({
-      registry: reviewRegistry,
+      registry,
       onEvent: record,
     });
 
-    // A build error fails the run, like a graph the runner rejects.
-    const flowRun = buildReviewGraph(pass, {
-      runId: run.id,
-      fileId: run.fileId,
-      versionId: run.versionId,
-    }).pipe(
-      Effect.flatMap(({ graph }) => flow.run(graph, { completed })),
+    // A trace that no longer decodes or a graph that fails to build fails the run.
+    const flowRun = Effect.all([
+      foldCompleted(priorTrace, registry.Artifact),
+      buildReviewGraph(pass, { runId: run.id, fileId: run.fileId, versionId: run.versionId }),
+    ]).pipe(
+      Effect.flatMap(([completed, { graph }]) => flow.run(graph, { completed })),
       Effect.provideService(WorkspaceId, { wsId }),
     );
     const flowOutcome = yield* Effect.result(flowRun);
@@ -214,7 +219,7 @@ function execute(
     const tail = yield* Effect.result(
       Effect.gen(function* () {
         const summary = yield* Effect.try({
-          try: () => view<ReviewTypes>(result.artifacts).one("summary"),
+          try: () => view<ReviewTypes>(result.artifacts).one("summary").summary,
           catch: () => new SummaryMissingError(),
         });
         const done = yield* runs.completeRun(run.id, summary);
@@ -236,8 +241,4 @@ class SummaryMissingError extends Schema.TaggedError<SummaryMissingError>()(
   override get message() {
     return "the run committed no summary artifact";
   }
-}
-
-function asMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
 }

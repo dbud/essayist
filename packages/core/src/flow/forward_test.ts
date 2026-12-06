@@ -2,9 +2,11 @@ import { assertEquals } from "@std/assert";
 import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import { type ForwardSpec, forwardStep, type PassWhenSpec, passWhenStep } from "./helpers.ts";
-import { artifactType, defineRegistry, step } from "./registry.ts";
+import { artifactType } from "./artifact.ts";
+import { type ForwardSpec, forwardStep, type PassWhenSpec, passWhenStep } from "./forward.ts";
+import { defineRegistry } from "./registry.ts";
 import { FlowRunner } from "./runner.ts";
+import { step } from "./step.ts";
 import type { FlowGraph, FlowRunResult, FlowTypes } from "./types.ts";
 
 interface HelperTypes extends FlowTypes {

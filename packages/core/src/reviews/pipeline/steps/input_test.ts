@@ -2,11 +2,15 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { ResolvedPrompts } from "#/config/types.ts";
+import type { ArtifactDef } from "#/flow/artifact.ts";
 import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
-import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
+import { reviewArtifacts, type ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 import type { FailedMarkAttempt } from "#/reviews/types.ts";
 
 import { composeCallInput, composeRepairInput } from "./input.ts";
+
+const DEFS: Readonly<Record<string, ArtifactDef>> = reviewArtifacts;
+const artifactDef = (type: string): ArtifactDef | undefined => DEFS[type];
 
 const PROMPTS: ResolvedPrompts = {
   system: "You are an editor.",
@@ -44,6 +48,7 @@ test("composeCallInput -- renders an outline section as a line range", () => {
   const input = composeCallInput(
     PROMPTS,
     inputsOf({ type: "analysis", data: ANALYSIS, producedBy: "analyze" }),
+    artifactDef,
   );
 
   assertEquals(input.includes("lines 3-11: Sets up drafts as raw material."), true);
@@ -60,6 +65,7 @@ test("composeCallInput -- prompts first, artifacts in order, essay last", () => 
         producedBy: "content",
       },
     ),
+    artifactDef,
   );
 
   assertEquals(input.startsWith("You are an editor."), true);
@@ -85,6 +91,7 @@ test("composeCallInput -- renders every artifact in dependsOn order", () => {
       },
       { type: "content", data: "essay", producedBy: "content" },
     ),
+    artifactDef,
   );
 
   assertEquals(input.indexOf("Thesis: first") < input.indexOf("Thesis: second"), true);

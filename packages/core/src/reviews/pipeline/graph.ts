@@ -1,32 +1,41 @@
-import { forwardStep, passWhenStep } from "#/flow/helpers.ts";
-import { defineRegistry, type ServicesOf, type TypesOf } from "#/flow/registry.ts";
+import { Effect } from "effect";
 
-import { callRecipe, marksRecipe } from "./recipes.ts";
-import { analyzeStep } from "./steps/analyze.ts";
-import { markApplyStep, markProposeStep, markRepairStep } from "./steps/mark.ts";
-import { sourceStep } from "./steps/source.ts";
-import { synthesizeStep } from "./steps/synthesize.ts";
-import { ReviewNodeEvent, reviewArtifacts, type ReviewStepTypes } from "./vocabulary.ts";
+import type { ResolvedReviewPass, ResolvedReviewUnit } from "#/config/types.ts";
+import { type BuiltGraph, buildGraph, type UnitSpec } from "#/flow/recipe.ts";
+import type { FlowGraphError } from "#/flow/types.ts";
+import { reviewRegistry, type ReviewTypes } from "#/reviews/pipeline/registry.ts";
+import type { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
+import type { ReviewPlan } from "#/reviews/progress.ts";
 
-const reviewSteps = defineRegistry({
-  artifacts: reviewArtifacts,
-  steps: {
-    source: sourceStep,
-    analyze: analyzeStep,
-    "mark.propose": markProposeStep,
-    "mark.propose.repair": markRepairStep,
-    "mark.apply": markApplyStep,
-    "mark.repair.gate": passWhenStep<ReviewStepTypes>(),
-    "mark.collect": forwardStep<ReviewStepTypes>(),
-    synthesize: synthesizeStep,
-  },
-  event: ReviewNodeEvent,
-});
+const CONTENT = "content";
 
-export type ReviewTypes = TypesOf<typeof reviewSteps>;
+/** A preview graph has no run, so its pin is empty. */
+const INERT_PIN: ReviewPin = { runId: "", fileId: "", versionId: "" };
 
-export const reviewRegistry = reviewSteps.extend({
-  recipes: { call: callRecipe, marks: marksRecipe },
-});
+export function buildReviewGraph(
+  pass: ResolvedReviewPass,
+  pin: ReviewPin = INERT_PIN,
+): Effect.Effect<BuiltGraph<ReviewTypes>, FlowGraphError> {
+  return buildGraph(reviewRegistry.recipes, pass.units.map(unitSpec), { pin, source: CONTENT }, [
+    { id: CONTENT, kind: "source", dependsOn: [], payload: pin },
+  ]);
+}
 
-export type ReviewServices = ServicesOf<typeof reviewRegistry>;
+/** The units of a pass with the graph nodes each one runs, in unit order. */
+export function reviewPlan(pass: ResolvedReviewPass): Effect.Effect<ReviewPlan, FlowGraphError> {
+  return Effect.map(buildReviewGraph(pass), (built) => built.units);
+}
+
+function unitSpec(unit: ResolvedReviewUnit): UnitSpec {
+  const { id, inputs, attempt, prompts, pool } = unit;
+  if (attempt) return { id, inputs, recipe: "marks", settings: { unit, attempt } };
+  // Until passes name their output types, a summary unit writes the summary and any other unit
+  // an analysis.
+  const output = unit.summary ? "summary" : "analysis";
+  return {
+    id,
+    inputs,
+    recipe: "call",
+    settings: { prompts, pool, output, includeExample: !unit.summary },
+  };
+}

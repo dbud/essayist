@@ -13,8 +13,7 @@ import {
   type ReviewPass,
   type ReviewUnit,
 } from "#/config/types.ts";
-
-import { renderCategories } from "./steps/input.ts";
+import { bulletList, joinBlocks, section } from "#/text/markdown.ts";
 
 /** Resolution fails on a structurally invalid pass. */
 export class ConfigInvalidError extends Schema.TaggedError<ConfigInvalidError>()(
@@ -62,7 +61,8 @@ export const resolveReviewPass = (
     const units = yield* Effect.all(
       pass.units.map((unit) => resolveUnit(pass.id, pass.modelPoolId, unit, system, vars)),
     );
-    return { pass, units };
+    // Stored passes can't define artifact types yet; the pass document will.
+    return { pass, units, artifacts: {} };
   });
 
 const assertUnitOrder = (pass: ReviewPass): Effect.Effect<void, ConfigInvalidError> =>
@@ -202,3 +202,22 @@ const resolveUnitAttempt = (
     );
     return { categories, repairRounds: attempt.repairRounds ?? 1 };
   });
+
+/**
+ * The unit's allowed mark labels, with descriptions, as a prompt section; undefined for units that
+ * place no marks.
+ */
+function renderCategories(categories: readonly Category[]): string | undefined {
+  if (categories.length === 0) return undefined;
+  return joinBlocks(
+    section("Allowed labels"),
+    bulletList(
+      categories.map((category) =>
+        Option.match(category.description, {
+          onNone: () => category.label,
+          onSome: (description) => `${category.label}: ${description}`,
+        }),
+      ),
+    ),
+  );
+}

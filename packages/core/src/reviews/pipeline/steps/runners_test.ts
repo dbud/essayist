@@ -4,18 +4,25 @@ import { test } from "vitest";
 
 import { ModelPool, type ResolvedReviewUnit } from "#/config/types.ts";
 import type { CoreServices } from "#/d1/layer.ts";
-import type { PassWhenSpec } from "#/flow/helpers.ts";
+import { artifactTypeFromJsonSchema } from "#/flow/artifact.ts";
+import type { PassWhenSpec } from "#/flow/forward.ts";
 import { FlowRunner } from "#/flow/runner.ts";
 import type { FlowEvent, FlowGraph, FlowRunResult } from "#/flow/types.ts";
 import { Marks } from "#/marks/service.ts";
 import { createFakeClient } from "#/model/fake_client.ts";
 import { ModelClient } from "#/model/service.ts";
-import { reviewRegistry, type ReviewServices, type ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import {
+  registryFor,
+  reviewRegistry,
+  type ReviewServices,
+  type ReviewTypes,
+} from "#/reviews/pipeline/registry.ts";
 import type { ReviewNodeEvent } from "#/reviews/pipeline/vocabulary.ts";
 import { openReviewDatabase, reviewedFile } from "#/reviews/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import type { MarkContext } from "./mark.ts";
+import type { ModelCall } from "./model.ts";
 
 const ANALYSIS_ROUND =
   '{"thesis":"Drafts are raw material.","claims":[],"outline":[],"strengths":[],"risks":[]}';
@@ -32,6 +39,11 @@ function unitPayload(id: string, directive: string): ResolvedReviewUnit {
     pool: new ModelPool({ id: "pool", name: "Pool", models: ["m/a"] }),
     inputs: [],
   };
+}
+
+function callPayload(directive: string, output: string, includeExample: boolean): ModelCall {
+  const { prompts, pool } = unitPayload("call", directive);
+  return { prompts, pool, output, includeExample };
 }
 
 const GATE_PAYLOAD: PassWhenSpec = {
@@ -111,9 +123,9 @@ test("review runners -- analyze, propose, apply, and synthesize in a flow", asyn
       },
       {
         id: "structure",
-        kind: "analyze",
+        kind: "model.call",
         dependsOn: ["content"],
-        payload: unitPayload("structure", "Analyze the draft."),
+        payload: callPayload("Analyze the draft.", "analysis", true),
       },
       {
         id: "mechanics.propose",
@@ -129,9 +141,9 @@ test("review runners -- analyze, propose, apply, and synthesize in a flow", asyn
       },
       {
         id: "summary",
-        kind: "synthesize",
+        kind: "model.call",
         dependsOn: ["content", "mechanics.apply"],
-        payload: unitPayload("summary", "Summarize."),
+        payload: callPayload("Summarize.", "summary", false),
       },
     ],
   };
@@ -150,7 +162,7 @@ test("review runners -- analyze, propose, apply, and synthesize in a flow", asyn
     placed.map((attempt) => [attempt.selectedText, attempt.marked]),
     [["brave", true]],
   );
-  assertEquals(artifactsOf(result, "summary")[0], "Solid draft.");
+  assertEquals(artifactsOf(result, "summary")[0], { summary: "Solid draft." });
   // The propose prompt carries the referenced analysis content.
   assertEquals(inputs[1].includes("Thesis: Drafts are raw material."), true);
   assertEquals(customs(events), [
@@ -319,5 +331,64 @@ test("review runners -- a repair round re-quotes failed spans", async () => {
   assertEquals(
     marks.map((mark) => mark.selectedText),
     ["hello"],
+  );
+});
+
+test("review runners -- a model call writes an artifact type defined in data", async () => {
+  const fixture = await setup("hello brave world");
+  const { client, inputs } = createFakeClient([
+    { text: '{"claims":["Drafts matter."],"strength":4}' },
+    { text: '{"marks":[]}' },
+  ]);
+  const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
+  const argumentMap = await Effect.runPromise(
+    artifactTypeFromJsonSchema({
+      type: "object",
+      properties: {
+        claims: { type: "array", items: { type: "string" }, description: "The essay's claims." },
+        strength: { type: "integer", description: "How well they are supported, 1 to 5." },
+      },
+      required: ["claims"],
+    }),
+  );
+  const flow = new FlowRunner<ReviewTypes, ReviewServices>({
+    registry: registryFor({ "argument-map": argumentMap }),
+  });
+
+  const result = await runFlow(fixture, env, flow, {
+    nodes: [
+      { id: "content", kind: "source", dependsOn: [], payload: fixture.source },
+      {
+        id: "map",
+        kind: "model.call",
+        dependsOn: ["content"],
+        payload: callPayload("Map the argument.", "argument-map", false),
+      },
+      {
+        id: "mechanics.propose",
+        kind: "mark.propose",
+        dependsOn: ["map", "content"],
+        payload: unitPayload("mechanics", "Mark mechanics."),
+      },
+    ],
+  });
+
+  assertEquals(result.status, "completed");
+  // The type is only known at run time, so the artifact is compared as a plain value.
+  const map: unknown = result.artifacts[1];
+  assertEquals(map, {
+    type: "argument-map",
+    data: { claims: ["Drafts matter."], strength: 4 },
+    producedBy: "map",
+  });
+  // The output instructions carry the field descriptions of the JSON Schema.
+  assertEquals(
+    inputs[0].includes("strength: integer, optional -- How well they are supported"),
+    true,
+  );
+  // The next prompt renders the artifact without a renderer of its own.
+  assertEquals(
+    inputs[1].includes("## argument-map\n\nclaims:\n  - Drafts matter.\nstrength: 4"),
+    true,
   );
 });

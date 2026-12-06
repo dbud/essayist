@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { category, reviewPass } from "#/config/testing.ts";
 import type { ResolvedReviewPass, ResolvedReviewUnit } from "#/config/types.ts";
 
-import { reviewPlan } from "./pipeline/build_graph.ts";
+import { reviewPlan } from "./pipeline/graph.ts";
 import {
   applyTraceEvent,
   feedTraceEvent,
@@ -39,6 +39,7 @@ const pass: ResolvedReviewPass = {
     }),
     unit({ id: "summary", inputs: ["mechanics"], summary: true }),
   ],
+  artifacts: {},
 };
 
 const plan = Effect.runSync(reviewPlan(pass));

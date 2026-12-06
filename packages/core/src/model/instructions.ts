@@ -10,13 +10,9 @@ type Ast = SchemaAST.AST;
 type Annotations = Schema.Annotations.Documentation<Schema.Json>;
 
 function annotationsOf(ast: Ast): Annotations {
-  // Resolved the way Effect does: a checked schema (Int, bounded numbers) keeps its annotations on
-  // the last check; unchecked ones keep them on the node.
-  const resolved =
-    ast.checks !== undefined && ast.checks.length > 0
-      ? ast.checks[ast.checks.length - 1].annotations
-      : ast.annotations;
-  return resolved ?? {};
+  // Annotations sit on the last check (`Schema.Int.annotate`) or on the node (schemas translated
+  // from JSON Schema). Those on the check win.
+  return { ...ast.annotations, ...ast.checks?.at(-1)?.annotations };
 }
 
 /** A check marking whole numbers, the way `Schema.Int` carries one. The id

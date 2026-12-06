@@ -3,9 +3,9 @@ import { Effect, Schema } from "effect";
 
 import { ResolvedReviewUnit } from "#/config/types.ts";
 import type { FileMissingError } from "#/files/types.ts";
-import { step } from "#/flow/registry.ts";
+import { step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
-import { callStructured } from "#/reviews/pipeline/call.ts";
+import { callStructured } from "#/reviews/pipeline/steps/call.ts";
 import {
   type MarkProposal,
   MarkProposalSchema,
@@ -101,11 +101,11 @@ export const markApplyStep = step<ReviewStepTypes>()({
 
 export const markProposeStep = step<ReviewStepTypes>()({
   payload: ResolvedReviewUnit,
-  execute: ({ prompts, pool }, { inputs, artifact, emit }) =>
+  execute: ({ prompts, pool }, { inputs, artifact, emit, artifactDef }) =>
     Effect.gen(function* () {
       const result = yield* callStructured({
         onEvent: emit,
-        input: composeCallInput(prompts, inputs),
+        input: composeCallInput(prompts, inputs, artifactDef),
         models: pool.models,
         schema: ProposedMarksSchema,
         includeExample: true,
