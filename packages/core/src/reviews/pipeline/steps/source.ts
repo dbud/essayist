@@ -4,11 +4,16 @@ import { Files } from "#/files/service.ts";
 import { step } from "#/flow/registry.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 
-export const SourcePin = Schema.Struct({ fileId: Schema.String, versionId: Schema.String });
-export type SourcePin = typeof SourcePin.Type;
+/** Binds a graph to a run over one file version. */
+export const ReviewPin = Schema.Struct({
+  runId: Schema.String,
+  fileId: Schema.String,
+  versionId: Schema.String,
+});
+export type ReviewPin = typeof ReviewPin.Type;
 
 export const sourceStep = step<ReviewStepTypes>()({
-  payload: SourcePin,
+  payload: ReviewPin,
   execute: ({ fileId, versionId }, { artifact }) =>
     Effect.gen(function* () {
       const files = yield* Files;

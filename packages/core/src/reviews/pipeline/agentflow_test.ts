@@ -1,4 +1,5 @@
 import { assertEquals } from "@std/assert";
+import { Effect } from "effect";
 import { test } from "vitest";
 
 import { category, reviewPass } from "#/config/testing.ts";
@@ -50,26 +51,30 @@ global
 end`;
 
 test("agentflowDefinition -- an empty pass is just the source", () => {
-  const graph = buildReviewGraph(passFixture([]), {
-    runId: "r",
-    fileId: "f",
-    versionId: "v1",
-  });
+  const { graph } = Effect.runSync(
+    buildReviewGraph(passFixture([]), {
+      runId: "r",
+      fileId: "f",
+      versionId: "v1",
+    }),
+  );
 
   assertEquals(agentflowDefinition(graph), EMPTY_PASS);
 });
 
 test("agentflowDefinition -- renders a pass with a mark unit", () => {
-  const graph = buildReviewGraph(
-    passFixture([
-      unitFixture({ id: "analyze" }),
-      unitFixture({
-        id: "mechanics",
-        attempt: { allowedCategoryIds: ["grammar"] },
-      }),
-      unitFixture({ id: "synthesize", summary: true }),
-    ]),
-    { runId: "r", fileId: "f", versionId: "v1" },
+  const { graph } = Effect.runSync(
+    buildReviewGraph(
+      passFixture([
+        unitFixture({ id: "analyze" }),
+        unitFixture({
+          id: "mechanics",
+          attempt: { allowedCategoryIds: ["grammar"] },
+        }),
+        unitFixture({ id: "synthesize", summary: true }),
+      ]),
+      { runId: "r", fileId: "f", versionId: "v1" },
+    ),
   );
 
   assertEquals(

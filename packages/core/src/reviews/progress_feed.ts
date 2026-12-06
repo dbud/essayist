@@ -23,7 +23,13 @@ export function loadProgressFeed(
         ConfigInvalidError: () => Effect.succeed(undefined),
       }),
     );
-    const plan: ReviewPlan = pass === undefined ? new Map() : reviewPlan(pass);
+    // A pass that no longer builds shows no plan rather than failing the feed.
+    const plan: ReviewPlan =
+      pass === undefined
+        ? new Map()
+        : yield* reviewPlan(pass).pipe(
+            Effect.catchTag("FlowGraphError", () => Effect.succeed(new Map())),
+          );
     const trace = yield* TraceEvents.use((traces) => traces.get(run.id));
     return progressFeed(plan, trace);
   });

@@ -1,145 +1,34 @@
-import type { ResolvedReviewPass, ResolvedReviewUnit } from "#/config/types.ts";
-import type { ForwardSpec, PassWhenSpec } from "#/flow/helpers.ts";
-import type { FlowGraph, FlowNodeOf } from "#/flow/types.ts";
-import type { ReviewPlan } from "#/reviews/progress.ts";
+import { Effect } from "effect";
 
-import type { ReviewTypes } from "./graph.ts";
-import type { MarkContext } from "./steps/mark.ts";
+import type { ResolvedReviewPass, ResolvedReviewUnit } from "#/config/types.ts";
+import { type BuiltGraph, buildGraph, type UnitSpec } from "#/flow/graph.ts";
+import type { FlowGraphError } from "#/flow/types.ts";
+import { reviewRegistry, type ReviewTypes } from "#/reviews/pipeline/graph.ts";
+import type { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
+import type { ReviewPlan } from "#/reviews/progress.ts";
 
 const CONTENT = "content";
 
-/** Binds a graph to a run over one file version. */
-export interface ReviewPin {
-  runId: string;
-  fileId: string;
-  versionId: string;
-}
+/** A preview graph has no run, so its pin is empty. */
+const INERT_PIN: ReviewPin = { runId: "", fileId: "", versionId: "" };
 
-/** Decompose a resolved review pass into a flow graph: a model-call node
- * per unit, with attempt units unrolling their mark subgraph behind gates. Unit inputs stay
- * symbolic (unit ids) until every unit is built; a final pass resolves each unit to the node
- * standing for the finished unit. The source node and every apply node pin the review to one file
- * version; a preview graph (pin omitted) carries an inert pin. */
 export function buildReviewGraph(
   pass: ResolvedReviewPass,
-  pin?: ReviewPin,
-): FlowGraph<ReviewTypes> {
-  const nodes: FlowNodeOf<ReviewTypes>[] = [
-    {
-      id: CONTENT,
-      kind: "source",
-      dependsOn: [],
-      payload: {
-        fileId: pin?.fileId ?? "",
-        versionId: pin?.versionId ?? "",
-      },
-    },
-  ];
-  const terminals = new Map<string, string>();
-  for (const unit of pass.units) {
-    const built = unitNodes(unit, pin);
-    nodes.push(...built.nodes);
-    terminals.set(unit.id, built.terminalId);
-  }
-  return {
-    nodes: nodes.map((node) => ({
-      ...node,
-      dependsOn: node.dependsOn.map((dep) => terminals.get(dep) ?? dep),
-    })),
-  };
+  pin: ReviewPin = INERT_PIN,
+): Effect.Effect<BuiltGraph<ReviewTypes>, FlowGraphError> {
+  return buildGraph(reviewRegistry.recipes, pass.units.map(unitSpec), { pin, source: CONTENT }, [
+    { id: CONTENT, kind: "source", dependsOn: [], payload: pin },
+  ]);
 }
 
 /** The units of a pass with the graph nodes each one runs, in unit order. */
-export function reviewPlan(pass: ResolvedReviewPass): ReviewPlan {
-  return new Map(pass.units.map((unit) => [unit.id, unitNodes(unit).nodes.map((node) => node.id)]));
+export function reviewPlan(pass: ResolvedReviewPass): Effect.Effect<ReviewPlan, FlowGraphError> {
+  return Effect.map(buildReviewGraph(pass), (built) => built.units);
 }
 
-/** The nodes of one unit and the node standing for the finished unit. */
-function unitNodes(
-  unit: ResolvedReviewUnit,
-  pin?: ReviewPin,
-): { nodes: FlowNodeOf<ReviewTypes>[]; terminalId: string } {
-  if (unit.attempt) {
-    return markNodes(unit, unit.attempt, pin);
-  }
-  const kind = unit.summary ? "synthesize" : "analyze";
-  return {
-    nodes: [
-      {
-        id: unit.id,
-        kind,
-        dependsOn: [...unit.inputs, CONTENT],
-        payload: unit,
-      },
-    ],
-    terminalId: unit.id,
-  };
-}
-
-/** The nodes of an attempt unit: propose, apply, gated repair rounds per
- * configured budget, and a collect node re-emitting all placed marks. */
-function markNodes(
-  unit: ResolvedReviewUnit,
-  attempt: NonNullable<ResolvedReviewUnit["attempt"]>,
-  pin?: ReviewPin,
-): { nodes: FlowNodeOf<ReviewTypes>[]; terminalId: string } {
-  const applyPayload: MarkContext = {
-    fileId: pin?.fileId ?? "",
-    versionId: pin?.versionId ?? "",
-    runId: pin?.runId ?? "",
-    categories: attempt.categories,
-  };
-  const gatePayload: PassWhenSpec = {
-    types: ["mark.failed"],
-    when: { present: "mark.failed" },
-  };
-  const nodes: FlowNodeOf<ReviewTypes>[] = [
-    {
-      id: `${unit.id}.propose`,
-      kind: "mark.propose",
-      dependsOn: [...unit.inputs, CONTENT],
-      payload: unit,
-    },
-    {
-      id: `${unit.id}.apply`,
-      kind: "mark.apply",
-      dependsOn: [`${unit.id}.propose`],
-      payload: applyPayload,
-    },
-  ];
-  const rounds = attempt.repairRounds;
-  const applies = [`${unit.id}.apply`];
-  let previousApply = `${unit.id}.apply`;
-  for (let round = 1; round <= rounds; round++) {
-    const gate = `${unit.id}.repair${round}.gate`;
-    const propose = `${unit.id}.repair${round}.propose`;
-    const apply = `${unit.id}.repair${round}.apply`;
-    nodes.push({
-      id: gate,
-      kind: "mark.repair.gate",
-      dependsOn: [previousApply],
-      payload: gatePayload,
-    });
-    nodes.push({
-      id: propose,
-      kind: "mark.propose.repair",
-      dependsOn: [gate, CONTENT],
-      payload: unit,
-    });
-    nodes.push({
-      id: apply,
-      kind: "mark.apply",
-      dependsOn: [propose],
-      payload: applyPayload,
-    });
-    applies.push(apply);
-    previousApply = apply;
-  }
-  nodes.push({
-    id: `${unit.id}.collect`,
-    kind: "mark.collect",
-    dependsOn: applies,
-    payload: { types: ["mark.placed"] } satisfies ForwardSpec,
-  });
-  return { nodes, terminalId: `${unit.id}.collect` };
+function unitSpec(unit: ResolvedReviewUnit): UnitSpec {
+  const { id, inputs, attempt } = unit;
+  if (attempt) return { id, inputs, recipe: "marks", settings: { unit, attempt } };
+  const step = unit.summary ? "synthesize" : "analyze";
+  return { id, inputs, recipe: "call", settings: { step, unit } };
 }

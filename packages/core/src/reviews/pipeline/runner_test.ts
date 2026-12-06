@@ -199,7 +199,7 @@ test("resumeReviewRun -- completes a pass with marks, summary, and a per-node tr
       unitFixture({
         id: "synthesize",
         summary: true,
-        inputs: ["analyze", "mechanics.propose"],
+        inputs: ["analyze", "mechanics"],
       }),
     ]),
   );

@@ -88,6 +88,12 @@ export const ResolvedPrompts = Schema.Struct({
 });
 export type ResolvedPrompts = typeof ResolvedPrompts.Type;
 
+export const ResolvedAttempt = Schema.Struct({
+  categories: Schema.Array(Schema.Struct(Category.fields)),
+  repairRounds: Schema.Int,
+});
+export type ResolvedAttempt = typeof ResolvedAttempt.Type;
+
 /** Resolved config for a unit, produced by resolveReviewPass. */
 export const ResolvedReviewUnit = Schema.Struct({
   id: Schema.String,
@@ -98,12 +104,7 @@ export const ResolvedReviewUnit = Schema.Struct({
   /** Unit ids whose artifacts this unit receives as context. */
   inputs: Schema.Array(Schema.String),
   /** Mark attempt config; present only on attempt units. */
-  attempt: Schema.optionalKey(
-    Schema.Struct({
-      categories: Schema.Array(Schema.Struct(Category.fields)),
-      repairRounds: Schema.Int,
-    }),
-  ),
+  attempt: Schema.optionalKey(ResolvedAttempt),
   /** The unit's artifact is the run summary. */
   summary: Schema.optionalKey(Schema.Boolean),
 });

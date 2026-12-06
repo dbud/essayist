@@ -135,11 +135,6 @@ function execute(
     const { heartbeatMs, staleMs } = yield* ReviewPacing;
     const owner = yield* claim(runs, run.id, staleMs);
     const completed = foldCompleted(priorTrace);
-    const graph = buildReviewGraph(pass, {
-      runId: run.id,
-      fileId: run.fileId,
-      versionId: run.versionId,
-    });
 
     const settled = (
       done: ReviewRun,
@@ -186,9 +181,15 @@ function execute(
       onEvent: record,
     });
 
-    const flowRun = flow
-      .run(graph, { completed })
-      .pipe(Effect.provideService(WorkspaceId, { wsId }));
+    // A build error fails the run, like a graph the runner rejects.
+    const flowRun = buildReviewGraph(pass, {
+      runId: run.id,
+      fileId: run.fileId,
+      versionId: run.versionId,
+    }).pipe(
+      Effect.flatMap(({ graph }) => flow.run(graph, { completed })),
+      Effect.provideService(WorkspaceId, { wsId }),
+    );
     const flowOutcome = yield* Effect.result(flowRun);
     // The heartbeat stops before the terminal write. No more events arrive, so the writer drains
     // the queue and finishes; joining it stores the whole trace before the run settles, and re-

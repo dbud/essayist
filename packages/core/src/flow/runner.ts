@@ -1,6 +1,7 @@
 import { distinct, sortBy } from "@std/collections";
-import { Cause, Clock, Deferred, Effect, Exit, Result, Schema } from "effect";
+import { Clock, Deferred, Effect, Exit, Result, Schema } from "effect";
 
+import { asMessage, describe } from "./cause.ts";
 import type { ArtifactDef, StepDef } from "./registry.ts";
 import type {
   Artifact,
@@ -346,17 +347,4 @@ function skipReason<T extends FlowTypes>(
     }
   }
   return `upstream failure: ${[...errors.values()].join("; ")}`;
-}
-
-/** One-line text for a node's cause: the first typed error or defect. */
-function describe(cause: Cause.Cause<unknown>): string {
-  const error = Cause.findError(cause);
-  if (Result.isSuccess(error)) return asMessage(error.success);
-  const defect = Cause.findDefect(cause);
-  if (Result.isSuccess(defect)) return asMessage(defect.success);
-  return "interrupted";
-}
-
-function asMessage(value: unknown): string {
-  return value instanceof Error ? value.message : String(value);
 }

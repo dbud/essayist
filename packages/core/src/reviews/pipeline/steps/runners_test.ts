@@ -60,12 +60,8 @@ async function setup(content: string) {
   const { file, version, run } = await Effect.runPromise(
     reviewedFile(content).pipe(Effect.provideService(WorkspaceId, { wsId }), Effect.provide(env)),
   );
-  const source = { fileId: file.id, versionId: version.id };
-  const apply: MarkContext = {
-    ...source,
-    runId: run.id,
-    categories: [{ id: "grammar", label: "grammar" }],
-  };
+  const source = { runId: run.id, fileId: file.id, versionId: version.id };
+  const apply: MarkContext = { ...source, categories: [{ id: "grammar", label: "grammar" }] };
   return { env, wsId, source, apply };
 }
 

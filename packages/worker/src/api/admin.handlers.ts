@@ -120,7 +120,11 @@ export const adminHandlers = HttpApiBuilder.group(
               ConfigInvalidError: (err) => Effect.fail(new ApiBadRequest({ message: err.message })),
             }),
           );
-          const graph = buildReviewGraph(resolved);
+          const { graph } = yield* buildReviewGraph(resolved).pipe(
+            Effect.catchTag("FlowGraphError", (err) =>
+              Effect.fail(new ApiBadRequest({ message: err.message })),
+            ),
+          );
           return {
             name: pass.name,
             nodes: graph.nodes.map((node) => ({ id: node.id, kind: node.kind })),

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
+import { Effect } from "effect";
 import { test } from "vitest";
 
 import { category, reviewPass } from "#/config/testing.ts";
@@ -63,11 +64,13 @@ test("buildReviewGraph -- decomposes a pass into nodes", () => {
     }),
     unitFixture({ id: "summary", summary: true, inputs: ["analyze"] }),
   ]);
-  const graph = buildReviewGraph(pass, {
-    runId: "r",
-    fileId: "f",
-    versionId: "v1",
-  });
+  const { graph } = Effect.runSync(
+    buildReviewGraph(pass, {
+      runId: "r",
+      fileId: "f",
+      versionId: "v1",
+    }),
+  );
 
   assertEquals(
     graph.nodes.map((node) => [node.id, node.kind, node.dependsOn]),
@@ -90,14 +93,16 @@ test("buildReviewGraph -- decomposes a pass into nodes", () => {
 });
 
 test("buildReviewGraph -- unrolls two repair rounds in a chain", () => {
-  const graph = buildReviewGraph(
-    passFixture([
-      unitFixture({
-        id: "mechanics",
-        attempt: { allowedCategoryIds: ["grammar"], repairRounds: 2 },
-      }),
-    ]),
-    { runId: "r", fileId: "f", versionId: "v1" },
+  const { graph } = Effect.runSync(
+    buildReviewGraph(
+      passFixture([
+        unitFixture({
+          id: "mechanics",
+          attempt: { allowedCategoryIds: ["grammar"], repairRounds: 2 },
+        }),
+      ]),
+      { runId: "r", fileId: "f", versionId: "v1" },
+    ),
   );
 
   assertEquals(
@@ -122,14 +127,16 @@ test("buildReviewGraph -- unrolls two repair rounds in a chain", () => {
 });
 
 test("buildReviewGraph -- a zero budget has no repair nodes", () => {
-  const graph = buildReviewGraph(
-    passFixture([
-      unitFixture({
-        id: "mechanics",
-        attempt: { allowedCategoryIds: ["grammar"], repairRounds: 0 },
-      }),
-    ]),
-    { runId: "r", fileId: "f", versionId: "v1" },
+  const { graph } = Effect.runSync(
+    buildReviewGraph(
+      passFixture([
+        unitFixture({
+          id: "mechanics",
+          attempt: { allowedCategoryIds: ["grammar"], repairRounds: 0 },
+        }),
+      ]),
+      { runId: "r", fileId: "f", versionId: "v1" },
+    ),
   );
 
   assertEquals(
@@ -139,43 +146,35 @@ test("buildReviewGraph -- a zero budget has no repair nodes", () => {
 });
 
 test("buildReviewGraph -- a unit input resolves to the unit's collect node", () => {
-  const graph = buildReviewGraph(
-    passFixture([
-      unitFixture({
-        id: "mechanics",
-        attempt: { allowedCategoryIds: ["grammar"], repairRounds: 2 },
-      }),
-      unitFixture({ id: "summary", summary: true, inputs: ["mechanics"] }),
-    ]),
-    { runId: "r", fileId: "f", versionId: "v1" },
+  const { graph } = Effect.runSync(
+    buildReviewGraph(
+      passFixture([
+        unitFixture({
+          id: "mechanics",
+          attempt: { allowedCategoryIds: ["grammar"], repairRounds: 2 },
+        }),
+        unitFixture({ id: "summary", summary: true, inputs: ["mechanics"] }),
+      ]),
+      { runId: "r", fileId: "f", versionId: "v1" },
+    ),
   );
 
   const summary = graph.nodes.find((node) => node.id === "summary");
   assertEquals(summary?.dependsOn, ["mechanics.collect", "content"]);
 });
 
-test("buildReviewGraph -- artifact references pass through as deps", () => {
-  const graph = buildReviewGraph(
-    passFixture([
-      unitFixture({
-        id: "mechanics",
-        attempt: { allowedCategoryIds: ["grammar"] },
-        inputs: ["analyze", "ghost"],
-      }),
-    ]),
-    { runId: "r", fileId: "f", versionId: "v1" },
-  );
+test("buildReviewGraph -- rejects an input that is not an earlier unit", async () => {
+  const pass = passFixture([
+    unitFixture({
+      id: "mechanics",
+      attempt: { allowedCategoryIds: ["grammar"] },
+      inputs: ["ghost"],
+    }),
+  ]);
 
-  assertEquals(
-    graph.nodes.map((node) => [node.id, node.dependsOn]),
-    [
-      ["content", []],
-      ["mechanics.propose", ["analyze", "ghost", "content"]],
-      ["mechanics.apply", ["mechanics.propose"]],
-      ["mechanics.repair1.gate", ["mechanics.apply"]],
-      ["mechanics.repair1.propose", ["mechanics.repair1.gate", "content"]],
-      ["mechanics.repair1.apply", ["mechanics.repair1.propose"]],
-      ["mechanics.collect", ["mechanics.apply", "mechanics.repair1.apply"]],
-    ],
+  await assertRejects(
+    () => Effect.runPromise(buildReviewGraph(pass)),
+    Error,
+    'unit "mechanics" receives from "ghost", which is not an earlier unit',
   );
 });

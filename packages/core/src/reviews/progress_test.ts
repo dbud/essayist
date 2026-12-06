@@ -1,4 +1,5 @@
 import { assertEquals, assertStrictEquals } from "@std/assert";
+import { Effect } from "effect";
 import { test } from "vitest";
 
 import { category, reviewPass } from "#/config/testing.ts";
@@ -40,7 +41,7 @@ const pass: ResolvedReviewPass = {
   ],
 };
 
-const plan = reviewPlan(pass);
+const plan = Effect.runSync(reviewPlan(pass));
 
 let seq = 0;
 const at = { seq: 0, at: 0 };
