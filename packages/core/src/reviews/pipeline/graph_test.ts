@@ -20,7 +20,7 @@ const APPLY_PAYLOAD: MarkContext = {
   fileId: "f",
   versionId: "v1",
   runId: "r",
-  categories: [category({ id: "grammar", label: "grammar" })],
+  categories: [{ id: "grammar", label: "grammar" }],
 };
 
 const COLLECT_PAYLOAD: ForwardSpec = { types: ["mark.placed"] };
@@ -90,13 +90,13 @@ test("buildReviewGraph -- decomposes a pass into nodes", () => {
   const payloadOf = (id: string) => graph.nodes.find((node) => node.id === id)?.payload;
   assertEquals(payloadOf("analyze"), {
     prompts: PROMPTS,
-    pool: pass.units[0].pool,
+    models: ["m/a"],
     output: "analysis",
     includeExample: true,
   });
   assertEquals(payloadOf("summary"), {
     prompts: PROMPTS,
-    pool: pass.units[0].pool,
+    models: ["m/a"],
     output: "summary",
     includeExample: false,
   });

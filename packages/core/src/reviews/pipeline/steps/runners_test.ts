@@ -2,7 +2,6 @@ import { assertEquals } from "@std/assert";
 import { Effect, Layer } from "effect";
 import { test } from "vitest";
 
-import { ModelPool, type ResolvedReviewUnit } from "#/config/types.ts";
 import type { CoreServices } from "#/d1/layer.ts";
 import { artifactTypeFromJsonSchema } from "#/flow/artifact.ts";
 import type { PassWhenSpec } from "#/flow/forward.ts";
@@ -22,28 +21,24 @@ import { openReviewDatabase, reviewedFile } from "#/reviews/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import type { MarkContext } from "./mark.ts";
-import type { ModelCall } from "./model.ts";
+import type { ModelCall, PromptCall } from "./model.ts";
 
 const ANALYSIS_ROUND =
   '{"thesis":"Drafts are raw material.","claims":[],"outline":[],"strengths":[],"risks":[]}';
 
-function unitPayload(id: string, directive: string): ResolvedReviewUnit {
-  return {
-    id,
-    prompts: {
-      system: "You are an editor.",
-      directive,
-      instructions: "",
-      categories: "",
-    },
-    pool: new ModelPool({ id: "pool", name: "Pool", models: ["m/a"] }),
-    inputs: [],
-  };
+const PROMPTS = {
+  system: "You are an editor.",
+  directive: "",
+  instructions: "",
+  categories: "",
+};
+
+function promptCall(directive: string): PromptCall {
+  return { prompts: { ...PROMPTS, directive }, models: ["m/a"] };
 }
 
 function callPayload(directive: string, output: string, includeExample: boolean): ModelCall {
-  const { prompts, pool } = unitPayload("call", directive);
-  return { prompts, pool, output, includeExample };
+  return { ...promptCall(directive), output, includeExample };
 }
 
 const GATE_PAYLOAD: PassWhenSpec = {
@@ -131,7 +126,7 @@ test("review runners -- analyze, propose, apply, and synthesize in a flow", asyn
         id: "mechanics.propose",
         kind: "mark.propose",
         dependsOn: ["structure", "content"],
-        payload: unitPayload("mechanics", "Mark mechanics."),
+        payload: promptCall("Mark mechanics."),
       },
       {
         id: "mechanics.apply",
@@ -206,7 +201,7 @@ test("review runners -- repair propose stays idle without failures", async () =>
         id: "m.propose",
         kind: "mark.propose",
         dependsOn: ["content"],
-        payload: unitPayload("m", "Mark mechanics."),
+        payload: promptCall("Mark mechanics."),
       },
       {
         id: "m.apply",
@@ -224,7 +219,7 @@ test("review runners -- repair propose stays idle without failures", async () =>
         id: "m.repair1.propose",
         kind: "mark.propose.repair",
         dependsOn: ["m.repair1.gate", "content"],
-        payload: unitPayload("m", "Mark mechanics."),
+        payload: promptCall("Mark mechanics."),
       },
       {
         id: "m.repair1.apply",
@@ -278,7 +273,7 @@ test("review runners -- a repair round re-quotes failed spans", async () => {
         id: "m.propose",
         kind: "mark.propose",
         dependsOn: ["content"],
-        payload: unitPayload("m", "Mark mechanics."),
+        payload: promptCall("Mark mechanics."),
       },
       {
         id: "m.apply",
@@ -296,7 +291,7 @@ test("review runners -- a repair round re-quotes failed spans", async () => {
         id: "m.repair1.propose",
         kind: "mark.propose.repair",
         dependsOn: ["m.repair1.gate", "content"],
-        payload: unitPayload("m", "Mark mechanics."),
+        payload: promptCall("Mark mechanics."),
       },
       {
         id: "m.repair1.apply",
@@ -368,7 +363,7 @@ test("review runners -- a model call writes an artifact type defined in data", a
         id: "mechanics.propose",
         kind: "mark.propose",
         dependsOn: ["map", "content"],
-        payload: unitPayload("mechanics", "Mark mechanics."),
+        payload: promptCall("Mark mechanics."),
       },
     ],
   });

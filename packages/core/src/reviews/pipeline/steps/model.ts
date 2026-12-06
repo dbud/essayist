@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 
-import { ModelPool, ResolvedPrompts } from "#/config/types.ts";
+import { ResolvedPrompts } from "#/config/types.ts";
 import { step } from "#/flow/step.ts";
 import type { ArtifactType } from "#/flow/types.ts";
 import { callStructured } from "#/reviews/pipeline/steps/call.ts";
@@ -8,9 +8,15 @@ import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 
 import { composeCallInput } from "./input.ts";
 
-export const ModelCall = Schema.Struct({
+/** The prompts of a model call, and its models in fallback order. */
+export const PromptCall = Schema.Struct({
   prompts: ResolvedPrompts,
-  pool: Schema.Struct(ModelPool.fields),
+  models: Schema.Array(Schema.String),
+});
+export type PromptCall = typeof PromptCall.Type;
+
+export const ModelCall = Schema.Struct({
+  ...PromptCall.fields,
   /** The artifact type the model's output is stored as; its schema shapes the output. */
   output: Schema.String,
   includeExample: Schema.Boolean,
@@ -19,7 +25,7 @@ export type ModelCall = typeof ModelCall.Type;
 
 export const modelCallStep = step<ReviewStepTypes>()({
   payload: ModelCall,
-  execute: ({ prompts, pool, output, includeExample }, { inputs, artifact, emit, artifactDef }) =>
+  execute: ({ prompts, models, output, includeExample }, { inputs, artifact, emit, artifactDef }) =>
     Effect.gen(function* () {
       const def = artifactDef(output);
       if (def === undefined) {
@@ -28,7 +34,7 @@ export const modelCallStep = step<ReviewStepTypes>()({
       const result = yield* callStructured({
         onEvent: emit,
         input: composeCallInput(prompts, inputs, artifactDef),
-        models: pool.models,
+        models,
         schema: def.schema,
         includeExample,
       });

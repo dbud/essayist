@@ -1,7 +1,6 @@
 import { partition } from "@std/collections";
 import { Effect, Schema } from "effect";
 
-import { ResolvedReviewUnit } from "#/config/types.ts";
 import type { FileMissingError } from "#/files/types.ts";
 import { step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
@@ -15,6 +14,7 @@ import type { MarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { composeCallInput, composeRepairInput } from "./input.ts";
+import { PromptCall } from "./model.ts";
 
 export const ProposedMarksSchema = Schema.Struct({
   marks: Schema.Array(MarkProposalSchema).annotate({
@@ -100,13 +100,13 @@ export const markApplyStep = step<ReviewStepTypes>()({
 });
 
 export const markProposeStep = step<ReviewStepTypes>()({
-  payload: ResolvedReviewUnit,
-  execute: ({ prompts, pool }, { inputs, artifact, emit, artifactDef }) =>
+  payload: PromptCall,
+  execute: ({ prompts, models }, { inputs, artifact, emit, artifactDef }) =>
     Effect.gen(function* () {
       const result = yield* callStructured({
         onEvent: emit,
         input: composeCallInput(prompts, inputs, artifactDef),
-        models: pool.models,
+        models,
         schema: ProposedMarksSchema,
         includeExample: true,
       });
@@ -117,8 +117,8 @@ export const markProposeStep = step<ReviewStepTypes>()({
 /** Re-proposes corrected marks for the failed attempts delivered through
  * its gate. */
 export const markRepairStep = step<ReviewStepTypes>()({
-  payload: ResolvedReviewUnit,
-  execute: ({ prompts, pool }, { inputs, artifact, emit }) =>
+  payload: PromptCall,
+  execute: ({ prompts, models }, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
       const failed = inputs.of("mark.failed").flat();
       if (failed.length === 0) {
@@ -128,7 +128,7 @@ export const markRepairStep = step<ReviewStepTypes>()({
       const result = yield* callStructured({
         onEvent: emit,
         input: composeRepairInput(prompts, inputs),
-        models: pool.models,
+        models,
         schema: ProposedMarksSchema,
         includeExample: true,
       });

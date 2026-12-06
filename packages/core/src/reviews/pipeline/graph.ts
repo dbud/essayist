@@ -27,8 +27,22 @@ export function reviewPlan(pass: ResolvedReviewPass): Effect.Effect<ReviewPlan, 
 }
 
 function unitSpec(unit: ResolvedReviewUnit): UnitSpec {
-  const { id, inputs, attempt, prompts, pool } = unit;
-  if (attempt) return { id, inputs, recipe: "marks", settings: { unit, attempt } };
+  const { id, inputs, attempt, prompts } = unit;
+  const models = unit.pool.models;
+  if (attempt) {
+    const { categories, repairRounds } = attempt;
+    return {
+      id,
+      inputs,
+      recipe: "marks",
+      settings: {
+        prompts,
+        models,
+        categories: categories.map((category) => ({ id: category.id, label: category.label })),
+        repairRounds,
+      },
+    };
+  }
   // Until passes name their output types, a summary unit writes the summary and any other unit
   // an analysis.
   const output = unit.summary ? "summary" : "analysis";
@@ -36,6 +50,6 @@ function unitSpec(unit: ResolvedReviewUnit): UnitSpec {
     id,
     inputs,
     recipe: "call",
-    settings: { prompts, pool, output, includeExample: !unit.summary },
+    settings: { prompts, models, output, includeExample: !unit.summary },
   };
 }
