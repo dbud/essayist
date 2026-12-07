@@ -1,9 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
 import { ProposedMarksSchema } from "#/reviews/pipeline/steps/mark.ts";
-import { AnalysisSchema, SummarySchema } from "#/reviews/pipeline/vocabulary.ts";
+import { SummarySchema } from "#/reviews/pipeline/vocabulary.ts";
 
 import { type ModelCallRecord } from "./service.ts";
 import { createStubModelClient } from "./stub.ts";
@@ -146,6 +146,14 @@ test("analysis bullets do not leak in as allowed labels", async () => {
   assertEquals(result.marks[0].label, "structure");
   // Headings do not carry prose; the span lands on the paragraph line.
   assertEquals(result.marks[0].selectedText, "Body line one. It carries the whole paragraph");
+});
+
+/** The fields of an analysis the stub fills in that this test checks. */
+const AnalysisSchema = Schema.Struct({
+  thesis: Schema.optionalKey(Schema.String),
+  outline: Schema.Array(
+    Schema.Struct({ first_line: Schema.Int, last_line: Schema.Int, gist: Schema.String }),
+  ),
 });
 
 test("analysis reflects the essay's line numbers", async () => {
