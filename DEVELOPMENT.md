@@ -62,6 +62,9 @@ web APIs core uses, and excludes the two dormant wasm diff files.
 - Shapes that are decoded or encoded anywhere (storage, API, YAML, model output) are Effect
   schemas. Everything else, and all behaviour, is plain TypeScript.
 - Imports go one way, from basic concepts to the ones built on them.
+- A type gets a name when it is a concept, when it appears more than once, or when its inline
+  form (utility types, objects of more than a few fields) is harder to read than its meaning.
+  Otherwise it stays inline. A named type is exported only when another module uses it.
 
 ## Testing (core)
 

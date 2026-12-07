@@ -1,6 +1,6 @@
 import type { Effect, Schema } from "effect";
 
-import type { Artifact, ArtifactType } from "./artifact.ts";
+import type { Artifact, ArtifactError, ArtifactType } from "./artifact.ts";
 import type { Inputs } from "./inputs.ts";
 
 export interface StepContext<E> {
@@ -8,7 +8,7 @@ export interface StepContext<E> {
   /** Delivered before the `node_end` event of the node. */
   emit(event: E): Effect.Effect<void>;
   /** Checks `data` against the schema, encodes it, and records this node as the producer. */
-  artifact<D>(artifactType: ArtifactType<D>, data: D): Effect.Effect<Artifact, Error>;
+  artifact<D>(artifactType: ArtifactType<D>, data: D): Effect.Effect<Artifact, ArtifactError>;
 }
 
 /** The runner checks the config of each node against `config` before the graph runs, and passes
