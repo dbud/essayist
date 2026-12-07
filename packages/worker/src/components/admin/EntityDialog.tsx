@@ -4,8 +4,6 @@ import type { ComponentChildren } from "preact";
 import Dialog from "#/components/ui/Dialog.tsx";
 
 import { CategoryForm } from "./forms/CategoryForm.tsx";
-import { ModelPoolForm } from "./forms/ModelPoolForm.tsx";
-import { PromptForm } from "./forms/PromptForm.tsx";
 import { ReviewPassForm } from "./forms/ReviewPassForm.tsx";
 import { ReviewUnitForm } from "./forms/ReviewUnitForm.tsx";
 import MarkSwatches from "./MarkSwatches.tsx";
@@ -24,12 +22,6 @@ export default function EntityDialog({
   let form: ComponentChildren;
   let aside: ComponentChildren;
   switch (request.kind) {
-    case "pool":
-      form = <ModelPoolForm entity={request.entity} open={open} />;
-      break;
-    case "prompt":
-      form = <PromptForm entity={request.entity} open={open} />;
-      break;
     case "category":
       form = <CategoryForm entity={request.entity} open={open} />;
       aside = <MarkSwatches />;

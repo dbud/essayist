@@ -2,7 +2,7 @@ import { useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 
 import WaveBars from "#/components/ui/WaveBars.tsx";
-import type { ModelPoolData, PromptData, ReviewPassData } from "#/models/admin.data.ts";
+import type { ReviewPassData } from "#/models/admin.data.ts";
 import type { CategoryData } from "#/models/categories.data.ts";
 import { type AdminTab, usePreferences } from "#/models/preferences.ts";
 import { useAdminModels } from "#/pages/admin/models.ts";
@@ -12,8 +12,6 @@ import EntityDialog from "./EntityDialog.tsx";
 import MarkSwatches from "./MarkSwatches.tsx";
 import PassGraph, { PassGraphSide } from "./PassGraph.tsx";
 import { CategoryRow } from "./rows/CategoryRow.tsx";
-import { ModelPoolRow } from "./rows/ModelPoolRow.tsx";
-import { PromptRow } from "./rows/PromptRow.tsx";
 import { ReviewPassRow } from "./rows/ReviewPassRow.tsx";
 import type { DialogRequest } from "./types.ts";
 import { NewButton } from "./ui/EntityCard.tsx";
@@ -22,8 +20,6 @@ import Tabs, { type TabItem } from "./ui/Tabs.tsx";
 const TAB_ITEMS: TabItem<AdminTab>[] = [
   { value: "passes", label: "Review passes" },
   { value: "graph", label: "Graph" },
-  { value: "pools", label: "Model pools" },
-  { value: "prompts", label: "Prompts" },
   { value: "categories", label: "Categories" },
 ];
 
@@ -33,16 +29,12 @@ function Empty() {
 
 export default function AdminConfig() {
   const {
-    modelPools,
-    prompts,
     categories,
     reviewPasses,
     activeReviewPassId,
     loading,
     error,
     mutating,
-    deleteModelPool,
-    deletePrompt,
     deleteCategory,
     deleteReviewPass,
     setActiveReviewPass,
@@ -57,16 +49,6 @@ export default function AdminConfig() {
     dialogStamp.value += 1;
     dialogRequest.value = request;
     dialogOpen.value = true;
-  }
-
-  function removeModelPool(pool: ModelPoolData) {
-    if (!confirm(`Delete model pool "${pool.name}"?`)) return;
-    void deleteModelPool(pool.id);
-  }
-
-  function removePrompt(prompt: PromptData) {
-    if (!confirm(`Delete prompt "${prompt.key}"?`)) return;
-    void deletePrompt(prompt.key);
   }
 
   function removeCategory(category: CategoryData) {
@@ -96,7 +78,7 @@ export default function AdminConfig() {
     });
   }
 
-  const loadingEmpty = loading.value && modelPools.value.length === 0;
+  const loadingEmpty = loading.value && reviewPasses.value.length === 0;
 
   let body: ComponentChildren;
   let side: ComponentChildren;
@@ -136,46 +118,6 @@ export default function AdminConfig() {
       case "graph":
         body = <PassGraph />;
         side = <PassGraphSide />;
-        break;
-      case "pools":
-        body = (
-          <div class="flex flex-col gap-10">
-            <NewButton label="New model pool" onClick={() => openEntity({ kind: "pool" })} />
-            {modelPools.value.length === 0 ? (
-              <Empty />
-            ) : (
-              modelPools.value.map((p) => (
-                <ModelPoolRow
-                  key={p.id}
-                  pool={p}
-                  busy={mutating.value}
-                  onEdit={() => openEntity({ kind: "pool", entity: p })}
-                  onDelete={() => removeModelPool(p)}
-                />
-              ))
-            )}
-          </div>
-        );
-        break;
-      case "prompts":
-        body = (
-          <div class="flex flex-col gap-10">
-            <NewButton label="New prompt" onClick={() => openEntity({ kind: "prompt" })} />
-            {prompts.value.length === 0 ? (
-              <Empty />
-            ) : (
-              prompts.value.map((p) => (
-                <PromptRow
-                  key={p.key}
-                  prompt={p}
-                  busy={mutating.value}
-                  onEdit={() => openEntity({ kind: "prompt", entity: p })}
-                  onDelete={() => removePrompt(p)}
-                />
-              ))
-            )}
-          </div>
-        );
         break;
       case "categories":
         side = (

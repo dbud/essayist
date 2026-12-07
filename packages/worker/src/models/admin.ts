@@ -4,13 +4,12 @@ import { computed, createModel, signal } from "@preact/signals";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
 
-import type { AdminConfigData, ModelPoolData, PromptData, ReviewPassData } from "./admin.data.ts";
+import type { AdminConfigData, ReviewPassData } from "./admin.data.ts";
 import type { CategoryData } from "./categories.data.ts";
 import createAsyncState from "./utils/asyncState.ts";
 import { getJson, requestJson } from "./utils/http.ts";
 import { showToast } from "./utils/toast.ts";
 
-export type ModelPoolInput = Omit<ModelPoolData, "id">;
 export type CategoryInput = Omit<CategoryData, "id">;
 export type ReviewPassInput = Omit<ReviewPassData, "id">;
 
@@ -31,8 +30,6 @@ export interface SwatchEntry {
 }
 
 export const AdminConfigModel = createModel((data: AdminConfigData) => {
-  const modelPools = signal<readonly ModelPoolData[]>(data.modelPools);
-  const prompts = signal<readonly PromptData[]>(data.prompts);
   const categories = signal<readonly CategoryData[]>(data.categories);
   const reviewPasses = signal<readonly ReviewPassData[]>(data.reviewPasses);
   const activeReviewPassId = signal<string | undefined>(data.activeReviewPassId);
@@ -61,8 +58,6 @@ export const AdminConfigModel = createModel((data: AdminConfigData) => {
   async function load() {
     const result = await run(() => getJson<AdminConfigData>("/api/admin/config"));
     if (result) {
-      modelPools.value = result.modelPools;
-      prompts.value = result.prompts;
       categories.value = result.categories;
       reviewPasses.value = result.reviewPasses;
       activeReviewPassId.value = result.activeReviewPassId;
@@ -99,20 +94,6 @@ export const AdminConfigModel = createModel((data: AdminConfigData) => {
   const put = (path: string, body: unknown) => mutate(() => send("PUT", path, body));
   const del = (path: string) => mutate(() => send("DELETE", path));
 
-  const createModelPool = (input: ModelPoolInput) => post("/api/admin/model-pools", input);
-
-  const updateModelPool = (id: string, input: ModelPoolInput) =>
-    put(`/api/admin/model-pools/${encodeURIComponent(id)}`, input);
-
-  const deleteModelPool = (id: string) => del(`/api/admin/model-pools/${encodeURIComponent(id)}`);
-
-  const createPrompt = (prompt: PromptData) => post("/api/admin/prompts", prompt);
-
-  const updatePrompt = (key: string, prompt: PromptData) =>
-    put(`/api/admin/prompts/${encodeURIComponent(key)}`, prompt);
-
-  const deletePrompt = (key: string) => del(`/api/admin/prompts/${encodeURIComponent(key)}`);
-
   const createCategory = (input: CategoryInput) => post("/api/admin/categories", input);
 
   const updateCategory = (id: string, input: CategoryInput) =>
@@ -132,8 +113,6 @@ export const AdminConfigModel = createModel((data: AdminConfigData) => {
     put("/api/admin/active-review-pass", { reviewPassId });
 
   return {
-    modelPools,
-    prompts,
     categories,
     reviewPasses,
     activeReviewPassId,
@@ -142,12 +121,6 @@ export const AdminConfigModel = createModel((data: AdminConfigData) => {
     error,
     reload: load,
     mutating,
-    createModelPool,
-    updateModelPool,
-    deleteModelPool,
-    createPrompt,
-    updatePrompt,
-    deletePrompt,
     createCategory,
     updateCategory,
     deleteCategory,
