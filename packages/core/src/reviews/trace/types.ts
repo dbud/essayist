@@ -1,7 +1,7 @@
 import { Schema, Tuple } from "effect";
 
 import { EncodedArtifact } from "#/flow/artifact.ts";
-import { ReviewNodeEvent } from "#/reviews/pipeline/vocabulary.ts";
+import { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
 
 const NodeRun = Schema.Union([
   Schema.Struct({

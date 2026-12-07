@@ -1,7 +1,8 @@
 import type { Artifacts } from "#/flow/types.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
-import type { FailedMarkAttempt } from "#/reviews/types.ts";
 import { joinBlocks, joinLines, section } from "#/text/markdown.ts";
+
+import type { FailedMarkAttempt } from "./mark.ts";
 
 const REPAIR_CONTEXT_LINES = 5;
 

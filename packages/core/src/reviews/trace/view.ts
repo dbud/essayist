@@ -1,6 +1,6 @@
 import type { NodeKind } from "#/flow/types.ts";
+import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
 import type { ReviewTypes } from "#/reviews/pipeline/registry.ts";
-import type { ReviewNodeEvent } from "#/reviews/pipeline/vocabulary.ts";
 
 import type { TraceEvent } from "./types.ts";
 

@@ -2,11 +2,70 @@ import { partition } from "@std/collections";
 import { Effect, Schema } from "effect";
 
 import type { FileMissingError } from "#/files/types.ts";
+import { artifactType } from "#/flow/artifact.ts";
 import { step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
-import type { MarkAttempt, MarkProposal, PlacedMarkAttempt } from "#/reviews/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+
+export const MarkProposal = Schema.Struct({
+  selectedText: Schema.String.annotate({
+    description: "The exact text span to mark, copied verbatim from the source text.",
+  }),
+  comment: Schema.String.annotate({
+    description: "Concise, actionable comment attached to the mark.",
+  }),
+  label: Schema.String.annotate({
+    description: "Which aspect this mark is about. Use the allowed labels.",
+  }),
+  lineHint: Schema.optionalKey(
+    Schema.Int.annotate({
+      description: "Line number of the span, when the text appears more than once.",
+    }),
+  ),
+});
+export type MarkProposal = typeof MarkProposal.Type;
+
+export const PlacedMarkAttempt = Schema.Struct({
+  ...MarkProposal.fields,
+  marked: Schema.Literal(true),
+  markId: Schema.String,
+});
+export type PlacedMarkAttempt = typeof PlacedMarkAttempt.Type;
+
+export const FailedMarkAttempt = Schema.Struct({
+  ...MarkProposal.fields,
+  marked: Schema.Literal(false),
+  error: Schema.String,
+});
+export type FailedMarkAttempt = typeof FailedMarkAttempt.Type;
+
+/** A proposed mark with its outcome: the id of the placed mark, or why it was not placed. */
+export const MarkAttempt = Schema.Union([PlacedMarkAttempt, FailedMarkAttempt]);
+export type MarkAttempt = typeof MarkAttempt.Type;
+
+export const ProposedMarks = Schema.Struct({
+  marks: Schema.Array(MarkProposal).annotate({
+    examples: [
+      [
+        {
+          selectedText: "the exact span from the essay",
+          comment: "what is wrong with it",
+          label: "grammar",
+        },
+      ],
+    ],
+  }),
+});
+
+export const markProposals = artifactType("mark.proposals", ProposedMarks);
+export const markPlaced = artifactType("mark.placed", Schema.Array(PlacedMarkAttempt));
+export const markFailed = artifactType("mark.failed", Schema.Array(FailedMarkAttempt));
+
+export const AppliedEvent = Schema.Struct({
+  type: Schema.Literal("applied"),
+  attempts: Schema.Array(MarkAttempt),
+});
 
 /** The version an apply node marks, the run that owns the marks, and the categories of the pass. */
 export const MarkContext = Schema.Struct({

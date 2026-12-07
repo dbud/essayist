@@ -5,10 +5,9 @@ import { test } from "vitest";
 import { Files } from "#/files/service.ts";
 import { FileMissingError } from "#/files/types.ts";
 import { Marks } from "#/marks/service.ts";
-import { ProposedMarks } from "#/reviews/pipeline/vocabulary.ts";
 import { GRAMMAR, reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
 
-import { applyProposedMarks, type MarkContext } from "./mark.ts";
+import { applyProposedMarks, type MarkContext, ProposedMarks } from "./mark.ts";
 
 /** The mark context of a file under review. */
 const contextOn = (content: string, categories: MarkContext["categories"] = [GRAMMAR]) =>

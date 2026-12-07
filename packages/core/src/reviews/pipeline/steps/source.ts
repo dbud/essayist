@@ -1,8 +1,11 @@
 import { Effect, Schema } from "effect";
 
 import { Files } from "#/files/service.ts";
+import { artifactType } from "#/flow/artifact.ts";
 import { step } from "#/flow/step.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
+
+export const content = artifactType("content", Schema.String);
 
 /** Binds a graph to a run over one file version. */
 export const ReviewPin = Schema.Struct({

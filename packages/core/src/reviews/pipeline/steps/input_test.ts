@@ -3,9 +3,9 @@ import { test } from "vitest";
 
 import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
-import type { FailedMarkAttempt } from "#/reviews/types.ts";
 
 import { composeRepairInput } from "./input.ts";
+import type { FailedMarkAttempt } from "./mark.ts";
 
 const PROMPT = "You are an editor. Quote exact spans.";
 
