@@ -1,8 +1,10 @@
-import type { Artifacts } from "#/flow/types.ts";
-import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
+import { Effect } from "effect";
+
+import type { InputError, Inputs } from "#/flow/inputs.ts";
 import { joinBlocks, joinLines, section } from "#/text/markdown.ts";
 
-import type { RejectedMark } from "./mark.ts";
+import { markRejected, type RejectedMark } from "./mark.ts";
+import { content } from "./source.ts";
 
 const REPAIR_CONTEXT_LINES = 5;
 
@@ -12,16 +14,21 @@ const REPAIR_PREAMBLE = [
 ];
 
 /** `prompt`, then a window of the essay around each rejected mark instead of the whole essay. */
-export function composeRepairInput(prompt: string, inputs: Artifacts<ReviewStepTypes>): string {
-  const content = inputs.one("content");
-  const rejected = inputs.of("mark.rejected").flat();
-  return joinBlocks(
-    prompt,
-    REPAIR_PREAMBLE,
-    ...rejected.map((mark) =>
-      joinBlocks(section("Rejected mark"), rejectedMarkBody(mark, content)),
-    ),
-  );
+export function composeRepairInput(
+  prompt: string,
+  inputs: Inputs,
+): Effect.Effect<string, InputError> {
+  return Effect.gen(function* () {
+    const essay = yield* inputs.one(content);
+    const rejected = (yield* inputs.of(markRejected)).flat();
+    return joinBlocks(
+      prompt,
+      REPAIR_PREAMBLE,
+      ...rejected.map((mark) =>
+        joinBlocks(section("Rejected mark"), rejectedMarkBody(mark, essay)),
+      ),
+    );
+  });
 }
 
 function rejectedMarkBody(mark: RejectedMark, essay: string): string {

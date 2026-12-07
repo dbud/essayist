@@ -3,7 +3,6 @@ import { Effect, Schema } from "effect";
 import { Files } from "#/files/service.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { step } from "#/flow/step.ts";
-import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 
 export const content = artifactType("content", Schema.String);
 
@@ -15,9 +14,9 @@ export const ReviewPin = Schema.Struct({
 });
 export type ReviewPin = typeof ReviewPin.Type;
 
-export const sourceStep = step<ReviewStepTypes>()({
-  payload: ReviewPin,
-  execute: ({ fileId, versionId }, { artifact }) =>
+export const sourceStep = step()({
+  config: ReviewPin,
+  run: ({ fileId, versionId }, { artifact }) =>
     Effect.gen(function* () {
       const files = yield* Files;
       const snapshot = yield* files.read(fileId, versionId);
@@ -25,6 +24,6 @@ export const sourceStep = step<ReviewStepTypes>()({
         .split("\n")
         .map((line, i) => `${String(i + 1).padStart(6)}: ${line}`)
         .join("\n");
-      return [artifact("content", numbered)];
+      return [yield* artifact(content, numbered)];
     }),
 });

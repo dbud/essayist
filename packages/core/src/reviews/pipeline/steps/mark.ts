@@ -5,7 +5,6 @@ import type { FileMissingError } from "#/files/types.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
-import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 export const MarkProposal = Schema.Struct({
@@ -66,6 +65,7 @@ export const AppliedEvent = Schema.Struct({
   type: Schema.Literal("applied"),
   attempts: Schema.Array(MarkAttempt),
 });
+export type AppliedEvent = typeof AppliedEvent.Type;
 
 /** The version an apply node marks, the run that owns the marks, and the categories of the pass. */
 export const MarkContext = Schema.Struct({
@@ -118,19 +118,20 @@ export function applyProposedMarks(
   });
 }
 
-export const markApplyStep = step<ReviewStepTypes>()({
-  payload: MarkContext,
-  execute: (context, { inputs, artifact, emit }) =>
+export const markApplyStep = step<AppliedEvent>()({
+  config: MarkContext,
+  run: (context, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
-      const attempts = yield* applyProposedMarks(inputs.of("mark.proposals").flat(), context);
+      const proposals = (yield* inputs.of(markProposals)).flatMap(({ marks }) => marks);
+      const attempts = yield* applyProposedMarks(proposals, context);
       yield* emit({ type: "applied", attempts });
       const [placed, rejected] = partition(
         attempts,
         (attempt): attempt is PlacedMark => attempt.status === "placed",
       );
       return [
-        artifact("mark.placed", placed),
-        ...(rejected.length > 0 ? [artifact("mark.rejected", rejected)] : []),
+        yield* artifact(markPlaced, placed),
+        ...(rejected.length > 0 ? [yield* artifact(markRejected, rejected)] : []),
       ];
     }),
 });

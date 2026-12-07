@@ -1,30 +1,13 @@
 import { assertEquals } from "@std/assert";
+import { Effect } from "effect";
 import { test } from "vitest";
 
-import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
-import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
+import { inputsOf } from "#/flow/inputs.ts";
 
 import { composeRepairInput } from "./input.ts";
 import type { RejectedMark } from "./mark.ts";
 
 const PROMPT = "You are an editor. Quote exact spans.";
-
-function inputsOf(...artifacts: Artifact<ReviewStepTypes>[]): Artifacts<ReviewStepTypes> {
-  const matching = <N extends ArtifactType<ReviewStepTypes>>(type: N) =>
-    artifacts.filter((artifact) => artifact.type === type) as Artifact<ReviewStepTypes, N>[];
-  return {
-    all: artifacts,
-    allOf: matching,
-    of: (type) => matching(type).map((artifact) => artifact.data),
-    one: (type) => {
-      const matches = matching(type);
-      if (matches.length !== 1) {
-        throw new Error(`expected exactly one "${type}" artifact, got ${matches.length}`);
-      }
-      return matches[0].data;
-    },
-  };
-}
 
 test("composeRepairInput -- windows content around the hinted line", () => {
   const essay = Array.from(
@@ -42,11 +25,13 @@ test("composeRepairInput -- windows content around the hinted line", () => {
     },
   ];
 
-  const input = composeRepairInput(
-    PROMPT,
-    inputsOf(
-      { type: "content", data: essay, producedBy: "content" },
-      { type: "mark.rejected", data: rejected, producedBy: "mechanics.apply" },
+  const input = Effect.runSync(
+    composeRepairInput(
+      PROMPT,
+      inputsOf([
+        { type: "content", data: essay, producedBy: "content" },
+        { type: "mark.rejected", data: rejected, producedBy: "mechanics.apply" },
+      ]),
     ),
   );
 
@@ -72,11 +57,13 @@ test("composeRepairInput -- attempts without a hint get the full essay", () => {
     },
   ];
 
-  const input = composeRepairInput(
-    PROMPT,
-    inputsOf(
-      { type: "content", data: "     1: only line", producedBy: "content" },
-      { type: "mark.rejected", data: rejected, producedBy: "mechanics.apply" },
+  const input = Effect.runSync(
+    composeRepairInput(
+      PROMPT,
+      inputsOf([
+        { type: "content", data: "     1: only line", producedBy: "content" },
+        { type: "mark.rejected", data: rejected, producedBy: "mechanics.apply" },
+      ]),
     ),
   );
 
