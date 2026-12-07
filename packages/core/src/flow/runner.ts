@@ -3,26 +3,65 @@ import { Clock, Deferred, Effect, Exit, Result, Schema } from "effect";
 
 import { asMessage, describeCause } from "#/errors.ts";
 
-import type { ArtifactDef } from "./artifact.ts";
+import { Artifact, type ArtifactDef } from "./artifact.ts";
 import type { StepDef } from "./step.ts";
 import type {
-  Artifact,
   ArtifactType,
   CompletedNodeRun,
   FailedNodeRun,
-  FlowEvent,
   FlowGraph,
   FlowNode,
-  FlowRunResult,
   FlowTypes,
   NodeContext,
   NodeKind,
-  NodeRun,
   SkippedNodeRun,
   StepTypesOf,
 } from "./types.ts";
 import { FlowGraphError } from "./types.ts";
 import { view } from "./view.ts";
+
+export const NodeRun = Schema.Union([
+  Schema.Struct({
+    nodeId: Schema.String,
+    status: Schema.Literal("completed"),
+    startedAt: Schema.Number,
+    completedAt: Schema.Number,
+    artifacts: Schema.Array(Artifact),
+  }),
+  Schema.Struct({
+    nodeId: Schema.String,
+    status: Schema.Literal("failed"),
+    startedAt: Schema.Number,
+    completedAt: Schema.Number,
+    error: Schema.String,
+  }),
+  Schema.Struct({
+    nodeId: Schema.String,
+    status: Schema.Literal("skipped"),
+    reason: Schema.String,
+  }),
+]);
+export type NodeRun = typeof NodeRun.Type;
+
+/** `custom` events carry the events of steps. */
+export function FlowEvent<E>(event: Schema.Codec<E, Schema.Json>) {
+  return Schema.Union([
+    Schema.Struct({ type: Schema.Literal("node_start"), nodeId: Schema.String }),
+    Schema.Struct({ type: Schema.Literal("node_end"), nodeId: Schema.String, run: NodeRun }),
+    Schema.Struct({ type: Schema.Literal("custom"), nodeId: Schema.String, event }),
+  ]);
+}
+export type FlowEvent<E> = ReturnType<typeof FlowEvent<E>>["Type"];
+
+export interface FlowRunResult {
+  readonly status: "completed" | "failed";
+  /** In failure order. */
+  readonly errors: readonly string[];
+  /** In declaration order. */
+  readonly nodeRuns: readonly NodeRun[];
+  /** In production order. */
+  readonly artifacts: readonly Artifact[];
+}
 
 /** The parts of a `Registry` the runner uses. */
 export interface FlowRegistry<T extends FlowTypes, R = never> {

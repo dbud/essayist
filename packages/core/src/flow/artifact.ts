@@ -1,35 +1,40 @@
 import { Effect, JsonSchema, Schema, SchemaRepresentation } from "effect";
 
-export const EncodedArtifact = Schema.Struct({
+export const Artifact = Schema.Struct({
   type: Schema.String,
   data: Schema.Json,
+  /** Forwarding keeps the original producer. */
   producedBy: Schema.String,
 });
-export type EncodedArtifact = typeof EncodedArtifact.Type;
+export type Artifact = typeof Artifact.Type;
 
-export interface ArtifactDef<D = unknown> {
+export interface ArtifactType<D = unknown> {
+  readonly type: string;
   readonly schema: Schema.Codec<D, Schema.Json>;
 }
 
-export function artifactType<C extends Schema.Codec<unknown, Schema.Json>>(
-  schema: C,
-): ArtifactDef<C["Type"]> {
-  return { schema };
+export function artifactType<D>(
+  type: string,
+  schema: Schema.Codec<D, Schema.Json>,
+): ArtifactType<D> {
+  return { type, schema };
 }
 
-/** `schema` is JSON Schema draft 2020-12. Fails if Effect can't translate it. */
+/** `schema` is JSON Schema draft 2020-12. */
 export function artifactTypeFromJsonSchema(
+  type: string,
   schema: JsonSchema.JsonSchema,
-): Effect.Effect<ArtifactDef, Error> {
+): Effect.Effect<ArtifactType, Error> {
   return Effect.try({
     try: () => {
       const document = JsonSchema.fromSchemaDraft2020_12(schema);
-      // A schema translated from JSON Schema decodes JSON, so its encoded side is JSON.
+      // Effect types the result as any schema. A translated JSON Schema decodes JSON and needs no
+      // services, so it is a JSON codec.
       const translated = SchemaRepresentation.fromJsonSchemaDocument(document) as Schema.Codec<
         unknown,
         Schema.Json
       >;
-      return { schema: translated };
+      return artifactType(type, translated);
     },
     catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
   });

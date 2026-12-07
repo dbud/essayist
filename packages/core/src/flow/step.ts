@@ -1,15 +1,24 @@
 import type { Effect, Schema } from "effect";
 
-import type { Artifact, NodeContext, StepTypes } from "./types.ts";
+import type { Artifact, ArtifactType } from "./artifact.ts";
+import type { Inputs } from "./inputs.ts";
 
-/** The payload is data, so a graph can be checked before it runs and stored as JSON. */
-export interface StepDef<T extends StepTypes, P = unknown, R = never> {
-  readonly payload: Schema.Codec<P, Schema.Json>;
-  execute(payload: P, ctx: NodeContext<T, P>): Effect.Effect<Artifact<T>[], Error, R>;
+export interface StepContext<E> {
+  readonly inputs: Inputs;
+  /** Delivered before the `node_end` event of the node. */
+  emit(event: E): Effect.Effect<void>;
+  /** Checks `data` against the schema, encodes it, and records this node as the producer. */
+  artifact<D>(artifactType: ArtifactType<D>, data: D): Effect.Effect<Artifact, Error>;
 }
 
-/** Curried: the vocabulary is given explicitly, and the payload and service types are inferred.
- * Usage: `step<T>()({ payload, execute })`. */
-export function step<T extends StepTypes>() {
-  return <P, R = never>(def: StepDef<T, P, R>): StepDef<T, P, R> => def;
+/** The runner checks the config of each node against `config` before the graph runs, and passes
+ * `run` the decoded config. */
+export interface Step<C, E = never, R = never> {
+  readonly config: Schema.Codec<C, Schema.Json>;
+  run(config: C, ctx: StepContext<E>): Effect.Effect<readonly Artifact[], Error, R>;
+}
+
+/** Curried so the event type can be given while the config and service types are inferred. */
+export function step<E = never>() {
+  return <C, R = never>(def: Step<C, E, R>): Step<C, E, R> => def;
 }
