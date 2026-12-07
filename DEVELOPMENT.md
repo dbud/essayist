@@ -49,6 +49,20 @@ Type checking is `tsc --noEmit` (TypeScript 7) in each package; the workspace ro
 PATH for member scripts. core's tsconfig maps `@/` to `src`, includes the `dom` lib for the portable
 web APIs core uses, and excludes the two dormant wasm diff files.
 
+## Code layout (core)
+
+- A type lives with the code that owns it: the module that produces it or defines the behaviour
+  it describes.
+- Service areas (`auth/`, `config/`, `files/`, `marks/`, `model/`, `reviews/`, `user_state/`,
+  `workspace/`) are Effect services: `service.ts` holds the service, its implementations sit beside
+  it (`*_d1.ts` for storage), and `types.ts` holds the models the service stores or sends and its
+  errors, when it has any.
+- Library areas (`flow/`, `text/`) have no `types.ts`: a module per concept, holding its types and
+  functions together.
+- Shapes that are decoded or encoded anywhere (storage, API, YAML, model output) are Effect
+  schemas. Everything else, and all behaviour, is plain TypeScript.
+- Imports go one way, from basic concepts to the ones built on them.
+
 ## Testing (core)
 
 core runs vitest (`pnpm test`; config in `packages/core/vitest.config.ts`). The suite uses
