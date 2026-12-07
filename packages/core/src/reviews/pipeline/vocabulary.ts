@@ -1,12 +1,8 @@
 import { Schema } from "effect";
 
 import { artifactType } from "#/flow/artifact.ts";
-import type { ArtifactsOf } from "#/flow/registry.ts";
 import { ModelCallRecord } from "#/model/service.ts";
 import { FailedMarkAttempt, MarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
-
-// Separate from registry.ts: steps are typed against this vocabulary, and registry.ts builds the
-// registry from the steps.
 
 export const MarkProposalSchema = Schema.Struct({
   selectedText: Schema.String.annotate({
@@ -50,15 +46,8 @@ export const SummarySchema = Schema.Struct({
 });
 export type Summary = typeof SummarySchema.Type;
 
-export const reviewArtifacts = {
-  content: artifactType(Schema.String),
-  "mark.proposals": artifactType(Schema.Array(MarkProposalSchema)),
-  "mark.placed": artifactType(Schema.mutable(Schema.Array(PlacedMarkAttempt))),
-  "mark.failed": artifactType(Schema.mutable(Schema.Array(FailedMarkAttempt))),
-  summary: artifactType(SummarySchema),
-};
-
-export interface ReviewStepTypes {
-  artifacts: ArtifactsOf<typeof reviewArtifacts>;
-  events: ReviewNodeEvent;
-}
+export const content = artifactType("content", Schema.String);
+export const markProposals = artifactType("mark.proposals", Schema.Array(MarkProposalSchema));
+export const markPlaced = artifactType("mark.placed", Schema.Array(PlacedMarkAttempt));
+export const markFailed = artifactType("mark.failed", Schema.Array(FailedMarkAttempt));
+export const summary = artifactType("summary", SummarySchema);
