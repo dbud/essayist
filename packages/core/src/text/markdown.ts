@@ -25,28 +25,3 @@ export function joinLines(...parts: TextPart[]): string {
 export function section(header: string): string {
   return `## ${header}`;
 }
-
-/** Bulleted items on separate lines. */
-export function bulletList(items: readonly string[]): string {
-  return items.map((item) => `- ${item}`).join("\n");
-}
-
-export interface ListOptions {
-  /** Prefix items with their 1-based position instead of a bullet. */
-  numbered?: boolean;
-}
-
-/** A `##`-headered list of items, or undefined when empty. */
-export function listOf(
-  header: string,
-  items: readonly string[],
-  options?: ListOptions,
-): string | undefined {
-  return items.length > 0 ? joinBlocks([section(header), renderItems(items, options)]) : undefined;
-}
-
-function renderItems(items: readonly string[], options?: ListOptions): string {
-  return options?.numbered
-    ? items.map((item, i) => `${i + 1}. ${item}`).join("\n")
-    : bulletList(items);
-}

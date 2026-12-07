@@ -9,14 +9,12 @@ export type EncodedArtifact = typeof EncodedArtifact.Type;
 
 export interface ArtifactDef<D = unknown> {
   readonly schema: Schema.Codec<D, Schema.Json>;
-  render?(data: D): string;
 }
 
 export function artifactType<C extends Schema.Codec<unknown, Schema.Json>>(
   schema: C,
-  render?: (data: C["Type"]) => string,
 ): ArtifactDef<C["Type"]> {
-  return { schema, render };
+  return { schema };
 }
 
 /** `schema` is JSON Schema draft 2020-12. Fails if Effect can't translate it. */

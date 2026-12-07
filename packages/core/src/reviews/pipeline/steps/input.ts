@@ -1,28 +1,8 @@
 import type { ResolvedPrompts } from "#/config/types.ts";
-import type { ArtifactDef } from "#/flow/artifact.ts";
 import type { Artifacts } from "#/flow/types.ts";
-import { renderData, type ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
+import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 import type { FailedMarkAttempt } from "#/reviews/types.ts";
 import { joinBlocks, joinLines, section } from "#/text/markdown.ts";
-
-/** The unit's prompts, then its inputs rendered in dependsOn order. The essay comes last, because
- * the graph lists the source as the last dependency. */
-export function composeCallInput(
-  prompts: ResolvedPrompts,
-  inputs: Artifacts<ReviewStepTypes>,
-  artifactDef: (type: string) => ArtifactDef | undefined,
-): string {
-  return joinBlocks(
-    prompts.system,
-    prompts.instructions,
-    prompts.directive,
-    prompts.categories,
-    ...inputs.all.map(({ type, data }) => {
-      const render = artifactDef(type)?.render;
-      return render === undefined ? renderData(type, data) : render(data);
-    }),
-  );
-}
 
 const REPAIR_CONTEXT_LINES = 5;
 

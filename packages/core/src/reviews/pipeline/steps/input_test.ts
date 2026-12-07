@@ -2,15 +2,11 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { ResolvedPrompts } from "#/config/types.ts";
-import type { ArtifactDef } from "#/flow/artifact.ts";
 import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
-import { reviewArtifacts, type ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
+import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 import type { FailedMarkAttempt } from "#/reviews/types.ts";
 
-import { composeCallInput, composeRepairInput } from "./input.ts";
-
-const DEFS: Readonly<Record<string, ArtifactDef>> = reviewArtifacts;
-const artifactDef = (type: string): ArtifactDef | undefined => DEFS[type];
+import { composeRepairInput } from "./input.ts";
 
 const PROMPTS: ResolvedPrompts = {
   system: "You are an editor.",
@@ -35,67 +31,6 @@ function inputsOf(...artifacts: Artifact<ReviewStepTypes>[]): Artifacts<ReviewSt
     },
   };
 }
-
-const ANALYSIS = {
-  thesis: "Drafts are raw material.",
-  claims: [],
-  outline: [{ first_line: 3, last_line: 11, gist: "Sets up drafts as raw material." }],
-  strengths: [],
-  risks: [],
-};
-
-test("composeCallInput -- renders an outline section as a line range", () => {
-  const input = composeCallInput(
-    PROMPTS,
-    inputsOf({ type: "analysis", data: ANALYSIS, producedBy: "analyze" }),
-    artifactDef,
-  );
-
-  assertEquals(input.includes("lines 3-11: Sets up drafts as raw material."), true);
-});
-
-test("composeCallInput -- prompts first, artifacts in order, essay last", () => {
-  const input = composeCallInput(
-    PROMPTS,
-    inputsOf(
-      { type: "analysis", data: ANALYSIS, producedBy: "analyze" },
-      {
-        type: "content",
-        data: "     1: hello brave world",
-        producedBy: "content",
-      },
-    ),
-    artifactDef,
-  );
-
-  assertEquals(input.startsWith("You are an editor."), true);
-  assertEquals(input.includes("## Analysis"), true);
-  assertEquals(input.includes("Thesis: Drafts are raw material."), true);
-  assertEquals(input.indexOf("## Analysis") < input.indexOf("## Essay (numbered lines)"), true);
-  assertEquals(input.endsWith("     1: hello brave world"), true);
-});
-
-test("composeCallInput -- renders every artifact in dependsOn order", () => {
-  const input = composeCallInput(
-    PROMPTS,
-    inputsOf(
-      {
-        type: "analysis",
-        data: { ...ANALYSIS, thesis: "first" },
-        producedBy: "analyze",
-      },
-      {
-        type: "analysis",
-        data: { ...ANALYSIS, thesis: "second" },
-        producedBy: "analyze2",
-      },
-      { type: "content", data: "essay", producedBy: "content" },
-    ),
-    artifactDef,
-  );
-
-  assertEquals(input.indexOf("Thesis: first") < input.indexOf("Thesis: second"), true);
-});
 
 test("composeRepairInput -- windows content around the hinted line", () => {
   const essay = Array.from(

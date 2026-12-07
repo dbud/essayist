@@ -4,7 +4,6 @@ import { artifactType } from "#/flow/artifact.ts";
 import type { ArtifactsOf } from "#/flow/registry.ts";
 import { ModelCallRecord } from "#/model/service.ts";
 import { FailedMarkAttempt, MarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
-import { joinBlocks, joinLines, listOf, section } from "#/text/markdown.ts";
 
 // Separate from registry.ts: steps are typed against this vocabulary, and registry.ts builds the
 // registry from the steps.
@@ -102,102 +101,15 @@ export const SummarySchema = Schema.Struct({
 export type Summary = typeof SummarySchema.Type;
 
 export const reviewArtifacts = {
-  content: artifactType(Schema.String, renderContent),
-  analysis: artifactType(AnalysisSchema, renderAnalysis),
-  "mark.proposals": artifactType(Schema.Array(MarkProposalSchema), renderProposedMarks),
-  "mark.placed": artifactType(Schema.mutable(Schema.Array(PlacedMarkAttempt)), renderPlacedMarks),
-  "mark.failed": artifactType(Schema.mutable(Schema.Array(FailedMarkAttempt)), renderFailedMarks),
-  summary: artifactType(SummarySchema, renderSummary),
+  content: artifactType(Schema.String),
+  analysis: artifactType(AnalysisSchema),
+  "mark.proposals": artifactType(Schema.Array(MarkProposalSchema)),
+  "mark.placed": artifactType(Schema.mutable(Schema.Array(PlacedMarkAttempt))),
+  "mark.failed": artifactType(Schema.mutable(Schema.Array(FailedMarkAttempt))),
+  summary: artifactType(SummarySchema),
 };
 
 export interface ReviewStepTypes {
   artifacts: ArtifactsOf<typeof reviewArtifacts>;
   events: ReviewNodeEvent;
-}
-
-function renderContent(data: string): string {
-  return joinBlocks(section("Essay (numbered lines)"), data);
-}
-
-function renderSummary({ summary }: Summary): string {
-  return joinBlocks(section("Summary"), summary);
-}
-
-function renderProposedMarks(data: readonly MarkProposal[]): string {
-  return renderAttemptList("Proposed marks", data);
-}
-
-function renderPlacedMarks(data: PlacedMarkAttempt[]): string {
-  return renderAttemptList("Placed marks", data);
-}
-
-function renderFailedMarks(data: FailedMarkAttempt[]): string {
-  return renderAttemptList("Failed marks", data);
-}
-
-function renderAnalysis(analysis: Analysis): string {
-  return joinBlocks(
-    section("Analysis"),
-    joinLines(
-      analysis.thesis && `Thesis: ${analysis.thesis}`,
-      analysis.audience && `Audience: ${analysis.audience}`,
-      listOf("Claims, in order:", analysis.claims, { numbered: true }),
-      listOf(
-        "Outline:",
-        analysis.outline.map(
-          (entry) => `lines ${entry.first_line}-${entry.last_line}: ${entry.gist}`,
-        ),
-      ),
-      listOf("Strengths:", analysis.strengths),
-      listOf("Where a skeptical reader may resist:", analysis.risks),
-    ),
-  );
-}
-
-function renderAttemptList(
-  header: string,
-  attempts: readonly {
-    selectedText: string;
-    comment: string;
-    label?: string;
-    error?: string;
-  }[],
-): string {
-  return joinBlocks(
-    section(header),
-    attempts.map((attempt) =>
-      joinLines(
-        `"${attempt.selectedText}"`,
-        attempt.comment,
-        ...(attempt.label ? [attempt.label] : []),
-        ...(attempt.error ? [`error: ${attempt.error}`] : []),
-      ),
-    ),
-  );
-}
-
-/** For types without a renderer: a section named after the type, then the data as an indented
- * list. */
-export function renderData(type: string, data: unknown): string {
-  return joinBlocks(section(type), dataLines(data, "").join("\n"));
-}
-
-function dataLines(value: unknown, indent: string): string[] {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) => nested(`${indent}- `, item, indent));
-  }
-  if (value !== null && typeof value === "object") {
-    return Object.entries(value).flatMap(([key, field]) =>
-      nested(`${indent}${key}: `, field, indent),
-    );
-  }
-  return [`${indent}${String(value)}`];
-}
-
-/** A value after a label: on the same line when it's a scalar, indented below it otherwise. */
-function nested(label: string, value: unknown, indent: string): string[] {
-  if (value !== null && typeof value === "object") {
-    return [label.trimEnd(), ...dataLines(value, `${indent}  `)];
-  }
-  return [`${label}${String(value)}`];
 }
