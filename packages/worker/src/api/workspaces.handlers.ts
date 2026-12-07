@@ -7,7 +7,6 @@ import {
   type FileTooLargeError,
   Marks,
   type ModelClient,
-  resolveActiveReviewPass,
   type Role,
   ReviewConfig,
   ReviewPacing,
@@ -264,10 +263,8 @@ export const workspaceHandlers = HttpApiBuilder.group(
           // checked before the draft is saved, so a refused request saves no version; createRun
           // catches a concurrent start
           yield* requireNoRunningReview(fileId);
-          const pass = yield* resolveActiveReviewPass.pipe(
-            Effect.catchTags({ ConfigMissingError: failure, ConfigInvalidError: failure }),
-          );
-          if (Option.isNone(pass)) {
+          const passId = yield* ReviewConfig.use((config) => config.getActiveReviewPassId());
+          if (Option.isNone(passId)) {
             return yield* Effect.fail(
               new ApiFailure({ message: "No active review pass configured." }),
             );
@@ -275,7 +272,7 @@ export const workspaceHandlers = HttpApiBuilder.group(
           // the review reads the latest text, so the draft is saved as a version first
           const { version } = yield* files.promoteDraft(fileId);
           const run = yield* ReviewRuns.use((runs) =>
-            runs.createRun({ fileId, versionId: version.id, reviewPassId: pass.value.pass.id }),
+            runs.createRun({ fileId, versionId: version.id, reviewPassId: passId.value }),
           ).pipe(
             Effect.catchTags({
               // the version was just saved

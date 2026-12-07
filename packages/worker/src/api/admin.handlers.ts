@@ -1,11 +1,6 @@
 import {
-  agentflowDefinition,
-  buildReviewGraph,
   Category,
-  ModelPool,
-  Prompt,
   randomId,
-  resolveReviewPass,
   ReviewConfig,
   ReviewPass,
   ReviewRuns,
@@ -18,7 +13,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { adminConfigLoader } from "#/models/admin.loader.ts";
 
 import { api } from "./api.ts";
-import { ApiBadRequest, ApiConflict } from "./errors.ts";
+import { ApiConflict } from "./errors.ts";
 import { UserSession } from "./sessionMiddleware.ts";
 
 export const adminHandlers = HttpApiBuilder.group(
@@ -49,21 +44,6 @@ export const adminHandlers = HttpApiBuilder.group(
         return config.saveCategory(category).pipe(Effect.as(category));
       },
       deleteCategory: (req) => config.deleteCategory(req.params.id).pipe(Effect.as(OK)),
-      createModelPool: (req) => {
-        const pool = new ModelPool({ ...req.payload, id: randomId() });
-        return config.saveModelPool(pool).pipe(Effect.as(pool));
-      },
-      updateModelPool: (req) => {
-        const pool = new ModelPool({ ...req.payload, id: req.params.id });
-        return config.saveModelPool(pool).pipe(Effect.as(pool));
-      },
-      deleteModelPool: (req) => config.deleteModelPool(req.params.id).pipe(Effect.as(OK)),
-      createPrompt: (req) => config.savePrompt(req.payload).pipe(Effect.as(req.payload)),
-      updatePrompt: (req) => {
-        const prompt = new Prompt({ body: req.payload.body, key: req.params.key });
-        return config.savePrompt(prompt).pipe(Effect.as(prompt));
-      },
-      deletePrompt: (req) => config.deletePrompt(req.params.key).pipe(Effect.as(OK)),
       createReviewPass: (req) => {
         const pass = new ReviewPass({ ...req.payload, id: randomId() });
         return config.saveReviewPass(pass).pipe(Effect.as(pass));
@@ -105,34 +85,6 @@ export const adminHandlers = HttpApiBuilder.group(
             ),
           );
           return { runs: deleted };
-        }),
-      getPassGraph: (req) =>
-        Effect.gen(function* () {
-          const pass = yield* config
-            .getReviewPass(req.params.id)
-            .pipe(
-              Effect.catchTag("ConfigMissingError", () => Effect.fail(new HttpApiError.NotFound())),
-            );
-          const resolved = yield* resolveReviewPass(pass).pipe(
-            Effect.provideService(ReviewConfig, config),
-            Effect.catchTags({
-              ConfigMissingError: (err) => Effect.fail(new ApiBadRequest({ message: err.message })),
-              ConfigInvalidError: (err) => Effect.fail(new ApiBadRequest({ message: err.message })),
-            }),
-          );
-          const { graph } = yield* buildReviewGraph(resolved).pipe(
-            Effect.catchTag("FlowGraphError", (err) =>
-              Effect.fail(new ApiBadRequest({ message: err.message })),
-            ),
-          );
-          return {
-            name: pass.name,
-            nodes: graph.nodes.map((node) => ({ id: node.id, kind: node.kind })),
-            edges: graph.nodes.flatMap((node) =>
-              node.dependsOn.map((dep) => ({ from: dep, to: node.id })),
-            ),
-            definition: agentflowDefinition(graph),
-          };
         }),
     });
   }),

@@ -1,22 +1,20 @@
 // The admin api: config entities for the control panel. Every endpoint requires the admin role,
 // enforced by the admin session middleware.
-import { Category, ModelPool, Prompt, ReviewPass } from "@essayist/core";
+import { Category, ReviewPass } from "@essayist/core";
 import { Schema, Struct } from "effect";
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 import { AdminConfigData } from "#/models/admin.data.ts";
 import { CleanupData } from "#/models/reviewRuns.data.ts";
 
-import { ApiBadRequest, ApiConflict } from "./errors.ts";
+import { ApiConflict } from "./errors.ts";
 import { AdminMiddleware } from "./sessionMiddleware.ts";
 
 // create and update payloads are the entities without their id, which the server sets
 const CategoryInput = Schema.Struct(Struct.omit(Category.json.fields, ["id"]));
-const ModelPoolInput = Schema.Struct(Struct.omit(ModelPool.json.fields, ["id"]));
 const ReviewPassInput = Schema.Struct(Struct.omit(ReviewPass.json.fields, ["id"]));
 
 const IdParam = { id: Schema.NonEmptyString };
-const KeyParam = { key: Schema.NonEmptyString };
 
 const Ok = Schema.Struct({ ok: Schema.Literal(true) });
 
@@ -39,38 +37,6 @@ const updateCategory = HttpApiEndpoint.put("updateCategory", "/admin/categories/
 
 const deleteCategory = HttpApiEndpoint.delete("deleteCategory", "/admin/categories/:id", {
   params: IdParam,
-  success: Ok,
-});
-
-const createModelPool = HttpApiEndpoint.post("createModelPool", "/admin/model-pools", {
-  payload: ModelPoolInput,
-  success: created(ModelPool.json),
-});
-
-const updateModelPool = HttpApiEndpoint.put("updateModelPool", "/admin/model-pools/:id", {
-  params: IdParam,
-  payload: ModelPoolInput,
-  success: ModelPool.json,
-});
-
-const deleteModelPool = HttpApiEndpoint.delete("deleteModelPool", "/admin/model-pools/:id", {
-  params: IdParam,
-  success: Ok,
-});
-
-const createPrompt = HttpApiEndpoint.post("createPrompt", "/admin/prompts", {
-  payload: Prompt.json,
-  success: created(Prompt.json),
-});
-
-const updatePrompt = HttpApiEndpoint.put("updatePrompt", "/admin/prompts/:key", {
-  params: KeyParam,
-  payload: Prompt.json,
-  success: Prompt.json,
-});
-
-const deletePrompt = HttpApiEndpoint.delete("deletePrompt", "/admin/prompts/:key", {
-  params: KeyParam,
   success: Ok,
 });
 
@@ -103,21 +69,6 @@ const setActiveReviewPass = HttpApiEndpoint.put(
   },
 );
 
-const GraphNode = Schema.Struct({ id: Schema.String, kind: Schema.String });
-const GraphEdge = Schema.Struct({ from: Schema.String, to: Schema.String });
-const PassGraphData = Schema.Struct({
-  name: Schema.String,
-  nodes: Schema.Array(GraphNode),
-  edges: Schema.Array(GraphEdge),
-  definition: Schema.String,
-});
-
-const getPassGraph = HttpApiEndpoint.get("getPassGraph", "/admin/review-passes/:id/graph", {
-  params: IdParam,
-  success: PassGraphData,
-  error: [HttpApiError.NotFound, ApiBadRequest],
-});
-
 const deleteReviewRun = HttpApiEndpoint.delete("deleteReviewRun", "/admin/review-runs/:id", {
   params: IdParam,
   query: Schema.Struct({ wsId: Schema.NonEmptyString }),
@@ -141,17 +92,10 @@ export const adminGroup = HttpApiGroup.make("admin")
   .add(createCategory)
   .add(updateCategory)
   .add(deleteCategory)
-  .add(createModelPool)
-  .add(updateModelPool)
-  .add(deleteModelPool)
-  .add(createPrompt)
-  .add(updatePrompt)
-  .add(deletePrompt)
   .add(createReviewPass)
   .add(updateReviewPass)
   .add(deleteReviewPass)
   .add(setActiveReviewPass)
-  .add(getPassGraph)
   .add(deleteReviewRun)
   .add(clearReviewRuns)
   .middleware(AdminMiddleware);

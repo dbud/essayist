@@ -11,8 +11,6 @@ export function adminConfigLoader(): Effect.Effect<
   return Effect.gen(function* () {
     const config = yield* ReviewConfig;
     return {
-      modelPools: yield* config.listModelPools(),
-      prompts: yield* config.listPrompts(),
       categories: yield* config.listCategories(),
       reviewPasses: yield* config.listReviewPasses(),
       activeReviewPassId: yield* config.getActiveReviewPassId(),
