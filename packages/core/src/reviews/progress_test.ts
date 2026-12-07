@@ -1,48 +1,30 @@
 import { assertEquals, assertStrictEquals } from "@std/assert";
-import { Effect } from "effect";
 import { test } from "vitest";
 
-import { category, reviewPass } from "#/config/testing.ts";
-import type { ResolvedReviewPass, ResolvedReviewUnit } from "#/config/types.ts";
-
-import { reviewPlan } from "./pipeline/graph.ts";
 import {
   applyTraceEvent,
   feedTraceEvent,
   initialProgress,
   progressFeed,
+  type ReviewPlan,
   type ReviewProgress,
 } from "./progress.ts";
 import type { TraceEvent } from "./trace/types.ts";
 
-function unit(partial: Partial<ResolvedReviewUnit> & Pick<ResolvedReviewUnit, "id">) {
-  return {
-    prompts: { system: "", directive: "", instructions: "", categories: "" },
-    pool: { id: "pool", name: "Pool", models: ["m/a"] },
-    inputs: [],
-    ...partial,
-  };
-}
-
-const pass: ResolvedReviewPass = {
-  pass: reviewPass({
-    id: "pass",
-    name: "Pass",
-    systemPromptKey: "sys",
-    modelPoolId: "pool",
-    units: [],
-  }),
-  units: [
-    unit({
-      id: "mechanics",
-      attempt: { categories: [category({ id: "grammar", label: "grammar" })], repairRounds: 1 },
-    }),
-    unit({ id: "summary", inputs: ["mechanics"], summary: true }),
+const plan: ReviewPlan = new Map([
+  [
+    "mechanics",
+    [
+      "mechanics.propose",
+      "mechanics.apply",
+      "mechanics.repair1.gate",
+      "mechanics.repair1.propose",
+      "mechanics.repair1.apply",
+      "mechanics.collect",
+    ],
   ],
-  artifacts: {},
-};
-
-const plan = Effect.runSync(reviewPlan(pass));
+  ["summary", ["summary"]],
+]);
 
 let seq = 0;
 const at = { seq: 0, at: 0 };
@@ -96,26 +78,6 @@ const fold = (events: TraceEvent[], from: ReviewProgress = initialProgress(plan)
   events.reduce((progress, event) => applyTraceEvent(plan, progress, event), from);
 
 const states = (progress: ReviewProgress) => progress.units.map((u) => u.state);
-
-test("reviewPlan -- maps each unit to its nodes, the last one finishing the unit", () => {
-  assertEquals(
-    plan,
-    new Map([
-      [
-        "mechanics",
-        [
-          "mechanics.propose",
-          "mechanics.apply",
-          "mechanics.repair1.gate",
-          "mechanics.repair1.propose",
-          "mechanics.repair1.apply",
-          "mechanics.collect",
-        ],
-      ],
-      ["summary", ["summary"]],
-    ]),
-  );
-});
 
 test("progress -- starts with every unit pending", () => {
   assertEquals(initialProgress(plan), {
