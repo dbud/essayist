@@ -22,3 +22,8 @@ export interface Step<C, E = never, R = never> {
 export function step<E = never>() {
   return <C, R = never>(def: Step<C, E, R>): Step<C, E, R> => def;
 }
+
+/** The services the steps of a record read from context. */
+export type ServicesOf<S> = {
+  [K in keyof S]: S[K] extends Step<infer _C, infer _E, infer R> ? R : never;
+}[keyof S];
