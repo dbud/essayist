@@ -171,9 +171,15 @@ test("a progress stream sends a snapshot of the stored trace and none of its tex
         event: {
           type: "applied",
           attempts: [
-            { selectedText: "a", comment: "c", marked: true, markId: "m1" },
-            { selectedText: "b", comment: "c", marked: true, markId: "m2" },
-            { selectedText: "x", comment: "c", marked: false, error: "selected text not found" },
+            { selectedText: "a", comment: "c", label: "grammar", status: "placed", markId: "m1" },
+            { selectedText: "b", comment: "c", label: "grammar", status: "placed", markId: "m2" },
+            {
+              selectedText: "x",
+              comment: "c",
+              label: "grammar",
+              status: "rejected",
+              reason: "selected text not found",
+            },
           ],
         },
       });

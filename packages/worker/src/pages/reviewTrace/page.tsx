@@ -165,19 +165,23 @@ function AttemptRow({ attempt }: { attempt: MarkAttempt }) {
   return (
     <div class="swiss-cell--data col-span-2 min-w-0 max-h-72 overflow-y-auto break-words flex flex-col gap-4">
       <div class="flex gap-2 items-start">
-        <span class={`badge ${attempt.marked ? "badge--success" : "badge--error"} self-start`}>
-          {attempt.marked ? "placed" : "failed"}
+        <span
+          class={`badge ${attempt.status === "placed" ? "badge--success" : "badge--error"} self-start`}
+        >
+          {attempt.status}
         </span>
-        {attempt.label && <span class="self-start">{attempt.label}</span>}
+        <span class="self-start">{attempt.label}</span>
       </div>
       <div class="whitespace-pre-wrap break-words font-serif italic">{attempt.selectedText}</div>
       <div class="whitespace-pre-wrap">{attempt.comment}</div>
-      {!attempt.marked && <div class="text-[0.75rem] text-error">{attempt.error}</div>}
+      {attempt.status === "rejected" && (
+        <div class="text-[0.75rem] text-error">{attempt.reason}</div>
+      )}
     </div>
   );
 }
 
-function AppliedRow({ attempts }: { attempts: MarkAttempt[] }) {
+function AppliedRow({ attempts }: { attempts: readonly MarkAttempt[] }) {
   return (
     <>
       <div class="swiss-cell--data">
@@ -187,7 +191,7 @@ function AppliedRow({ attempts }: { attempts: MarkAttempt[] }) {
       <div class="col-span-2 min-w-0 flex flex-col swiss-stack">
         {attempts.map((attempt) => (
           <AttemptRow
-            key={attempt.marked ? attempt.markId : attempt.selectedText}
+            key={attempt.status === "placed" ? attempt.markId : attempt.selectedText}
             attempt={attempt}
           />
         ))}
