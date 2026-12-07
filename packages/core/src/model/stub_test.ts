@@ -2,8 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import { ProposedMarksSchema } from "#/reviews/pipeline/steps/mark.ts";
-import { SummarySchema } from "#/reviews/pipeline/vocabulary.ts";
+import { ProposedMarks, Summary } from "#/reviews/pipeline/vocabulary.ts";
 
 import { type ModelCallRecord } from "./service.ts";
 import { createStubModelClient } from "./stub.ts";
@@ -49,7 +48,7 @@ function proposePrompt(): string {
 test("proposals quote real spans of the essay and use allowed labels", async () => {
   const client = createStubModelClient();
   const result = await Effect.runPromise(
-    client.callModelStructured(proposePrompt(), ProposedMarksSchema, ["stub"]),
+    client.callModelStructured(proposePrompt(), ProposedMarks, ["stub"]),
   );
   assertEquals(result.marks.length, 2);
   assertEquals(
@@ -66,7 +65,7 @@ test("proposals quote real spans of the essay and use allowed labels", async () 
 test("faulty proposals quote a ghost span first", async () => {
   const client = createStubModelClient({ faultyProposals: 1 });
   const result = await Effect.runPromise(
-    client.callModelStructured(proposePrompt(), ProposedMarksSchema, ["stub"]),
+    client.callModelStructured(proposePrompt(), ProposedMarks, ["stub"]),
   );
   assertEquals(result.marks[0].selectedText, "ghost span 1");
   assertEquals(result.marks[1].selectedText, "A first draft is permission to be bad.");
@@ -75,7 +74,7 @@ test("faulty proposals quote a ghost span first", async () => {
 test("a prompt without essay content proposes nothing", async () => {
   const client = createStubModelClient();
   const result = await Effect.runPromise(
-    client.callModelStructured("You are an editor.", ProposedMarksSchema, ["stub"]),
+    client.callModelStructured("You are an editor.", ProposedMarks, ["stub"]),
   );
   assertEquals(result.marks, []);
 });
@@ -108,7 +107,7 @@ test("repairs re-quote from the failed window", async () => {
     window,
   ].join("\n");
   const result = await Effect.runPromise(
-    client.callModelStructured(input, ProposedMarksSchema, ["stub"]),
+    client.callModelStructured(input, ProposedMarks, ["stub"]),
   );
   assertEquals(result.marks.length, 2);
   assertEquals(result.marks[0].selectedText, "The ear catches what the eye forgives,");
@@ -140,7 +139,7 @@ test("analysis bullets do not leak in as allowed labels", async () => {
     numbered("# On Drafts\n\nBody line one. It carries the whole paragraph on its back."),
   ].join("\n");
   const result = await Effect.runPromise(
-    client.callModelStructured(input, ProposedMarksSchema, ["stub"]),
+    client.callModelStructured(input, ProposedMarks, ["stub"]),
   );
   assertEquals(result.marks.length, 1);
   assertEquals(result.marks[0].label, "structure");
@@ -185,9 +184,7 @@ test("summary is grounded in the placed marks", async () => {
     "Consider how this passage connects to the next.",
     "structure",
   ].join("\n");
-  const result = await Effect.runPromise(
-    client.callModelStructured(input, SummarySchema, ["stub"]),
-  );
+  const result = await Effect.runPromise(client.callModelStructured(input, Summary, ["stub"]));
   assertEquals(result.summary.includes("2 mark(s) placed"), true);
   assertEquals(result.summary.includes("grammar"), true);
   assertEquals(result.summary.includes("structure"), true);
@@ -197,7 +194,7 @@ test("the delay is reported as the call duration", async () => {
   const calls: ModelCallRecord[] = [];
   const client = createStubModelClient({ delayMs: 5 });
   await Effect.runPromise(
-    client.callModelStructured(proposePrompt(), ProposedMarksSchema, ["stub"], {
+    client.callModelStructured(proposePrompt(), ProposedMarks, ["stub"], {
       onModelCall: (call) => Effect.sync(() => calls.push(call)),
     }),
   );

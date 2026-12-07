@@ -2,19 +2,21 @@ import { Effect, Schema } from "effect";
 
 import {
   type ModelCallError,
-  type ModelCallRecord,
+  ModelCallRecord,
   ModelClient,
   type StructuredParseError,
 } from "#/model/service.ts";
 
-/** Events of a structured call, delivered in order. */
-export type CallEvent =
-  | { type: "prompt"; text: string }
-  | { type: "reasoning"; text: string }
-  | { type: "repair"; raw: string; error: string }
-  | { type: "retry"; attempt: number; error: string }
-  | { type: "output"; output: Schema.Json }
-  | { type: "model_call"; call: ModelCallRecord };
+/** `callStructured` delivers them in order and ends with `output`. */
+export const CallEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("prompt"), text: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("reasoning"), text: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("repair"), raw: Schema.String, error: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("retry"), attempt: Schema.Int, error: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("output"), output: Schema.Json }),
+  Schema.Struct({ type: Schema.Literal("model_call"), call: ModelCallRecord }),
+]);
+export type CallEvent = typeof CallEvent.Type;
 
 export interface CallStructuredOptions<T extends Schema.Codec<unknown, Schema.Json>> {
   onEvent: (event: CallEvent) => Effect.Effect<void>;

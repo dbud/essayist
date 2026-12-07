@@ -5,9 +5,10 @@ import { test } from "vitest";
 import { Files } from "#/files/service.ts";
 import { FileMissingError } from "#/files/types.ts";
 import { Marks } from "#/marks/service.ts";
+import { ProposedMarks } from "#/reviews/pipeline/vocabulary.ts";
 import { GRAMMAR, reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
 
-import { applyProposedMarks, type MarkContext, ProposedMarksSchema } from "./mark.ts";
+import { applyProposedMarks, type MarkContext } from "./mark.ts";
 
 /** The mark context of a file under review. */
 const contextOn = (content: string, categories: MarkContext["categories"] = [GRAMMAR]) =>
@@ -107,7 +108,7 @@ test("applyProposedMarks -- a missing version fails the step", async () => {
 
 test("applyProposedMarks -- every mark carries a label", () => {
   // A mark with no label would apply without the category check, so the schema requires one.
-  const parsed = Schema.decodeUnknownResult(ProposedMarksSchema)({
+  const parsed = Schema.decodeUnknownResult(ProposedMarks)({
     marks: [{ selectedText: "hello", comment: "no label" }],
   });
 

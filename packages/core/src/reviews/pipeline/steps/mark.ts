@@ -4,27 +4,9 @@ import { Effect, Schema } from "effect";
 import type { FileMissingError } from "#/files/types.ts";
 import { step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
-import {
-  type MarkProposal,
-  MarkProposalSchema,
-  type ReviewStepTypes,
-} from "#/reviews/pipeline/vocabulary.ts";
-import type { MarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
+import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
+import type { MarkAttempt, MarkProposal, PlacedMarkAttempt } from "#/reviews/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
-
-export const ProposedMarksSchema = Schema.Struct({
-  marks: Schema.Array(MarkProposalSchema).annotate({
-    examples: [
-      [
-        {
-          selectedText: "the exact span from the essay",
-          comment: "what is wrong with it",
-          label: "grammar",
-        },
-      ],
-    ],
-  }),
-});
 
 /** The version an apply node marks, the run that owns the marks, and the categories of the pass. */
 export const MarkContext = Schema.Struct({
