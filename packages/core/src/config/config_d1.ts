@@ -5,43 +5,9 @@ import { SqlSchema } from "effect/sql";
 import { required } from "#/d1/required.ts";
 
 import { ReviewConfig } from "./service.ts";
-import { Category, ConfigMissingError, ModelPool, Prompt, ReviewPass } from "./types.ts";
+import { Category, ConfigMissingError, ReviewPass } from "./types.ts";
 
 export function layerReviewConfigD1(client: D1Client.D1Client): Layer.Layer<ReviewConfig> {
-  const findModelPool = SqlSchema.findOne({
-    Request: Schema.Struct({ id: Schema.String }),
-    Result: ModelPool,
-    execute: ({ id }) => client`SELECT * FROM model_pools WHERE id = ${id}`,
-  });
-  const findModelPools = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: ModelPool,
-    execute: () => client`SELECT * FROM model_pools ORDER BY id`,
-  });
-  const upsertModelPool = SqlSchema.void({
-    Request: ModelPool.insert,
-    execute: (pool) =>
-      client`INSERT INTO model_pools ${client.insert([pool])}
-        ON CONFLICT (id) DO UPDATE SET name = excluded.name, models = excluded.models`,
-  });
-
-  const findPrompt = SqlSchema.findOne({
-    Request: Schema.Struct({ key: Schema.String }),
-    Result: Prompt,
-    execute: ({ key }) => client`SELECT * FROM prompts WHERE key = ${key}`,
-  });
-  const findPrompts = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: Prompt,
-    execute: () => client`SELECT * FROM prompts ORDER BY key`,
-  });
-  const upsertPrompt = SqlSchema.void({
-    Request: Prompt.insert,
-    execute: (prompt) =>
-      client`INSERT INTO prompts ${client.insert([prompt])}
-        ON CONFLICT (key) DO UPDATE SET body = excluded.body`,
-  });
-
   const findCategory = SqlSchema.findOne({
     Request: Schema.Struct({ id: Schema.String }),
     Result: Category,
@@ -81,9 +47,7 @@ export function layerReviewConfigD1(client: D1Client.D1Client): Layer.Layer<Revi
     Request: ReviewPass.insert,
     execute: (pass) =>
       client`INSERT INTO review_passes ${client.insert([pass])}
-        ON CONFLICT (id) DO UPDATE SET name = excluded.name,
-          systemPromptKey = excluded.systemPromptKey, modelPoolId = excluded.modelPoolId,
-          units = excluded.units, variables = excluded.variables`,
+        ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
   });
   const findActiveReviewPass = SqlSchema.findOneOption({
     Request: Schema.Void,
@@ -92,19 +56,6 @@ export function layerReviewConfigD1(client: D1Client.D1Client): Layer.Layer<Revi
   });
 
   const missing = (what: string) => () => new ConfigMissingError({ what });
-
-  const getModelPool = (id: string) =>
-    required(findModelPool({ id }), missing(`model pool "${id}"`));
-  const saveModelPool = (pool: ModelPool) => Effect.orDie(upsertModelPool(pool));
-  const deleteModelPool = (id: string) =>
-    Effect.asVoid(Effect.orDie(client`DELETE FROM model_pools WHERE id = ${id}`));
-  const listModelPools = () => Effect.orDie(findModelPools(undefined));
-
-  const getPrompt = (key: string) => required(findPrompt({ key }), missing(`prompt "${key}"`));
-  const savePrompt = (prompt: Prompt) => Effect.orDie(upsertPrompt(prompt));
-  const deletePrompt = (key: string) =>
-    Effect.asVoid(Effect.orDie(client`DELETE FROM prompts WHERE key = ${key}`));
-  const listPrompts = () => Effect.orDie(findPrompts(undefined));
 
   const getCategory = (id: string) => required(findCategory({ id }), missing(`category "${id}"`));
   const getCategories = (ids: readonly string[]) =>
@@ -156,14 +107,6 @@ export function layerReviewConfigD1(client: D1Client.D1Client): Layer.Layer<Revi
   return Layer.succeed(
     ReviewConfig,
     ReviewConfig.of({
-      getModelPool,
-      saveModelPool,
-      deleteModelPool,
-      listModelPools,
-      getPrompt,
-      savePrompt,
-      deletePrompt,
-      listPrompts,
       getCategory,
       getCategories,
       saveCategory,

@@ -1,20 +1,8 @@
 import { Context, type Effect, type Option } from "effect";
 
-import type { Category, ConfigMissingError, ModelPool, Prompt, ReviewPass } from "./types.ts";
+import type { Category, ConfigMissingError, ReviewPass } from "./types.ts";
 
 export interface Interface {
-  // model pools
-  getModelPool(id: string): Effect.Effect<ModelPool, ConfigMissingError>;
-  saveModelPool(pool: ModelPool): Effect.Effect<void>;
-  deleteModelPool(id: string): Effect.Effect<void>;
-  listModelPools(): Effect.Effect<ReadonlyArray<ModelPool>>;
-
-  // prompts
-  getPrompt(key: string): Effect.Effect<Prompt, ConfigMissingError>;
-  savePrompt(prompt: Prompt): Effect.Effect<void>;
-  deletePrompt(key: string): Effect.Effect<void>;
-  listPrompts(): Effect.Effect<ReadonlyArray<Prompt>>;
-
   // categories (mark labels)
   getCategory(id: string): Effect.Effect<Category, ConfigMissingError>;
   saveCategory(category: Category): Effect.Effect<void>;

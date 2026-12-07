@@ -11,23 +11,6 @@ export class ConfigMissingError extends Schema.TaggedError<ConfigMissingError>()
   }
 }
 
-// model pools
-/** An ordered pool of model ids. */
-export class ModelPool extends Model.Class<ModelPool>("ModelPool")({
-  id: Schema.String,
-  name: Schema.String,
-  /** Model ids in order. */
-  models: Model.JsonFromString(Schema.Array(Schema.String)),
-}) {}
-
-// prompts
-/** A named prompt template with {{var}} placeholders. */
-export class Prompt extends Model.Class<Prompt>("Prompt")({
-  /** Stable name. */
-  key: Schema.String,
-  body: Schema.String,
-}) {}
-
 // categories (mark labels)
 /** An allowed mark label. */
 export class Category extends Model.Class<Category>("Category")({
@@ -41,40 +24,9 @@ export class Category extends Model.Class<Category>("Category")({
 }) {}
 
 // review passes
-export const ReviewUnitSchema = Schema.Struct({
-  id: Schema.NonEmptyString,
-  /** Per-unit task prompt. */
-  promptKey: Schema.String,
-  /** Shared fine print; falls back to none. */
-  instructionsPromptKey: Schema.optionalKey(Schema.String),
-  /** Falls back to the pass pool. */
-  modelPoolId: Schema.optionalKey(Schema.String),
-  /** Unit ids whose artifacts this unit receives as context. */
-  inputs: Schema.optionalKey(Schema.Array(Schema.String)),
-  /** Adds the mark subgraph: propose, apply, and gated repair rounds. */
-  attempt: Schema.optionalKey(
-    Schema.Struct({
-      /** Required non-empty. */
-      allowedCategoryIds: Schema.Array(Schema.String),
-      /** Repair calls for unmatched spans. Default 1. */
-      repairRounds: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-    }),
-  ),
-  /** Marks the unit's artifact as the run summary. */
-  summary: Schema.optionalKey(Schema.Boolean),
-});
-export type ReviewUnit = typeof ReviewUnitSchema.Type;
-
-/** A review pass: an ordered pipeline of units over a pinned file version. */
 export class ReviewPass extends Model.Class<ReviewPass>("ReviewPass")({
   id: Schema.String,
   name: Schema.String,
-  /** The shared system prompt, rendered once for all units. */
-  systemPromptKey: Schema.String,
-  modelPoolId: Schema.String,
-  units: Model.JsonFromString(Schema.Array(ReviewUnitSchema)),
-  /** Static variable values for prompt rendering. */
-  variables: Model.FieldOption(Model.JsonFromString(Schema.Record(Schema.String, Schema.String))),
 }) {}
 
 // resolved bundles (computed, not stored)
