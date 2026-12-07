@@ -37,7 +37,7 @@ test("applyProposedMarks -- places marks on the reviewed version, in their categ
           selectedText: "brave",
           comment: "Adjective earns its place.",
           label: "grammar",
-          marked: true,
+          status: "placed",
           markId: mark.id,
         },
       ]);
@@ -54,7 +54,7 @@ test("applyProposedMarks -- text that is not found keeps its reason", async () =
         [{ selectedText: "brave", comment: "ghost span", label: "grammar" }],
         context,
       );
-      assertObjectMatch(attempts[0], { marked: false, error: "selected text not found" });
+      assertObjectMatch(attempts[0], { status: "rejected", reason: "selected text not found" });
     }),
   );
 });
@@ -68,8 +68,8 @@ test("applyProposedMarks -- rejects labels outside the categories of the pass", 
         context,
       );
       assertObjectMatch(attempts[0], {
-        marked: false,
-        error: 'label "tone" is not allowed; use one of: grammar',
+        status: "rejected",
+        reason: 'label "tone" is not allowed; use one of: grammar',
       });
       assertEquals(yield* Marks.use((marks) => marks.ofRun(context.runId)), []);
     }),

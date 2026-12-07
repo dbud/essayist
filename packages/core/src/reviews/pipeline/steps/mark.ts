@@ -26,22 +26,22 @@ export const MarkProposal = Schema.Struct({
 });
 export type MarkProposal = typeof MarkProposal.Type;
 
-export const PlacedMarkAttempt = Schema.Struct({
+export const PlacedMark = Schema.Struct({
   ...MarkProposal.fields,
-  marked: Schema.Literal(true),
+  status: Schema.Literal("placed"),
   markId: Schema.String,
 });
-export type PlacedMarkAttempt = typeof PlacedMarkAttempt.Type;
+export type PlacedMark = typeof PlacedMark.Type;
 
-export const FailedMarkAttempt = Schema.Struct({
+export const RejectedMark = Schema.Struct({
   ...MarkProposal.fields,
-  marked: Schema.Literal(false),
-  error: Schema.String,
+  status: Schema.Literal("rejected"),
+  reason: Schema.String,
 });
-export type FailedMarkAttempt = typeof FailedMarkAttempt.Type;
+export type RejectedMark = typeof RejectedMark.Type;
 
-/** A proposed mark with its outcome: the id of the placed mark, or why it was not placed. */
-export const MarkAttempt = Schema.Union([PlacedMarkAttempt, FailedMarkAttempt]);
+/** A proposal with its outcome. */
+export const MarkAttempt = Schema.Union([PlacedMark, RejectedMark]);
 export type MarkAttempt = typeof MarkAttempt.Type;
 
 export const ProposedMarks = Schema.Struct({
@@ -59,8 +59,8 @@ export const ProposedMarks = Schema.Struct({
 });
 
 export const markProposals = artifactType("mark.proposals", ProposedMarks);
-export const markPlaced = artifactType("mark.placed", Schema.Array(PlacedMarkAttempt));
-export const markFailed = artifactType("mark.failed", Schema.Array(FailedMarkAttempt));
+export const markPlaced = artifactType("mark.placed", Schema.Array(PlacedMark));
+export const markRejected = artifactType("mark.rejected", Schema.Array(RejectedMark));
 
 export const AppliedEvent = Schema.Struct({
   type: Schema.Literal("applied"),
@@ -77,8 +77,7 @@ export const MarkContext = Schema.Struct({
 });
 export type MarkContext = typeof MarkContext.Type;
 
-/** Apply proposals as marks, one attempt per proposal. Every attempt is reported, a failed one
- * with its reason for the repair round. */
+/** An attempt per proposal; a rejected one carries the reason for the repair round. */
 export function applyProposedMarks(
   proposals: readonly MarkProposal[],
   { fileId, versionId, runId, categories }: MarkContext,
@@ -92,8 +91,8 @@ export function applyProposedMarks(
         const allowed = categories.map(({ label }) => label).join(", ");
         attempts.push({
           ...proposal,
-          marked: false,
-          error: `label "${proposal.label}" is not allowed; use one of: ${allowed}`,
+          status: "rejected",
+          reason: `label "${proposal.label}" is not allowed; use one of: ${allowed}`,
         });
         continue;
       }
@@ -108,9 +107,9 @@ export function applyProposedMarks(
           lineHint: proposal.lineHint,
         })
         .pipe(
-          Effect.map((mark): MarkAttempt => ({ ...proposal, marked: true, markId: mark.id })),
+          Effect.map((mark): MarkAttempt => ({ ...proposal, status: "placed", markId: mark.id })),
           Effect.catchTag("MarkTextNotFoundError", (error) =>
-            Effect.succeed<MarkAttempt>({ ...proposal, marked: false, error: error.message }),
+            Effect.succeed<MarkAttempt>({ ...proposal, status: "rejected", reason: error.message }),
           ),
         );
       attempts.push(attempt);
@@ -125,13 +124,13 @@ export const markApplyStep = step<ReviewStepTypes>()({
     Effect.gen(function* () {
       const attempts = yield* applyProposedMarks(inputs.of("mark.proposals").flat(), context);
       yield* emit({ type: "applied", attempts });
-      const [placed, failed] = partition(
+      const [placed, rejected] = partition(
         attempts,
-        (attempt): attempt is PlacedMarkAttempt => attempt.marked,
+        (attempt): attempt is PlacedMark => attempt.status === "placed",
       );
       return [
         artifact("mark.placed", placed),
-        ...(failed.length > 0 ? [artifact("mark.failed", failed)] : []),
+        ...(rejected.length > 0 ? [artifact("mark.rejected", rejected)] : []),
       ];
     }),
 });
