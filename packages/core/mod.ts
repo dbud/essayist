@@ -1,17 +1,11 @@
 export { layerAuthD1 } from "#/auth/auth_d1.ts";
 export { AuthStore } from "#/auth/service.ts";
 export { SessionTokens } from "#/auth/types.ts";
-export {
-  ConfigInvalidError,
-  resolveActiveReviewPass,
-  resolveReviewPass,
-  resolveReviewPassById,
-} from "#/reviews/pipeline/resolve.ts";
 export { DEFAULT_REVIEW_PASS_ID, seedDefaultConfig } from "#/config/defaults.ts";
 export { ReviewConfig } from "#/config/service.ts";
 export { extractVariables } from "#/config/template.ts";
 export { layerReviewConfigD1 } from "#/config/config_d1.ts";
-export type { ResolvedReviewPass, ResolvedReviewUnit, ReviewUnit } from "#/config/types.ts";
+export type { ReviewUnit } from "#/config/types.ts";
 export {
   Category,
   ConfigMissingError,

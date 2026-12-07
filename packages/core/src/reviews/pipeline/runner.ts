@@ -11,11 +11,10 @@ import {
   Schema,
 } from "effect";
 
-import type { ResolvedReviewPass } from "#/config/types.ts";
 import { asMessage } from "#/errors.ts";
 import type { Files } from "#/files/service.ts";
 import { FlowRunner } from "#/flow/runner.ts";
-import type { FlowEvent } from "#/flow/types.ts";
+import type { FlowEvent, FlowGraph } from "#/flow/types.ts";
 import { view } from "#/flow/view.ts";
 import { Ids } from "#/idsRef.ts";
 import type { Marks } from "#/marks/service.ts";
@@ -28,11 +27,10 @@ import type { TraceEvent } from "#/reviews/trace/types.ts";
 import type { ReviewRun } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
-import { buildReviewGraph } from "./graph.ts";
 import { tolerate } from "./observer/tolerate.ts";
 import type { ReviewObserver } from "./observer/types.ts";
 import { ReviewPacing } from "./pacing.ts";
-import { registryFor, type ReviewServices, type ReviewTypes } from "./registry.ts";
+import { reviewRegistry, type ReviewServices, type ReviewTypes } from "./registry.ts";
 
 /** Services the review pass runs on: the steps pull them from context. */
 type RunnerServices =
@@ -56,9 +54,9 @@ export class ReviewLeaseTakenError extends Schema.TaggedError<ReviewLeaseTakenEr
 
 export type RunnerError = ReviewLeaseTakenError | ReviewRunMissingError;
 
-/** Continue a run that did not finish, over the version it started on. */
+/** Continue a run that did not finish, running `graph`. */
 export function resumeReviewRun(
-  pass: ResolvedReviewPass,
+  graph: FlowGraph<ReviewTypes>,
   runId: string,
   observer: ReviewObserver,
 ): Effect.Effect<ReviewRun, RunnerError, RunnerServices> {
@@ -70,7 +68,7 @@ export function resumeReviewRun(
     const priorTrace = yield* traces.get(run.id);
     const priorLastSeq = priorTrace.at(-1)?.seq;
     const seq = priorLastSeq === undefined ? 0 : priorLastSeq + 1;
-    return yield* Effect.annotateLogs(execute(pass, run, seq, priorTrace, tolerate(observer)), {
+    return yield* Effect.annotateLogs(execute(graph, run, seq, priorTrace, tolerate(observer)), {
       runId: run.id,
     });
   });
@@ -123,7 +121,7 @@ function heartbeatLoop(
 }
 
 function execute(
-  pass: ResolvedReviewPass,
+  graph: FlowGraph<ReviewTypes>,
   run: ReviewRun,
   seq: number,
   priorTrace: TraceEvent[],
@@ -135,7 +133,7 @@ function execute(
     const { wsId } = yield* WorkspaceId;
     const { heartbeatMs, staleMs } = yield* ReviewPacing;
     const owner = yield* claim(runs, run.id, staleMs);
-    const registry = registryFor(pass.artifacts);
+    const registry = reviewRegistry;
     const encodeArtifacts = Schema.encodeEffect(Schema.mutable(Schema.Array(registry.Artifact)));
     // The runner checked these artifacts against their schemas, so encoding them can't fail.
     const stored = (event: FlowEvent<ReviewTypes>) =>
@@ -187,12 +185,9 @@ function execute(
       onEvent: record,
     });
 
-    // A trace that no longer decodes or a graph that fails to build fails the run.
-    const flowRun = Effect.all([
-      foldCompleted(priorTrace, registry.Artifact),
-      buildReviewGraph(pass, { runId: run.id, fileId: run.fileId, versionId: run.versionId }),
-    ]).pipe(
-      Effect.flatMap(([completed, { graph }]) => flow.run(graph, { completed })),
+    // A stored trace that fails to decode fails the run, as does a graph the runner rejects.
+    const flowRun = foldCompleted(priorTrace, registry.Artifact).pipe(
+      Effect.flatMap((completed) => flow.run(graph, { completed })),
       Effect.provideService(WorkspaceId, { wsId }),
     );
     const flowOutcome = yield* Effect.result(flowRun);

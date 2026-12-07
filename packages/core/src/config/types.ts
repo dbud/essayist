@@ -1,8 +1,6 @@
 import { Schema } from "effect";
 import { Model } from "effect/schema";
 
-import type { ArtifactDef } from "#/flow/artifact.ts";
-
 /** A config item that was looked up, or that a pass names, does not exist. */
 export class ConfigMissingError extends Schema.TaggedError<ConfigMissingError>()(
   "ConfigMissingError",
@@ -89,33 +87,3 @@ export const ResolvedPrompts = Schema.Struct({
   categories: Schema.String,
 });
 export type ResolvedPrompts = typeof ResolvedPrompts.Type;
-
-export const ResolvedAttempt = Schema.Struct({
-  categories: Schema.Array(Schema.Struct(Category.fields)),
-  repairRounds: Schema.Int,
-});
-export type ResolvedAttempt = typeof ResolvedAttempt.Type;
-
-/** Resolved config for a unit, produced by resolveReviewPass. */
-export const ResolvedReviewUnit = Schema.Struct({
-  id: Schema.String,
-  prompts: ResolvedPrompts,
-  /** Uses the class fields rather than the class, so the payload check accepts plain objects as
-   * well as instances. */
-  pool: Schema.Struct(ModelPool.fields),
-  /** Unit ids whose artifacts this unit receives as context. */
-  inputs: Schema.Array(Schema.String),
-  /** Mark attempt config; present only on attempt units. */
-  attempt: Schema.optionalKey(ResolvedAttempt),
-  /** The unit's artifact is the run summary. */
-  summary: Schema.optionalKey(Schema.Boolean),
-});
-export type ResolvedReviewUnit = typeof ResolvedReviewUnit.Type;
-
-/** Resolved config for a full pass, in unit order. */
-export interface ResolvedReviewPass {
-  pass: ReviewPass;
-  units: ResolvedReviewUnit[];
-  /** Artifact types the pass defines in data. */
-  artifacts: Readonly<Record<string, ArtifactDef>>;
-}
