@@ -1,24 +1,10 @@
 import { Effect, Schema } from "effect";
 
-import type { StepDef } from "./step.ts";
-import type { Artifact, Artifacts, StepTypes } from "./types.ts";
+import { step } from "./step.ts";
 
-export const ForwardSpec = Schema.Struct({
-  types: Schema.Array(Schema.String),
+/** Passes on its inputs of `types`, which keep their original producer. */
+export const forwardStep = step()({
+  config: Schema.Struct({ types: Schema.Array(Schema.String) }),
+  run: ({ types }, { inputs }) =>
+    Effect.succeed(inputs.all.filter((input) => types.includes(input.type))),
 });
-export type ForwardSpec = typeof ForwardSpec.Type;
-
-/** Keeps the original producer of each artifact. */
-export function forwardStep<T extends StepTypes>(): StepDef<T, ForwardSpec> {
-  return {
-    payload: ForwardSpec,
-    execute: (spec, { inputs }) => Effect.succeed(picked(inputs, spec.types)),
-  };
-}
-
-function picked<T extends StepTypes>(
-  inputs: Artifacts<T>,
-  types: ReadonlyArray<string>,
-): Artifact<T>[] {
-  return types.flatMap((type) => inputs.all.filter((input) => input.type === type));
-}

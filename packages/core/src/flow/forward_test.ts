@@ -3,59 +3,30 @@ import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
 import { artifactType } from "./artifact.ts";
-import { type ForwardSpec, forwardStep } from "./forward.ts";
-import { defineRegistry } from "./registry.ts";
+import { forwardStep } from "./forward.ts";
 import { FlowRunner } from "./runner.ts";
 import { step } from "./step.ts";
-import type { FlowGraph, FlowRunResult, FlowTypes } from "./types.ts";
 
-interface HelperTypes extends FlowTypes {
-  nodes: {
-    source: { text: string };
-    relay: ForwardSpec;
-  };
-  artifacts: {
-    text: string;
-    token: string;
-  };
-  events: never;
-}
+const text = artifactType("text", Schema.String);
+const token = artifactType("token", Schema.String);
 
-type HelperStepTypes = Pick<HelperTypes, "artifacts" | "events">;
-
-const registry = defineRegistry({
-  artifacts: { text: artifactType(Schema.String), token: artifactType(Schema.String) },
-  steps: {
-    source: step<HelperStepTypes>()({
-      payload: Schema.Struct({ text: Schema.String }),
-      execute: ({ text }, { artifact }) =>
-        Effect.succeed([artifact("text", text), artifact("token", text.toUpperCase())]),
-    }),
-    relay: forwardStep<HelperStepTypes>(),
-  },
+const source = step()({
+  config: Schema.Struct({ text: Schema.String }),
+  run: ({ text: value }, { artifact }) =>
+    Effect.all([artifact(text, value), artifact(token, value.toUpperCase())]),
 });
 
-const run = (
-  flow: FlowRunner<HelperTypes>,
-  graph: FlowGraph<HelperTypes>,
-): Promise<FlowRunResult<HelperTypes>> => Effect.runPromise(flow.run(graph));
+test("forward -- passes on the inputs of its types, keeping their producer", async () => {
+  const flow = new FlowRunner({ steps: { source, forward: forwardStep } });
 
-test("forward -- re-emits selected types, keeping the producer", async () => {
-  const flow = new FlowRunner<HelperTypes>({ registry });
-
-  const graph: FlowGraph<HelperTypes> = {
-    nodes: [
-      { id: "a", kind: "source", dependsOn: [], payload: { text: "hi" } },
-      {
-        id: "r",
-        kind: "relay",
-        dependsOn: ["a"],
-        payload: { types: ["text"] },
-      },
-    ],
-  };
-
-  const result = await run(flow, graph);
+  const result = await Effect.runPromise(
+    flow.run({
+      nodes: [
+        { id: "a", kind: "source", dependsOn: [], config: { text: "hi" } },
+        { id: "f", kind: "forward", dependsOn: ["a"], config: { types: ["text"] } },
+      ],
+    }),
+  );
 
   assertEquals(result.status, "completed");
   assertEquals(result.artifacts, [
