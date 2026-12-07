@@ -28,14 +28,3 @@ export class ReviewPass extends Model.Class<ReviewPass>("ReviewPass")({
   id: Schema.String,
   name: Schema.String,
 }) {}
-
-// resolved bundles (computed, not stored)
-/** Rendered prompts for a unit: pass system prompt plus unit task. */
-export const ResolvedPrompts = Schema.Struct({
-  system: Schema.String,
-  directive: Schema.String,
-  instructions: Schema.String,
-  /** The rendered allowed-labels section; empty for non-attempt units. */
-  categories: Schema.String,
-});
-export type ResolvedPrompts = typeof ResolvedPrompts.Type;

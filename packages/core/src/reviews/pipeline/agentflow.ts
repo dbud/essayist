@@ -5,11 +5,7 @@ import type { ReviewTypes } from "./registry.ts";
 /** Agentflow shape per review node kind. */
 const SHAPES: Record<NodeKind<ReviewTypes>, string> = {
   source: "input",
-  "model.call": "task",
-  "mark.propose": "task",
-  "mark.propose.repair": "task",
   "mark.apply": "action",
-  "mark.repair.gate": "decision",
   "mark.collect": "input",
 };
 
@@ -60,9 +56,6 @@ export function agentflowDefinition(graph: FlowGraph<ReviewTypes>): string {
     else containers.set(unit, [node]);
   }
 
-  const hop = (dep: string): string =>
-    nodeById.get(dep)?.kind === "mark.repair.gate" ? " -- failed marks -->" : " -->";
-
   if (sources.length > 0) {
     lines.push("", "global");
     for (const node of sources) lines.push(`  ${declare(node)}`);
@@ -82,7 +75,7 @@ export function agentflowDefinition(graph: FlowGraph<ReviewTypes>): string {
         if (dep === node.id) continue;
         const upstream = nodeById.get(dep);
         if (upstream && upstream.kind !== "source" && unitIdOf(dep) === unit) {
-          lines.push(`  ${safeId(dep)}${hop(dep)} ${safeId(node.id)}`);
+          lines.push(`  ${safeId(dep)} --> ${safeId(node.id)}`);
         }
       }
     }
@@ -95,7 +88,7 @@ export function agentflowDefinition(graph: FlowGraph<ReviewTypes>): string {
       const upstream = nodeById.get(dep);
       if (!upstream) continue;
       if (unitIdOf(dep) === unitIdOf(node.id)) continue;
-      cross.push(`${safeId(dep)}${hop(dep)} ${safeId(node.id)}`);
+      cross.push(`${safeId(dep)} --> ${safeId(node.id)}`);
     }
   }
   if (cross.length > 0) lines.push("", ...cross);

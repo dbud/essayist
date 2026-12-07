@@ -1,19 +1,13 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import type { ResolvedPrompts } from "#/config/types.ts";
 import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 import type { FailedMarkAttempt } from "#/reviews/types.ts";
 
 import { composeRepairInput } from "./input.ts";
 
-const PROMPTS: ResolvedPrompts = {
-  system: "You are an editor.",
-  directive: "Review the essay.",
-  instructions: "Quote exact spans.",
-  categories: "",
-};
+const PROMPT = "You are an editor. Quote exact spans.";
 
 function inputsOf(...artifacts: Artifact<ReviewStepTypes>[]): Artifacts<ReviewStepTypes> {
   const matching = <N extends ArtifactType<ReviewStepTypes>>(type: N) =>
@@ -48,7 +42,7 @@ test("composeRepairInput -- windows content around the hinted line", () => {
   ];
 
   const input = composeRepairInput(
-    PROMPTS,
+    PROMPT,
     inputsOf(
       { type: "content", data: essay, producedBy: "content" },
       { type: "mark.failed", data: failed, producedBy: "mechanics.apply" },
@@ -77,7 +71,7 @@ test("composeRepairInput -- attempts without a hint get the full essay", () => {
   ];
 
   const input = composeRepairInput(
-    PROMPTS,
+    PROMPT,
     inputsOf(
       { type: "content", data: "     1: only line", producedBy: "content" },
       { type: "mark.failed", data: failed, producedBy: "mechanics.apply" },

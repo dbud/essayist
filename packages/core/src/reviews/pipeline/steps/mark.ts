@@ -4,7 +4,6 @@ import { Effect, Schema } from "effect";
 import type { FileMissingError } from "#/files/types.ts";
 import { step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
-import { callStructured } from "#/reviews/pipeline/steps/call.ts";
 import {
   type MarkProposal,
   MarkProposalSchema,
@@ -12,9 +11,6 @@ import {
 } from "#/reviews/pipeline/vocabulary.ts";
 import type { MarkAttempt, PlacedMarkAttempt } from "#/reviews/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
-
-import { composeCallInput, composeRepairInput } from "./input.ts";
-import { PromptCall } from "./model.ts";
 
 export const ProposedMarksSchema = Schema.Struct({
   marks: Schema.Array(MarkProposalSchema).annotate({
@@ -96,42 +92,5 @@ export const markApplyStep = step<ReviewStepTypes>()({
         artifact("mark.placed", placed),
         ...(failed.length > 0 ? [artifact("mark.failed", failed)] : []),
       ];
-    }),
-});
-
-export const markProposeStep = step<ReviewStepTypes>()({
-  payload: PromptCall,
-  execute: ({ prompts, models }, { inputs, artifact, emit, artifactDef }) =>
-    Effect.gen(function* () {
-      const result = yield* callStructured({
-        onEvent: emit,
-        input: composeCallInput(prompts, inputs, artifactDef),
-        models,
-        schema: ProposedMarksSchema,
-        includeExample: true,
-      });
-      return [artifact("mark.proposals", result.marks)];
-    }),
-});
-
-/** Re-proposes corrected marks for the failed attempts delivered through
- * its gate. */
-export const markRepairStep = step<ReviewStepTypes>()({
-  payload: PromptCall,
-  execute: ({ prompts, models }, { inputs, artifact, emit }) =>
-    Effect.gen(function* () {
-      const failed = inputs.of("mark.failed").flat();
-      if (failed.length === 0) {
-        // Activated by its gate with nothing to repair; stays idle.
-        return [];
-      }
-      const result = yield* callStructured({
-        onEvent: emit,
-        input: composeRepairInput(prompts, inputs),
-        models,
-        schema: ProposedMarksSchema,
-        includeExample: true,
-      });
-      return [artifact("mark.proposals", result.marks)];
     }),
 });

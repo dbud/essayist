@@ -1,4 +1,3 @@
-import type { ResolvedPrompts } from "#/config/types.ts";
 import type { Artifacts } from "#/flow/types.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 import type { FailedMarkAttempt } from "#/reviews/types.ts";
@@ -11,18 +10,12 @@ const REPAIR_PREAMBLE = [
   "Return corrected marks for these attempts only, quoting text exactly as it appears in the content below.",
 ];
 
-/** The system prompt and instructions, then a window of the essay around each failed mark instead
- * of the whole essay. */
-export function composeRepairInput(
-  prompts: ResolvedPrompts,
-  inputs: Artifacts<ReviewStepTypes>,
-): string {
+/** `prompt`, then a window of the essay around each failed mark instead of the whole essay. */
+export function composeRepairInput(prompt: string, inputs: Artifacts<ReviewStepTypes>): string {
   const content = inputs.one("content");
   const failed = inputs.of("mark.failed").flat();
   return joinBlocks(
-    prompts.system,
-    prompts.instructions,
-    prompts.categories,
+    prompt,
     REPAIR_PREAMBLE,
     ...failed.map((attempt) =>
       joinBlocks(section("Failed mark"), failedAttemptBody(attempt, content)),
