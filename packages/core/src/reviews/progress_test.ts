@@ -50,7 +50,7 @@ const skipped = (nodeId: string): TraceEvent => ({
   nodeId,
   run: { nodeId, status: "skipped", reason: "upstream failure" },
 });
-const applied = (nodeId: string, marked: number, unmarked = 0): TraceEvent => ({
+const applied = (nodeId: string, placed: number, rejected = 0): TraceEvent => ({
   ...at,
   seq: seq++,
   type: "custom",
@@ -58,17 +58,19 @@ const applied = (nodeId: string, marked: number, unmarked = 0): TraceEvent => ({
   event: {
     type: "applied",
     attempts: [
-      ...Array.from({ length: marked }, () => ({
+      ...Array.from({ length: placed }, () => ({
         selectedText: "a",
         comment: "c",
-        marked: true as const,
+        label: "grammar",
+        status: "placed" as const,
         markId: "m",
       })),
-      ...Array.from({ length: unmarked }, () => ({
+      ...Array.from({ length: rejected }, () => ({
         selectedText: "b",
         comment: "c",
-        marked: false as const,
-        error: "selected text not found",
+        label: "grammar",
+        status: "rejected" as const,
+        reason: "selected text not found",
       })),
     ],
   },

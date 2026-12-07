@@ -22,7 +22,9 @@ const tracedRun = Effect.gen(function* () {
     nodeId: "mechanics.apply",
     event: {
       type: "applied",
-      attempts: [{ selectedText: "a", comment: "c", marked: true, markId: "m" }],
+      attempts: [
+        { selectedText: "a", comment: "c", label: "grammar", status: "placed", markId: "m" },
+      ],
     },
   });
   return run;

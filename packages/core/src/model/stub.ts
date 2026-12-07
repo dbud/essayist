@@ -105,7 +105,7 @@ interface WindowLine {
   readonly text: string;
 }
 
-interface FailedMark {
+interface RejectedMark {
   readonly attempted: string;
   readonly hint: number | undefined;
   readonly window: WindowLine[];
@@ -119,9 +119,9 @@ function windowLines(raw: string[]): WindowLine[] {
   });
 }
 
-/** The failed-mark repair blocks: the attempted span and the raw content window under it. */
-function failedMarks(input: string): FailedMark[] {
-  return sections(input, "## Failed mark").map((sectionText) => {
+/** The rejected-mark repair blocks: the attempted span and the raw content window under it. */
+function rejectedMarks(input: string): RejectedMark[] {
+  return sections(input, "## Rejected mark").map((sectionText) => {
     const lines = sectionText.split("\n");
     let attempted = "";
     let hint: number | undefined;
@@ -172,7 +172,7 @@ function proposeMarks(input: string, faulty: number): unknown {
 function repairMarks(input: string): unknown {
   const label = allowedLabels(input)[0] ?? "grammar";
   return {
-    marks: failedMarks(input).map((failed) => {
+    marks: rejectedMarks(input).map((failed) => {
       // A label fix suffices when the attempted span already matches the text.
       let selectedText = failed.attempted;
       if (!failed.window.some((line) => line.text.includes(failed.attempted))) {

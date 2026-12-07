@@ -260,12 +260,19 @@ test("groupTraceNodes -- applied events collect attempts", () => {
         event: {
           type: "applied",
           attempts: [
-            { selectedText: "a", comment: "tighten", marked: true, markId: "m" },
+            {
+              selectedText: "a",
+              comment: "tighten",
+              label: "grammar",
+              status: "placed",
+              markId: "m",
+            },
             {
               selectedText: "b",
               comment: "cut",
-              marked: false,
-              error: "no anchor",
+              label: "grammar",
+              status: "rejected",
+              reason: "no anchor",
             },
           ],
         },

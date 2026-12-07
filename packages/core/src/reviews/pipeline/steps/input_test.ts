@@ -5,7 +5,7 @@ import type { Artifact, Artifacts, ArtifactType } from "#/flow/types.ts";
 import type { ReviewStepTypes } from "#/reviews/pipeline/vocabulary.ts";
 
 import { composeRepairInput } from "./input.ts";
-import type { FailedMarkAttempt } from "./mark.ts";
+import type { RejectedMark } from "./mark.ts";
 
 const PROMPT = "You are an editor. Quote exact spans.";
 
@@ -31,13 +31,14 @@ test("composeRepairInput -- windows content around the hinted line", () => {
     { length: 20 },
     (_, i) => `${String(i + 1).padStart(6)}: line ${i + 1}`,
   ).join("\n");
-  const failed: FailedMarkAttempt[] = [
+  const rejected: RejectedMark[] = [
     {
       selectedText: "line 10",
       comment: "fix this",
+      label: "grammar",
       lineHint: 10,
-      marked: false,
-      error: "selected text not found",
+      status: "rejected",
+      reason: "selected text not found",
     },
   ];
 
@@ -45,13 +46,13 @@ test("composeRepairInput -- windows content around the hinted line", () => {
     PROMPT,
     inputsOf(
       { type: "content", data: essay, producedBy: "content" },
-      { type: "mark.failed", data: failed, producedBy: "mechanics.apply" },
+      { type: "mark.rejected", data: rejected, producedBy: "mechanics.apply" },
     ),
   );
 
   assertEquals(input.includes("You are an editor."), true);
   assertEquals(input.includes('Attempted span: "line 10"'), true);
-  assertEquals(input.includes("Error: selected text not found"), true);
+  assertEquals(input.includes("Reason: selected text not found"), true);
   assertEquals(input.includes("Content around line 10:"), true);
   // Window covers lines 5..15; line 4 and line 16 are outside.
   assertEquals(input.includes("line 5"), true);
@@ -61,12 +62,13 @@ test("composeRepairInput -- windows content around the hinted line", () => {
 });
 
 test("composeRepairInput -- attempts without a hint get the full essay", () => {
-  const failed: FailedMarkAttempt[] = [
+  const rejected: RejectedMark[] = [
     {
       selectedText: "nowhere to anchor",
       comment: "find it",
-      marked: false,
-      error: "selected text not found",
+      label: "grammar",
+      status: "rejected",
+      reason: "selected text not found",
     },
   ];
 
@@ -74,7 +76,7 @@ test("composeRepairInput -- attempts without a hint get the full essay", () => {
     PROMPT,
     inputsOf(
       { type: "content", data: "     1: only line", producedBy: "content" },
-      { type: "mark.failed", data: failed, producedBy: "mechanics.apply" },
+      { type: "mark.rejected", data: rejected, producedBy: "mechanics.apply" },
     ),
   );
 

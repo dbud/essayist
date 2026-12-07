@@ -53,7 +53,7 @@ export function applyTraceEvent(
 ): ReviewProgress {
   if (event.type === "custom") {
     if (event.event.type !== "applied") return progress;
-    const placed = event.event.attempts.filter((attempt) => attempt.marked).length;
+    const placed = event.event.attempts.filter((attempt) => attempt.status === "placed").length;
     if (placed === 0) return progress;
     return { ...progress, marksPlaced: progress.marksPlaced + placed };
   }
