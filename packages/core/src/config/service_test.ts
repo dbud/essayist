@@ -8,8 +8,8 @@ import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
 
 import { layerReviewConfigD1 } from "./config_d1.ts";
 import { ReviewConfig } from "./service.ts";
-import { category, reviewPass } from "./testing.ts";
-import { ConfigMissingError, ModelPool, Prompt } from "./types.ts";
+import { category } from "./testing.ts";
+import { type ConfigMissingError, ReviewPass } from "./types.ts";
 
 const run = <A, E>(program: Effect.Effect<A, E, ReviewConfig>) =>
   Effect.runPromise(Effect.provide(program, testLayerD1(layerReviewConfigD1)));
@@ -18,48 +18,27 @@ const run = <A, E>(program: Effect.Effect<A, E, ReviewConfig>) =>
 const missing = <A, R>(lookup: Effect.Effect<A, ConfigMissingError, R>) =>
   Effect.map(Effect.flip(lookup), (error) => error.what);
 
-const pass = (id: string, name = "Pass", variables?: Record<string, string>) =>
-  reviewPass({
-    id,
-    name,
-    variables,
-    systemPromptKey: "sys",
-    modelPoolId: "pool",
-    units: [{ id: "analyze", promptKey: "sys" }],
-  });
+const pass = (id: string, name = "Pass") => new ReviewPass({ id, name });
 
 test("ReviewConfig -- saves, reads back, replaces and deletes each kind", async () => {
   await run(
     Effect.gen(function* () {
       const config = yield* ReviewConfig;
-      yield* config.saveModelPool(new ModelPool({ id: "p", name: "P", models: ["m/a", "m/b"] }));
-      yield* config.savePrompt(new Prompt({ key: "k", body: "Hello {{name}}" }));
       yield* config.saveCategory(category({ id: "c", label: "C", color: "teal" }));
-      yield* config.saveReviewPass(pass("r", "Pass", { name: "Ada" }));
+      yield* config.saveReviewPass(pass("r"));
 
-      assertEquals((yield* config.getModelPool("p")).models, ["m/a", "m/b"]);
-      assertEquals((yield* config.getPrompt("k")).body, "Hello {{name}}");
       const saved = yield* config.getCategory("c");
       assertEquals([saved.color, saved.description], [Option.some("teal"), Option.none()]);
-      const savedPass = yield* config.getReviewPass("r");
-      assertEquals(savedPass.units, [{ id: "analyze", promptKey: "sys" }]);
-      assertEquals(savedPass.variables, Option.some({ name: "Ada" }));
+      assertEquals((yield* config.getReviewPass("r")).name, "Pass");
 
       yield* config.saveCategory(category({ id: "c", label: "Renamed" }));
       assertEquals((yield* config.getCategory("c")).label, "Renamed");
 
-      yield* config.deleteModelPool("p");
-      yield* config.deletePrompt("k");
       yield* config.deleteCategory("c");
       yield* config.deleteReviewPass("r");
       assertEquals(
-        [
-          yield* missing(config.getModelPool("p")),
-          yield* missing(config.getPrompt("k")),
-          yield* missing(config.getCategory("c")),
-          yield* missing(config.getReviewPass("r")),
-        ],
-        ['model pool "p"', 'prompt "k"', 'category "c"', 'review pass "r"'],
+        [yield* missing(config.getCategory("c")), yield* missing(config.getReviewPass("r"))],
+        ['category "c"', 'review pass "r"'],
       );
     }),
   );

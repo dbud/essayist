@@ -2,7 +2,7 @@
 
 import { Option } from "effect";
 
-import { Category, ReviewPass } from "./types.ts";
+import { Category } from "./types.ts";
 
 export const category = ({
   description,
@@ -22,9 +22,3 @@ export const category = ({
     severity: Option.fromUndefinedOr(severity),
     color: Option.fromUndefinedOr(color),
   });
-
-export const reviewPass = ({
-  variables,
-  ...fields
-}: Omit<ReviewPass, "variables"> & { variables?: Record<string, string> }) =>
-  new ReviewPass({ ...fields, variables: Option.fromUndefinedOr(variables) });
