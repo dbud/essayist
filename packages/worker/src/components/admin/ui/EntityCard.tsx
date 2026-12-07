@@ -2,7 +2,7 @@ import { type LucideIcon, Plus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 
 /** Entity card: toolbar-style header row (title, optional mono id, action
- * rail) above a ruled label/value grid. */
+ * rail) above a ruled label/value grid, when there are values. */
 export function EntityCard({
   title,
   id,
@@ -12,7 +12,7 @@ export function EntityCard({
   title: ComponentChildren;
   id?: string;
   actions: ComponentChildren;
-  children: ComponentChildren;
+  children?: ComponentChildren;
 }) {
   return (
     <div class="flex flex-col swiss-stack swiss-stack--col">
@@ -23,7 +23,9 @@ export function EntityCard({
         </div>
         <div class="flex shrink-0 swiss-stack">{actions}</div>
       </div>
-      <div class="grid grid-cols-[auto_1fr] swiss-stack swiss-stack--row">{children}</div>
+      {children && (
+        <div class="grid grid-cols-[auto_1fr] swiss-stack swiss-stack--row">{children}</div>
+      )}
     </div>
   );
 }

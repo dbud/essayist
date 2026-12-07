@@ -8,14 +8,14 @@ export type Theme = "light" | "dark";
 export type HighlightStyle = "band" | "wavy";
 export type SansFont = "atkinson" | "gothic" | "system";
 export type SerifFont = "vollkorn" | "plex" | "system";
-export type AdminTab = "passes" | "graph" | "categories";
+export type AdminTab = "passes" | "categories";
 export type FileStatSection = "words" | "chars" | "charsWithSpaces";
 
 const THEME_VALUES: ReadonlySet<Theme> = new Set<Theme>(["light", "dark"]);
 const HIGHLIGHT_STYLE_VALUES: readonly HighlightStyle[] = ["band", "wavy"];
 const SANS_FONT_VALUES: readonly SansFont[] = ["atkinson", "gothic", "system"];
 const SERIF_FONT_VALUES: readonly SerifFont[] = ["vollkorn", "plex", "system"];
-const ADMIN_TAB_VALUES: readonly AdminTab[] = ["passes", "graph", "categories"];
+const ADMIN_TAB_VALUES: readonly AdminTab[] = ["passes", "categories"];
 export const AUTO_SAVE_INTERVAL_VALUES: readonly number[] = [2, 5, 10, 15, 30, 60, 120];
 
 export const FILE_STAT_SECTION_VALUES: readonly FileStatSection[] = [

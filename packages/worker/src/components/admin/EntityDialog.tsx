@@ -5,7 +5,6 @@ import Dialog from "#/components/ui/Dialog.tsx";
 
 import { CategoryForm } from "./forms/CategoryForm.tsx";
 import { ReviewPassForm } from "./forms/ReviewPassForm.tsx";
-import { ReviewUnitForm } from "./forms/ReviewUnitForm.tsx";
 import MarkSwatches from "./MarkSwatches.tsx";
 import type { DialogRequest } from "./types.ts";
 
@@ -28,9 +27,6 @@ export default function EntityDialog({
       break;
     case "pass":
       form = <ReviewPassForm entity={request.entity} open={open} />;
-      break;
-    case "unit":
-      form = <ReviewUnitForm pass={request.pass} unitId={request.unitId} open={open} />;
       break;
   }
   return (

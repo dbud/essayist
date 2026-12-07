@@ -10,7 +10,6 @@ import { useAdminModels } from "#/pages/admin/models.ts";
 import { CategoriesExport } from "./CategoriesExport.tsx";
 import EntityDialog from "./EntityDialog.tsx";
 import MarkSwatches from "./MarkSwatches.tsx";
-import PassGraph, { PassGraphSide } from "./PassGraph.tsx";
 import { CategoryRow } from "./rows/CategoryRow.tsx";
 import { ReviewPassRow } from "./rows/ReviewPassRow.tsx";
 import type { DialogRequest } from "./types.ts";
@@ -19,7 +18,6 @@ import Tabs, { type TabItem } from "./ui/Tabs.tsx";
 
 const TAB_ITEMS: TabItem<AdminTab>[] = [
   { value: "passes", label: "Review passes" },
-  { value: "graph", label: "Graph" },
   { value: "categories", label: "Categories" },
 ];
 
@@ -38,7 +36,6 @@ export default function AdminConfig() {
     deleteCategory,
     deleteReviewPass,
     setActiveReviewPass,
-    updateReviewPass,
   } = useAdminModels().admin;
   const { adminTab } = usePreferences();
   const dialogOpen = useSignal(false);
@@ -65,19 +62,6 @@ export default function AdminConfig() {
     void setActiveReviewPass(pass.id);
   }
 
-  function removeUnit(pass: ReviewPassData, unitId: string) {
-    const referring = pass.units.filter((u) => u.inputs?.includes(unitId)).map((u) => u.id);
-    const warning =
-      referring.length > 0 ? ` It is referenced as input by: ${referring.join(", ")}.` : "";
-    if (!confirm(`Delete unit "${unitId}" from pass "${pass.name}"?${warning}`)) {
-      return;
-    }
-    void updateReviewPass(pass.id, {
-      ...pass,
-      units: pass.units.filter((u) => u.id !== unitId),
-    });
-  }
-
   const loadingEmpty = loading.value && reviewPasses.value.length === 0;
 
   let body: ComponentChildren;
@@ -99,25 +83,17 @@ export default function AdminConfig() {
                 <ReviewPassRow
                   key={p.id}
                   pass={p}
-                  prompts={prompts.value}
                   active={p.id === activeReviewPassId.value}
                   busy={mutating.value}
                   showActivate={p.id !== activeReviewPassId.value}
                   onActivate={() => activateReviewPass(p)}
                   onEdit={() => openEntity({ kind: "pass", entity: p })}
                   onDelete={() => removeReviewPass(p)}
-                  onDeleteUnit={(unitId) => removeUnit(p, unitId)}
-                  onAddUnit={() => openEntity({ kind: "unit", pass: p })}
-                  onEditUnit={(unitId) => openEntity({ kind: "unit", pass: p, unitId })}
                 />
               ))
             )}
           </div>
         );
-        break;
-      case "graph":
-        body = <PassGraph />;
-        side = <PassGraphSide />;
         break;
       case "categories":
         side = (
