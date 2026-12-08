@@ -10,6 +10,7 @@ import {
   extraFields,
   type PassDocument,
   PassInvalidError,
+  parsePass,
   type PassStep,
   type Prompt,
 } from "./document.ts";
@@ -52,6 +53,11 @@ const RUN_BINDINGS: Bindings = { [ESSAY]: upstream(ESSAY) };
 /** Bindings of a repair prompt, beside those of its step. */
 function repairPromptBindings(output: string): Bindings {
   return { rejected: local(`${output}.rejected`) };
+}
+
+/** Parses a pass and checks it. A pass that fails to parse is not checked. */
+export function readPass(text: string): Result.Result<CheckedPass, PassInvalidError> {
+  return parsePass(text).pipe(Result.flatMap(checkPass));
 }
 
 /** Fails with every problem in the pass. */

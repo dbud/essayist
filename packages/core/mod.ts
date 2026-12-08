@@ -39,6 +39,8 @@ export { resolveMarks } from "#/marks/resolver.ts";
 export type { ModelCallRecord } from "#/model/service.ts";
 export { ModelClient, StructuredParseError } from "#/model/service.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
+export { readPass } from "#/reviews/pass/check.ts";
+export { PassInvalidError } from "#/reviews/pass/document.ts";
 export { agentflowDefinition } from "#/reviews/pipeline/agentflow.ts";
 export type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
 export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/pipeline/runner.ts";

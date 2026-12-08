@@ -4,7 +4,7 @@ import { test } from "vitest";
 
 import { constant, local, upstream } from "#/reviews/pipeline/bindings.ts";
 
-import { checkPass } from "./check.ts";
+import { checkPass, readPass } from "./check.ts";
 import { parsePass } from "./document.ts";
 
 const check = (yaml: string) => {
@@ -245,4 +245,16 @@ steps:
 `),
     ['step "summary": repair: output type "summary" has no commit'],
   );
+});
+
+test("readPass -- parses and checks, failing with the problems of either", () => {
+  assert(Result.isSuccess(readPass(VALID)));
+
+  const syntax = readPass("name: [unclosed");
+  assert(Result.isFailure(syntax));
+  assert(syntax.failure.problems.length > 0);
+
+  const unresolved = readPass(VALID.replace("{{analyze.thesis}}", "{{nowhere}}"));
+  assert(Result.isFailure(unresolved));
+  assertEquals(unresolved.failure.problems, ['step "mechanics": {{nowhere}} refers to nothing']);
 });

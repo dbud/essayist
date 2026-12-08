@@ -7,12 +7,13 @@ import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effe
 import { AdminConfigData } from "#/models/admin.data.ts";
 import { CleanupData } from "#/models/reviewRuns.data.ts";
 
-import { ApiConflict } from "./errors.ts";
+import { ApiBadRequest, ApiConflict } from "./errors.ts";
 import { AdminMiddleware } from "./sessionMiddleware.ts";
 
 // create and update payloads are the entities without their id, which the server sets
 const CategoryInput = Schema.Struct(Struct.omit(Category.json.fields, ["id"]));
-const ReviewPassInput = Schema.Struct(Struct.omit(ReviewPass.json.fields, ["id"]));
+// the server names a pass from its document
+const ReviewPassInput = Schema.Struct({ document: Schema.String });
 
 const IdParam = { id: Schema.NonEmptyString };
 
@@ -43,12 +44,14 @@ const deleteCategory = HttpApiEndpoint.delete("deleteCategory", "/admin/categori
 const createReviewPass = HttpApiEndpoint.post("createReviewPass", "/admin/review-passes", {
   payload: ReviewPassInput,
   success: created(ReviewPass.json),
+  error: ApiBadRequest,
 });
 
 const updateReviewPass = HttpApiEndpoint.put("updateReviewPass", "/admin/review-passes/:id", {
   params: IdParam,
   payload: ReviewPassInput,
   success: ReviewPass.json,
+  error: ApiBadRequest,
 });
 
 const deleteReviewPass = HttpApiEndpoint.delete("deleteReviewPass", "/admin/review-passes/:id", {

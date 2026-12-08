@@ -1,6 +1,7 @@
 import {
   Category,
   randomId,
+  readPass,
   ReviewConfig,
   ReviewPass,
   ReviewRuns,
@@ -13,7 +14,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { adminConfigLoader } from "#/models/admin.loader.ts";
 
 import { api } from "./api.ts";
-import { ApiConflict } from "./errors.ts";
+import { ApiBadRequest, ApiConflict } from "./errors.ts";
 import { UserSession } from "./sessionMiddleware.ts";
 
 export const adminHandlers = HttpApiBuilder.group(
@@ -24,6 +25,15 @@ export const adminHandlers = HttpApiBuilder.group(
     const runs = yield* ReviewRuns;
     const workspacesStore = yield* Workspaces;
     const OK = { ok: true as const };
+    const savePass = (id: string, document: string) =>
+      Effect.gen(function* () {
+        const checked = yield* Effect.fromResult(readPass(document)).pipe(
+          Effect.mapError((error) => new ApiBadRequest({ message: error.message })),
+        );
+        const pass = new ReviewPass({ id, name: checked.document.name, document });
+        yield* config.saveReviewPass(pass);
+        return pass;
+      });
     const requireAccess = (wsId: string) =>
       Effect.gen(function* () {
         const { user } = yield* UserSession;
@@ -44,14 +54,8 @@ export const adminHandlers = HttpApiBuilder.group(
         return config.saveCategory(category).pipe(Effect.as(category));
       },
       deleteCategory: (req) => config.deleteCategory(req.params.id).pipe(Effect.as(OK)),
-      createReviewPass: (req) => {
-        const pass = new ReviewPass({ ...req.payload, id: randomId() });
-        return config.saveReviewPass(pass).pipe(Effect.as(pass));
-      },
-      updateReviewPass: (req) => {
-        const pass = new ReviewPass({ ...req.payload, id: req.params.id });
-        return config.saveReviewPass(pass).pipe(Effect.as(pass));
-      },
+      createReviewPass: (req) => savePass(randomId(), req.payload.document),
+      updateReviewPass: (req) => savePass(req.params.id, req.payload.document),
       deleteReviewPass: (req) => config.deleteReviewPass(req.params.id).pipe(Effect.as(OK)),
       setActiveReviewPass: (req) =>
         Effect.gen(function* () {

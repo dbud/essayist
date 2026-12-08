@@ -11,7 +11,7 @@ import { getJson, requestJson } from "./utils/http.ts";
 import { showToast } from "./utils/toast.ts";
 
 export type CategoryInput = Omit<CategoryData, "id">;
-export type ReviewPassInput = Omit<ReviewPassData, "id">;
+export type ReviewPassInput = Pick<ReviewPassData, "document">;
 
 export interface CategoryPreview {
   /** CategoryData id when editing, null while creating. */
