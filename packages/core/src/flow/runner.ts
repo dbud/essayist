@@ -237,17 +237,17 @@ function wire<E, R>(
 
   for (const node of graph.nodes) {
     if (wired.has(node.id)) {
-      return Result.fail(new FlowGraphError({ reason: `duplicate node id "${node.id}"` }));
+      return Result.fail(new FlowGraphError({ message: `duplicate node id "${node.id}"` }));
     }
     if (!Object.hasOwn(steps, node.kind)) {
-      return Result.fail(new FlowGraphError({ reason: `no step for node kind "${node.kind}"` }));
+      return Result.fail(new FlowGraphError({ message: `no step for node kind "${node.kind}"` }));
     }
     const step = steps[node.kind];
     const config = Schema.decodeUnknownExit(step.config)(node.config);
     if (Exit.isFailure(config)) {
       return Result.fail(
         new FlowGraphError({
-          reason: `node "${node.id}" has an invalid config for kind "${node.kind}": ${describeCause(config.cause)}`,
+          message: `node "${node.id}" has an invalid config for kind "${node.kind}": ${describeCause(config.cause)}`,
         }),
       );
     }
@@ -268,7 +268,7 @@ function wire<E, R>(
       if (upstream === undefined) {
         return Result.fail(
           new FlowGraphError({
-            reason: `node "${entry.node.id}" depends on unknown node "${dep}"`,
+            message: `node "${entry.node.id}" depends on unknown node "${dep}"`,
           }),
         );
       }
@@ -300,7 +300,7 @@ function wire<E, R>(
     .map((entry) => entry.node.id)
     .toArray();
   if (stuck.length > 0) {
-    return Result.fail(new FlowGraphError({ reason: `cycle detected: ${stuck.join(", ")}` }));
+    return Result.fail(new FlowGraphError({ message: `cycle detected: ${stuck.join(", ")}` }));
   }
   return Result.succeed(wired);
 }

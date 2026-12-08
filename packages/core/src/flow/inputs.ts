@@ -1,13 +1,25 @@
 import { Effect, Schema } from "effect";
 
+import { asMessage } from "#/errors.ts";
+
 import type { Artifact, ArtifactType } from "./artifact.ts";
 
 export class InputError extends Schema.TaggedError<InputError>()("InputError", {
   type: Schema.String,
-  reason: Schema.String,
+  producedBy: Schema.String,
+  cause: Schema.Defect(),
 }) {
   override get message() {
-    return `input "${this.type}": ${this.reason}`;
+    return `input "${this.type}" from "${this.producedBy}": ${asMessage(this.cause)}`;
+  }
+}
+
+export class InputCountError extends Schema.TaggedError<InputCountError>()("InputCountError", {
+  type: Schema.String,
+  count: Schema.Number,
+}) {
+  override get message() {
+    return `input "${this.type}": expected 1, got ${this.count}`;
   }
 }
 
@@ -16,7 +28,7 @@ export interface Inputs {
   readonly all: readonly Artifact[];
   of<D>(artifactType: ArtifactType<D>): Effect.Effect<D[], InputError>;
   /** Fails on none or several. */
-  one<D>(artifactType: ArtifactType<D>): Effect.Effect<D, InputError>;
+  one<D>(artifactType: ArtifactType<D>): Effect.Effect<D, InputError | InputCountError>;
 }
 
 export function inputsOf(artifacts: readonly Artifact[]): Inputs {
@@ -25,18 +37,14 @@ export function inputsOf(artifacts: readonly Artifact[]): Inputs {
       artifacts.filter((artifact) => artifact.type === type),
       ({ data, producedBy }) =>
         Schema.decodeUnknownEffect(schema)(data).pipe(
-          Effect.mapError(
-            (error) => new InputError({ type, reason: `from "${producedBy}": ${error.message}` }),
-          ),
+          Effect.mapError((cause) => new InputError({ type, producedBy, cause })),
         ),
     );
   const one = <D>(artifactType: ArtifactType<D>) =>
     Effect.flatMap(of(artifactType), (data) =>
       data.length === 1
         ? Effect.succeed(data[0])
-        : Effect.fail(
-            new InputError({ type: artifactType.type, reason: `expected 1, got ${data.length}` }),
-          ),
+        : Effect.fail(new InputCountError({ type: artifactType.type, count: data.length })),
     );
   return { all: artifacts, of, one };
 }

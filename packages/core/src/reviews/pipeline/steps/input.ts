@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 
-import type { InputError, Inputs } from "#/flow/inputs.ts";
+import type { InputCountError, InputError, Inputs } from "#/flow/inputs.ts";
 import { joinBlocks, joinLines, section } from "#/text/markdown.ts";
 
 import { markRejected, type RejectedMark } from "./mark.ts";
@@ -17,7 +17,7 @@ const REPAIR_PREAMBLE = [
 export function composeRepairInput(
   prompt: string,
   inputs: Inputs,
-): Effect.Effect<string, InputError> {
+): Effect.Effect<string, InputError | InputCountError> {
   return Effect.gen(function* () {
     const essay = yield* inputs.one(content);
     const rejected = (yield* inputs.of(markRejected)).flat();

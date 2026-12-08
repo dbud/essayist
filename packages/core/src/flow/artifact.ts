@@ -1,5 +1,7 @@
 import { Effect, Schema } from "effect";
 
+import { asMessage } from "#/errors.ts";
+
 export const Artifact = Schema.Struct({
   type: Schema.String,
   data: Schema.Json,
@@ -15,10 +17,10 @@ export interface ArtifactType<D = unknown> {
 
 export class ArtifactError extends Schema.TaggedError<ArtifactError>()("ArtifactError", {
   type: Schema.String,
-  reason: Schema.String,
+  cause: Schema.Defect(),
 }) {
   override get message() {
-    return `artifact "${this.type}": ${this.reason}`;
+    return `artifact "${this.type}": ${asMessage(this.cause)}`;
   }
 }
 
@@ -29,7 +31,7 @@ export function encodeArtifact<D>(
 ): Effect.Effect<Artifact, ArtifactError> {
   return Schema.encodeEffect(schema)(data).pipe(
     Effect.map((encoded) => ({ type, data: encoded, producedBy })),
-    Effect.mapError((error) => new ArtifactError({ type, reason: error.message })),
+    Effect.mapError((cause) => new ArtifactError({ type, cause })),
   );
 }
 

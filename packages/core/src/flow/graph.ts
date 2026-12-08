@@ -16,9 +16,5 @@ export type FlowGraph = typeof FlowGraph.Type;
 /** Rejected before any node runs: a duplicate id, an unknown dependency or kind, an invalid
  * config, or a cycle. */
 export class FlowGraphError extends Schema.TaggedError<FlowGraphError>()("FlowGraphError", {
-  reason: Schema.String,
-}) {
-  override get message() {
-    return this.reason;
-  }
-}
+  message: Schema.String,
+}) {}
