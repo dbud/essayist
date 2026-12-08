@@ -1,25 +1,43 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertInstanceOf } from "@std/assert";
 import { Effect } from "effect";
 import { test } from "vitest";
 
-import { ReviewConfig } from "#/config/service.ts";
-import { reviewPass } from "#/config/testing.ts";
-import { ModelPool, Prompt } from "#/config/types.ts";
+import { Files } from "#/files/service.ts";
 
 import { loadProgressFeed } from "./progress_feed.ts";
-import { reviewedFile, runInWorkspace } from "./testing.ts";
+import { ReviewRunMissingError, ReviewRuns } from "./service.ts";
+import { runInWorkspace } from "./testing.ts";
 import { TraceEvents } from "./trace/service.ts";
 
-/** A running review with a trace of a started unit and a placed mark. */
+/** A running review of two steps, with a trace of the first starting and the second placing a
+ * mark. */
 const tracedRun = Effect.gen(function* () {
-  const { run } = yield* reviewedFile();
+  const { file, version } = yield* Effect.orDie(
+    Files.use((files) => files.createAt("essay.md", "hello world")),
+  );
+  const run = yield* Effect.orDie(
+    ReviewRuns.use((runs) =>
+      runs.createRun({
+        fileId: file.id,
+        versionId: version.id,
+        reviewPassId: "pass",
+        compiled: {
+          graph: { nodes: [] },
+          plan: new Map([
+            ["analyze", ["analyze"]],
+            ["mechanics", ["mechanics.call", "mechanics.commit", "mechanics"]],
+          ]),
+        },
+      }),
+    ),
+  );
   const traces = yield* TraceEvents;
   yield* traces.append(run.id, { seq: 0, at: 0, type: "node_start", nodeId: "analyze" });
   yield* traces.append(run.id, {
     seq: 1,
     at: 1,
     type: "custom",
-    nodeId: "mechanics.apply",
+    nodeId: "mechanics.commit",
     event: {
       type: "commit",
       placed: [{ selectedText: "a", comment: "c", label: "grammar", markId: "m" }],
@@ -29,40 +47,29 @@ const tracedRun = Effect.gen(function* () {
   return run;
 });
 
-test("loadProgressFeed -- folds the stored trace over the units of its pass", async () => {
+test("loadProgressFeed -- folds the stored trace over the steps of the compiled pass", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
-      const config = yield* ReviewConfig;
-      yield* config.saveModelPool(new ModelPool({ id: "pool", name: "Pool", models: ["m/a"] }));
-      yield* config.savePrompt(new Prompt({ key: "system", body: "You are an editor." }));
-      yield* config.savePrompt(new Prompt({ key: "analyze", body: "Read it." }));
-      yield* config.saveReviewPass(
-        reviewPass({
-          id: "essay-review",
-          name: "Pass",
-          systemPromptKey: "system",
-          modelPoolId: "pool",
-          units: [{ id: "analyze", promptKey: "analyze" }],
-        }),
-      );
       const run = yield* tracedRun;
 
       const feed = yield* loadProgressFeed(run);
+
       assertEquals(feed.seq, 1);
       assertEquals(feed.progress, {
-        units: [{ id: "analyze", state: "running" }],
+        units: [
+          { id: "analyze", state: "running" },
+          { id: "mechanics", state: "pending" },
+        ],
         marksPlaced: 1,
       });
     }),
   );
 });
 
-test("loadProgressFeed -- a missing pass leaves no units, marks still count", async () => {
+test("loadProgressFeed -- fails for a missing run", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
-      const run = yield* tracedRun;
-      const feed = yield* loadProgressFeed({ id: run.id, reviewPassId: "gone" });
-      assertEquals(feed.progress, { units: [], marksPlaced: 1 });
+      assertInstanceOf(yield* Effect.flip(loadProgressFeed({ id: "nope" })), ReviewRunMissingError);
     }),
   );
 });
