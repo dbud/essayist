@@ -56,6 +56,7 @@ export const MarkProposals = Schema.Struct({
 });
 
 export const MarksFields = Schema.Struct({ labels: Schema.NonEmptyArray(Schema.String) });
+export type MarksFields = typeof MarksFields.Type;
 
 export const markArtifacts = {
   proposed: artifactType("marks.proposed", MarkProposals),
@@ -153,9 +154,9 @@ export const marksCommitStep = step<CommitEvent>()({
     }),
 });
 
-export const marksOutput = outputType({
+export const marksOutput = outputType<MarksFields>()({
   schema: MarkProposals,
-  fields: MarksFields,
+  commit: marksCommitStep,
   check: ({ labels }, pass) => {
     const unknown = labels.filter((label) => !Object.hasOwn(pass.labels ?? {}, label));
     return unknown.length > 0 ? [`unknown labels: ${unknown.join(", ")}`] : [];
@@ -163,5 +164,4 @@ export const marksOutput = outputType({
   bindings: ({ labels }, pass) => ({
     labels: constant(labels.map((label) => `- ${label}: ${pass.labels?.[label] ?? ""}`).join("\n")),
   }),
-  commits: true,
 });

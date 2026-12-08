@@ -3,8 +3,8 @@ import { summaryOutput } from "./summary.ts";
 import { textOutput } from "./text.ts";
 import type { OutputType } from "./types.ts";
 
-export const builtInOutputs: Readonly<Record<string, OutputType>> = {
+export const builtInOutputs = {
   marks: marksOutput,
   summary: summaryOutput,
   text: textOutput,
-};
+} satisfies Readonly<Record<string, OutputType>>;

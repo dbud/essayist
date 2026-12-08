@@ -33,7 +33,7 @@ export function compilePass({ document, steps }: CheckedPass): CompiledPass {
 function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
   const { id, step, output, bindings, repair } = checked;
   const inputs = upstreamNodes(bindings);
-  if (!output.commits) {
+  if (output.commit === undefined) {
     return [
       {
         id,

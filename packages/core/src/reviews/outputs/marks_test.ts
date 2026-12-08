@@ -21,6 +21,7 @@ import {
   marksOutput,
   placeMarks,
 } from "./marks.ts";
+import { fieldsOf } from "./types.ts";
 
 /** The pin of a file under review. */
 const pinOn = (content: string) =>
@@ -232,7 +233,7 @@ const pass: PassDocument = {
   steps: {},
 };
 
-const decodeFields = Schema.decodeUnknownExit(marksOutput.fields);
+const decodeFields = Schema.decodeUnknownExit(fieldsOf(marksOutput));
 
 test("marksOutput -- takes a non-empty list of labels", () => {
   assert(Exit.isSuccess(decodeFields({ labels: ["grammar"] })));

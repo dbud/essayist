@@ -3,7 +3,7 @@ import { Array as Arr, Exit, Result, Schema } from "effect";
 import { describeCause } from "#/errors.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
 import { builtInOutputs } from "#/reviews/outputs/builtins.ts";
-import type { OutputType } from "#/reviews/outputs/types.ts";
+import { fieldsOf, type OutputType } from "#/reviews/outputs/types.ts";
 import { type Binding, type Bindings, local, upstream } from "#/reviews/pipeline/bindings.ts";
 import { templateRefs } from "#/text/template.ts";
 
@@ -90,7 +90,7 @@ function passType(
     return Result.fail(`type "${name}": the name of a built-in type`);
   }
   return fromJsonSchema(jsonSchema).pipe(
-    Result.map((schema) => [name, { schema, jsonSchema, fields: Schema.Struct({}) }] as const),
+    Result.map((schema) => [name, { schema, jsonSchema }] as const),
     Result.mapError((error) => `type "${name}": ${error.message}`),
   );
 }
@@ -109,7 +109,11 @@ function checkStep(
   const typed = typeStep(step, types);
   if (Result.isFailure(typed)) problems.push(...typed.failure);
   else problems.push(...(typed.success.output.check?.(typed.success.fields, document) ?? []));
-  if (step.repair !== undefined && Result.isSuccess(typed) && !typed.success.output.commits) {
+  if (
+    step.repair !== undefined &&
+    Result.isSuccess(typed) &&
+    typed.success.output.commit === undefined
+  ) {
     problems.push(`repair: output type "${step.output}" has no commit`);
   }
 
@@ -163,7 +167,7 @@ function typeStep(
     return Result.fail([`unknown output type "${step.output}"`]);
   }
   const output = types[step.output];
-  const decoded = Schema.decodeUnknownExit(output.fields)(extraFields(step), {
+  const decoded = Schema.decodeUnknownExit(fieldsOf(output))(extraFields(step), {
     errors: "all",
     onExcessProperty: "error",
   });
