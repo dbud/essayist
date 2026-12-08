@@ -57,9 +57,8 @@ export class ReviewLeaseTakenError extends Schema.TaggedError<ReviewLeaseTakenEr
 
 export type RunnerError = ReviewLeaseTakenError | ReviewRunMissingError;
 
-/** Continue a run that did not finish, running `graph`. */
+/** Continue a run that did not finish, running the graph compiled when it started. */
 export function resumeReviewRun(
-  graph: FlowGraph,
   runId: string,
   observer: ReviewObserver,
 ): Effect.Effect<ReviewRun, RunnerError, RunnerServices> {
@@ -67,6 +66,7 @@ export function resumeReviewRun(
     const runs = yield* ReviewRuns;
     const traces = yield* TraceEvents;
     const run = yield* runs.getRun(runId);
+    const { graph } = yield* runs.getCompiledPass(runId);
     // Pick up the trace where the previous attempt left off.
     const priorTrace = yield* traces.get(run.id);
     const priorLastSeq = priorTrace.at(-1)?.seq;

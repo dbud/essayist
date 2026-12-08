@@ -6,7 +6,6 @@ import {
   TraceEvents,
   WorkspaceId,
   type ProgressFeed,
-  type ReviewConfig,
   type ReviewObserver,
   type RunRef,
   type TraceEvent,
@@ -123,7 +122,7 @@ export class StreamHub {
     { wsId, runId }: RunRef,
     lastSeq: number,
     detail: ReviewStreamDetail,
-  ): Effect.Effect<void, never, TraceEvents | ReviewRuns | ReviewConfig> {
+  ): Effect.Effect<void, never, TraceEvents | ReviewRuns> {
     return this.#mutex.withPermits(1)(
       Effect.gen({ self: this }, function* () {
         const queue = yield* Queue.unbounded<string>();
@@ -142,19 +141,23 @@ export class StreamHub {
         }
 
         const runs = yield* ReviewRuns;
-        const run = yield* runs.getRun(runId).pipe(
+        const stored = yield* Effect.all([
+          runs.getRun(runId),
+          this.#feed === undefined ? loadProgressFeed({ id: runId }) : Effect.succeed(this.#feed),
+        ]).pipe(
           Effect.map(Option.some),
-          Effect.catchTag("ReviewRunMissingError", () => Effect.succeed(Option.none<ReviewRun>())),
+          Effect.catchTag("ReviewRunMissingError", () => Effect.succeed(Option.none())),
         );
-        if (Option.isNone(run)) {
+        if (Option.isNone(stored)) {
           yield* Queue.offer(sink.queue, CLOSE_FRAME);
           return;
         }
 
-        this.#feed ??= yield* loadProgressFeed(run.value);
-        yield* Queue.offer(sink.queue, this.#progressFrame(this.#feed));
-        if (run.value.status !== "running") {
-          yield* Queue.offer(sink.queue, this.#doneFrame(run.value));
+        const [run, feed] = stored.value;
+        this.#feed = feed;
+        yield* Queue.offer(sink.queue, this.#progressFrame(feed));
+        if (run.status !== "running") {
+          yield* Queue.offer(sink.queue, this.#doneFrame(run));
           yield* Queue.offer(sink.queue, CLOSE_FRAME);
         }
       }).pipe(Effect.provideService(WorkspaceId, { wsId })),
