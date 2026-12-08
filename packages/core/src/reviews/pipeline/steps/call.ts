@@ -1,8 +1,7 @@
-import { Effect, Option, Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 
-import { type Artifact, artifactType } from "#/flow/artifact.ts";
-import type { Inputs } from "#/flow/inputs.ts";
-import { step } from "#/flow/step.ts";
+import { artifactType } from "#/flow/artifact.ts";
+import { skip, step } from "#/flow/step.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
 import {
   type ModelCallError,
@@ -10,6 +9,7 @@ import {
   ModelClient,
   type StructuredParseError,
 } from "#/model/service.ts";
+import { Bindings, type Lookup, resolveBindings } from "#/reviews/pipeline/bindings.ts";
 import { renderTemplate, TemplateError } from "#/text/template.ts";
 
 /** `callStructured` delivers them in order and ends with `output`. */
@@ -33,8 +33,8 @@ export const CallConfig = Schema.Struct({
   writes: Schema.String,
   /** JSON Schema of the output. */
   schema: Schema.JsonObject,
-  /** Values for the template names beyond the inputs. */
-  constants: Schema.JsonObject,
+  /** Bindings of the template names. A local without items skips the call. */
+  bindings: Bindings,
 });
 export type CallConfig = typeof CallConfig.Type;
 
@@ -86,8 +86,10 @@ export const callStep = step<CallEvent>()({
   config: CallConfig,
   run: (config, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
+      const lookup = resolveBindings(config.bindings, inputs);
+      if (Result.isFailure(lookup)) return skip(`nothing for ${lookup.failure}`);
       const schema = yield* Effect.fromResult(fromJsonSchema(config.schema));
-      const input = yield* Effect.fromResult(renderPrompt(config, inputs));
+      const input = yield* Effect.fromResult(renderPrompt(config, lookup.success));
       const output = yield* callStructured({
         onEvent: emit,
         input,
@@ -99,22 +101,11 @@ export const callStep = step<CallEvent>()({
 });
 
 function renderPrompt(
-  { system, prompt, constants }: CallConfig,
-  inputs: Inputs,
+  { system, prompt }: CallConfig,
+  lookup: Lookup,
 ): Result.Result<string, PromptRenderError> {
-  const lookup = (name: string): Option.Option<unknown> =>
-    Object.hasOwn(constants, name) ? Option.some(constants[name]) : valueOf(inputs.from(name));
   const template = [system, ...prompt].filter((block) => block !== "").join("\n\n");
   return renderTemplate(template, lookup).pipe(
     Result.mapError((errors) => new PromptRenderError({ errors })),
   );
-}
-
-/** The data of a single artifact. Several artifacts give a list of their data, flattened when
- * each holds a list. */
-function valueOf(artifacts: readonly Artifact[]): Option.Option<unknown> {
-  if (artifacts.length === 0) return Option.none();
-  if (artifacts.length === 1) return Option.some(artifacts[0].data);
-  const data = artifacts.map((artifact) => artifact.data);
-  return Option.some(data.every(Array.isArray) ? data.flat() : data);
 }

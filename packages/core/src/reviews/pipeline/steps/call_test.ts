@@ -4,7 +4,9 @@ import { test } from "vitest";
 
 import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { inputsOf } from "#/flow/inputs.ts";
+import { skip } from "#/flow/step.ts";
 import { ModelClient } from "#/model/service.ts";
+import { constant, local, upstream } from "#/reviews/pipeline/bindings.ts";
 
 import { type CallConfig, type CallEvent, callStep, PromptRenderError } from "./call.ts";
 
@@ -18,7 +20,11 @@ const CONFIG: CallConfig = {
     properties: { text: { type: "string" } },
     required: ["text"],
   },
-  constants: { labels: "- grammar: Grammar" },
+  bindings: {
+    labels: constant("- grammar: Grammar"),
+    analyze: upstream("analyze"),
+    mechanics: upstream("mechanics"),
+  },
 };
 
 const INPUTS: readonly Artifact[] = [
@@ -83,4 +89,45 @@ test("callStep -- fails with every reference it can't fill", () => {
     ['{{analyze.claims}}: no field "claims"', '{{structure}}: nothing named "structure"'],
   );
   assertEquals(prompts, []);
+});
+
+const REPAIR: CallConfig = {
+  ...CONFIG,
+  system: "",
+  prompt: ["Repair these:\n{{rejected}}"],
+  writes: "marks.proposed",
+  bindings: { rejected: local("marks.rejected") },
+};
+
+test("callStep -- fills a local from the inputs of its artifact type", () => {
+  const { exit, prompts } = runCall(REPAIR, [
+    ...INPUTS,
+    { type: "marks.rejected", data: [{ comment: "c" }], producedBy: "mechanics.commit" },
+  ]);
+
+  assert(Exit.isSuccess(exit));
+  assertEquals(prompts, ["Repair these:\n- comment: c"]);
+});
+
+test("callStep -- skips without calling the model when a local has no items", () => {
+  const missing = runCall(REPAIR, INPUTS);
+  const empty = runCall(REPAIR, [
+    ...INPUTS,
+    { type: "marks.rejected", data: [], producedBy: "mechanics.commit" },
+  ]);
+
+  for (const { exit, prompts } of [missing, empty]) {
+    assert(Exit.isSuccess(exit));
+    assertEquals(exit.value, skip("nothing for rejected"));
+    assertEquals(prompts, []);
+  }
+});
+
+test("callStep -- renders an upstream list without items as an empty list", () => {
+  const { exit, prompts } = runCall({ ...CONFIG, system: "", prompt: ["Marks: {{mechanics}}"] }, [
+    { type: "marks", data: [], producedBy: "mechanics" },
+  ]);
+
+  assert(Exit.isSuccess(exit));
+  assertEquals(prompts, ["Marks: []"]);
 });

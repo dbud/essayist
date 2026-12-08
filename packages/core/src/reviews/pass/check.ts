@@ -2,7 +2,7 @@ import { Array as Arr, Exit, Result, Schema } from "effect";
 
 import { describeCause } from "#/errors.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
-import { type Bindings, local, upstream } from "#/reviews/pipeline/bindings.ts";
+import { type Binding, type Bindings, local, upstream } from "#/reviews/pipeline/bindings.ts";
 import { templateRefs } from "#/text/template.ts";
 
 import {
@@ -11,6 +11,7 @@ import {
   type PassDocument,
   PassInvalidError,
   type PassStep,
+  type Prompt,
 } from "./document.ts";
 import { builtInOutputs, type OutputType } from "./outputs.ts";
 
@@ -19,11 +20,17 @@ export interface CheckedStep {
   readonly step: PassStep;
   readonly output: OutputType;
   readonly fields: unknown;
+  /** Bindings of the names the system prompt and the prompt reference, in order of first
+   * reference. */
   readonly bindings: Bindings;
-  /** Nodes of the referenced inputs, in order of first reference. */
-  readonly inputs: readonly string[];
-  /** Nodes of the inputs of the repair prompt. */
-  readonly repairInputs: readonly string[];
+  readonly repair?: CheckedRepair;
+}
+
+export interface CheckedRepair {
+  readonly rounds: number;
+  readonly prompt: Prompt;
+  /** Bindings of the names the system prompt and the repair prompt reference. */
+  readonly bindings: Bindings;
 }
 
 export interface CheckedPass {
@@ -43,7 +50,7 @@ const STEP_ID = /^[A-Za-z_][\w-]*$/;
 const RUN_BINDINGS: Bindings = { [ESSAY]: upstream(ESSAY) };
 
 /** Bindings of a repair prompt, beside those of its step. */
-function repairBindings(output: string): Bindings {
+function repairPromptBindings(output: string): Bindings {
   return { rejected: local(`${output}.rejected`) };
 }
 
@@ -104,31 +111,38 @@ function checkStep(
     : {};
   const base = baseBindings(earlier);
   problems.push(...clashes(base, typeBindings));
-  const bindings: Bindings = { ...base, ...typeBindings };
-  const systemInputs = checkRefs(id, [step.system ?? document.system ?? ""], document, bindings);
-  const promptInputs = checkRefs(id, step.prompt, document, bindings);
-  const repairPromptInputs =
+  const visible: Bindings = { ...base, ...typeBindings };
+  const system = checkRefs(id, [step.system ?? document.system ?? ""], document, visible);
+  const prompt = checkRefs(id, step.prompt, document, visible);
+  const repairPrompt =
     step.repair === undefined
-      ? Result.succeed([])
+      ? Result.succeed({})
       : checkRefs(id, step.repair.prompt, document, {
-          ...bindings,
-          ...repairBindings(step.output),
+          ...visible,
+          ...repairPromptBindings(step.output),
         });
-  for (const checked of [systemInputs, promptInputs, repairPromptInputs]) {
+  for (const checked of [system, prompt, repairPrompt]) {
     if (Result.isFailure(checked)) problems.push(...checked.failure);
   }
 
   if (problems.length > 0) {
     return Result.fail(problems.map((problem) => `step "${id}": ${problem}`));
   }
-  return Result.all({ typed, systemInputs, promptInputs, repairPromptInputs }).pipe(
-    Result.map((checked) => ({
+  return Result.all({ typed, system, prompt, repairPrompt }).pipe(
+    Result.map((checked): CheckedStep => ({
       id,
       step,
       ...checked.typed,
-      bindings,
-      inputs: union(checked.systemInputs, checked.promptInputs),
-      repairInputs: union(checked.systemInputs, checked.repairPromptInputs),
+      bindings: { ...checked.system, ...checked.prompt },
+      ...(step.repair === undefined
+        ? {}
+        : {
+            repair: {
+              rounds: step.repair.rounds ?? 1,
+              prompt: step.repair.prompt,
+              bindings: { ...checked.system, ...checked.repairPrompt },
+            },
+          }),
     })),
   );
 }
@@ -162,29 +176,24 @@ function clashes(base: Bindings, typeBindings: Bindings): readonly string[] {
     .map((name) => `the output type binds "${name}", a name already in use`);
 }
 
-/** Nodes of the referenced inputs, or problems with the references. */
+/** Bindings of the names `templates` reference, in order of first reference. */
 function checkRefs(
   id: string,
   templates: readonly string[],
   document: PassDocument,
-  bindings: Bindings,
-): Result.Result<readonly string[], readonly string[]> {
-  const inputs = new Set<string>();
+  visible: Bindings,
+): Result.Result<Bindings, readonly string[]> {
+  const referenced: Record<string, Binding> = {};
   const problems: string[] = [];
   for (const template of templates) {
     const { refs, errors } = templateRefs(template);
     problems.push(...errors.map(({ message }) => message));
     for (const { name } of refs) {
-      const binding = Object.hasOwn(bindings, name) ? bindings[name] : undefined;
-      if (binding === undefined) problems.push(unresolved(name, id, document));
-      else if (binding.kind === "upstream") inputs.add(binding.nodeId);
+      if (Object.hasOwn(visible, name)) referenced[name] = visible[name];
+      else problems.push(unresolved(name, id, document));
     }
   }
-  return problems.length > 0 ? Result.fail(problems) : Result.succeed([...inputs]);
-}
-
-function union(first: readonly string[], second: readonly string[]): readonly string[] {
-  return [...new Set([...first, ...second])];
+  return problems.length > 0 ? Result.fail(problems) : Result.succeed(referenced);
 }
 
 function unresolved(name: string, id: string, document: PassDocument): string {

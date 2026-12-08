@@ -2,6 +2,8 @@ import { assert, assertEquals } from "@std/assert";
 import { Result } from "effect";
 import { test } from "vitest";
 
+import { constant, local, upstream } from "#/reviews/pipeline/bindings.ts";
+
 import { checkPass } from "./check.ts";
 import { parsePass } from "./document.ts";
 
@@ -43,20 +45,24 @@ steps:
     output: summary
 `;
 
-test("checkPass -- gives each step its output type, fields and inputs", () => {
+test("checkPass -- gives each step its fields and the bindings its prompt references", () => {
   const checked = check(VALID);
 
   assert(Result.isSuccess(checked), Result.isFailure(checked) ? checked.failure.message : "");
   assertEquals(
-    checked.success.steps.map(({ id, inputs, fields }) => ({ id, inputs, fields })),
+    checked.success.steps.map(({ id, bindings, fields }) => ({ id, bindings, fields })),
     [
-      { id: "analyze", inputs: ["essay"], fields: {} },
+      { id: "analyze", bindings: { essay: upstream("essay") }, fields: {} },
       {
         id: "mechanics",
-        inputs: ["analyze", "essay"],
+        bindings: {
+          labels: constant("- grammar: Grammar, mechanics, usage"),
+          analyze: upstream("analyze"),
+          essay: upstream("essay"),
+        },
         fields: { labels: ["grammar"] },
       },
-      { id: "synthesize", inputs: ["mechanics"], fields: {} },
+      { id: "synthesize", bindings: { mechanics: upstream("mechanics") }, fields: {} },
     ],
   );
 });
@@ -157,7 +163,7 @@ steps:
   );
 });
 
-test("checkPass -- binds the rejected marks only in the repair prompt, with its own inputs", () => {
+test("checkPass -- binds the rejected marks only in the repair prompt, with its own bindings", () => {
   const yaml = (prompt: string) => `
 name: Repair
 models: [m/a]
@@ -179,12 +185,17 @@ steps:
   const checked = check(yaml("{{essay}}"));
   assert(Result.isSuccess(checked), Result.isFailure(checked) ? checked.failure.message : "");
   const [marks] = checked.success.steps;
-  assertEquals([marks.inputs, marks.repairInputs], [["essay"], ["essay"]]);
+  assertEquals(marks.bindings, { essay: upstream("essay") });
+  assertEquals(marks.repair, {
+    rounds: 1,
+    prompt: ["{{rejected}} around {{essay}}"],
+    bindings: { rejected: local("marks.rejected"), essay: upstream("essay") },
+  });
 
   assertEquals(problems(yaml("{{rejected}}")), ['step "marks": {{rejected}} refers to nothing']);
 });
 
-test("checkPass -- reports a problem in the system prompt once, and reads its inputs for repairs", () => {
+test("checkPass -- reports a problem in the system prompt once, and binds its names for repairs", () => {
   const yaml = (system: string) => `
 name: System
 models: [m/a]
@@ -212,7 +223,11 @@ steps:
   const checked = check(yaml("Read {{essay}}."));
   assert(Result.isSuccess(checked), Result.isFailure(checked) ? checked.failure.message : "");
   const [marks] = checked.success.steps;
-  assertEquals([marks.inputs, marks.repairInputs], [["essay"], ["essay"]]);
+  assertEquals(marks.bindings, { essay: upstream("essay") });
+  assertEquals(marks.repair?.bindings, {
+    essay: upstream("essay"),
+    rejected: local("marks.rejected"),
+  });
 });
 
 test("checkPass -- reports a repair on a step whose output type has no commit", () => {

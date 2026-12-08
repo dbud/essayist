@@ -3,6 +3,7 @@ import { Exit, Result, Schema } from "effect";
 import { test } from "vitest";
 
 import { ForwardConfig } from "#/flow/forward.ts";
+import { constant, local, upstream } from "#/reviews/pipeline/bindings.ts";
 import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 import { marksCommitStep } from "#/reviews/pipeline/steps/marks.ts";
 import { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
@@ -60,9 +61,9 @@ test("compilePass -- unrolls a committing step and wires references to the last 
       ["analyze", "call", ["essay"]],
       ["mechanics.call", "call", ["analyze", "essay"]],
       ["mechanics.commit", "marks.commit", ["mechanics.call"]],
-      ["mechanics.repair1", "repair", ["mechanics.commit"]],
+      ["mechanics.repair1", "call", ["mechanics.commit"]],
       ["mechanics.commit1", "marks.commit", ["mechanics.repair1"]],
-      ["mechanics.repair2", "repair", ["mechanics.commit1"]],
+      ["mechanics.repair2", "call", ["mechanics.commit1"]],
       ["mechanics.commit2", "marks.commit", ["mechanics.repair2"]],
       ["mechanics", "forward", ["mechanics.commit", "mechanics.commit1", "mechanics.commit2"]],
       ["synthesize", "call", ["mechanics"]],
@@ -100,7 +101,12 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     models: ["m/a"],
     writes: "analysis",
     schema: { type: "object", properties: { thesis: { type: "string" } } },
-    constants: {},
+    bindings: { essay: upstream("essay") },
+  });
+  assertEquals(Schema.decodeUnknownSync(CallConfig)(config("mechanics.call")).bindings, {
+    labels: constant("- grammar: Grammar, mechanics, usage"),
+    analyze: upstream("analyze"),
+    essay: upstream("essay"),
   });
   assertEquals(config("mechanics.commit"), {
     pin: PIN,
@@ -112,7 +118,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     models: ["m/a"],
     writes: "marks.proposed",
     schema: marks.jsonSchema,
-    constants: { labels: "- grammar: Grammar, mechanics, usage" },
+    bindings: { rejected: local("marks.rejected") },
   });
   assertEquals(config("mechanics"), { types: ["marks"] });
   assertEquals(config("synthesize"), {
@@ -121,7 +127,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     models: ["m/b"],
     writes: "summary",
     schema: summary.jsonSchema,
-    constants: {},
+    bindings: { mechanics: upstream("mechanics") },
   });
 });
 
@@ -129,7 +135,6 @@ test("compilePass -- every config decodes with the config schema of its node kin
   const configs: Readonly<Record<string, Schema.Codec<unknown, Schema.Json>>> = {
     source: ReviewPin,
     call: CallConfig,
-    repair: CallConfig,
     "marks.commit": marksCommitStep.config,
     forward: ForwardConfig,
   };
