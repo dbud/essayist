@@ -13,7 +13,7 @@ export interface MarkInput {
   runId: string;
   selectedText: string;
   comment: string;
-  categoryId?: string;
+  label: string;
   /** The line to search near, when the text appears more than once. */
   lineHint?: number;
   contextSpan?: number;

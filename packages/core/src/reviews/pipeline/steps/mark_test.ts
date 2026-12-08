@@ -1,5 +1,5 @@
 import { assertEquals, assertInstanceOf, assertObjectMatch } from "@std/assert";
-import { Effect, Option, Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { test } from "vitest";
 
 import { Files } from "#/files/service.ts";
@@ -41,7 +41,7 @@ test("applyProposedMarks -- places marks on the reviewed version, in their categ
           markId: mark.id,
         },
       ]);
-      assertEquals([mark.offset, mark.categoryId], [6, Option.some(GRAMMAR.id)]);
+      assertEquals([mark.offset, mark.label], [6, "grammar"]);
     }),
   );
 });
@@ -76,7 +76,7 @@ test("applyProposedMarks -- rejects labels outside the categories of the pass", 
   );
 });
 
-test("applyProposedMarks -- a pass without categories takes any label, uncategorised", async () => {
+test("applyProposedMarks -- a pass without categories takes any label", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const context = yield* contextOn("hello world", []);
@@ -85,7 +85,7 @@ test("applyProposedMarks -- a pass without categories takes any label, uncategor
         context,
       );
       const [mark] = yield* Marks.use((marks) => marks.ofRun(context.runId));
-      assertEquals(mark.categoryId, Option.none());
+      assertEquals(mark.label, "tone");
     }),
   );
 });

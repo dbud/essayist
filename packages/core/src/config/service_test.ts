@@ -3,8 +3,6 @@ import { Effect, Option } from "effect";
 import { test } from "vitest";
 
 import { testLayerD1 } from "#/d1/testing.ts";
-import { Marks } from "#/marks/service.ts";
-import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
 
 import { layerReviewConfigD1 } from "./config_d1.ts";
 import { ReviewConfig } from "./service.ts";
@@ -115,26 +113,6 @@ test("ReviewConfig -- saving the active pass keeps it; deleting it leaves none",
       assertEquals(yield* config.getActiveReviewPassId(), Option.some("a"));
       yield* config.deleteReviewPass("a");
       assertEquals(yield* config.getActiveReviewPassId(), Option.none());
-    }),
-  );
-});
-
-test("ReviewConfig -- deleting a category leaves its marks uncategorised", async () => {
-  await runInWorkspace(() =>
-    Effect.gen(function* () {
-      const { file, version, run: reviewRun } = yield* reviewedFile();
-      const marks = yield* Marks;
-      yield* marks.mark({
-        fileId: file.id,
-        versionId: version.id,
-        runId: reviewRun.id,
-        selectedText: "hello",
-        comment: "a note",
-        categoryId: "grammar",
-      });
-      yield* ReviewConfig.use((config) => config.deleteCategory("grammar"));
-      const [mark] = yield* marks.ofRun(reviewRun.id);
-      assertEquals(mark.categoryId, Option.none());
     }),
   );
 });

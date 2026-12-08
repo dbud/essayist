@@ -135,8 +135,7 @@ CREATE TABLE marks (
   beforeContext TEXT NOT NULL,
   afterContext TEXT NOT NULL,
   comment TEXT NOT NULL,
-  -- NULL for an uncategorised mark
-  categoryId TEXT REFERENCES categories (id) ON DELETE SET NULL,
+  label TEXT NOT NULL,
   createdAt TEXT NOT NULL CHECK (createdAt IS strftime('%FT%R:%fZ', createdAt)),
   offset INTEGER NOT NULL CHECK (offset >= 0),
   length INTEGER NOT NULL CHECK (length >= 0)

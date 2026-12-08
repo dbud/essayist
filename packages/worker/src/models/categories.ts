@@ -5,14 +5,14 @@ import type { MarkData } from "./marks.data.ts";
 
 export const CategoriesModel = createModel((data: CategoriesData) => {
   const list = signal<readonly CategoryData[]>(data);
-  const byId = computed(() => new Map(list.value.map((category) => [category.id, category])));
+  const byLabel = computed(() => new Map(list.value.map((category) => [category.label, category])));
 
-  /** The category of a mark; none for an uncategorised mark or a deleted category. */
-  function categoryOf(mark: Pick<MarkData, "categoryId">): CategoryData | undefined {
-    return mark.categoryId == null ? undefined : byId.value.get(mark.categoryId);
+  /** The category with the label of the mark; none when no category has it. */
+  function categoryOf(mark: Pick<MarkData, "label">): CategoryData | undefined {
+    return byLabel.value.get(mark.label);
   }
 
-  return { list, byId, categoryOf };
+  return { list, categoryOf };
 });
 
 export type Categories = InstanceType<typeof CategoriesModel>;

@@ -224,6 +224,7 @@ test("ReviewRuns.deleteRun -- deletes the run with its trace and marks", async (
           runId: run.id,
           selectedText: "hello",
           comment: "a note",
+          label: "grammar",
         }),
       );
       yield* TraceEvents.use((traces) =>

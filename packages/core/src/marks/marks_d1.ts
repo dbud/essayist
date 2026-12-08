@@ -1,5 +1,5 @@
 import type * as D1Client from "@effect/sql-d1/D1Client";
-import { DateTime, Effect, Layer, Option, Schema } from "effect";
+import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Files } from "#/files/service.ts";
@@ -54,7 +54,7 @@ export function layerMarksD1(client: D1Client.D1Client): Layer.Layer<Marks, neve
         runId,
         selectedText,
         comment,
-        categoryId,
+        label,
         lineHint,
         contextSpan = DEFAULT_CONTEXT_SPAN,
       }: MarkInput) =>
@@ -70,7 +70,7 @@ export function layerMarksD1(client: D1Client.D1Client): Layer.Layer<Marks, neve
           const created = new Mark({
             id: ids.next(),
             runId,
-            categoryId: Option.fromUndefinedOr(categoryId),
+            label,
             selectedText,
             beforeContext: tt.captureBeforeContext(offset, contextSpan),
             afterContext: tt.captureAfterContext(offset + selectedText.length, contextSpan),

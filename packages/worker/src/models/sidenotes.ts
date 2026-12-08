@@ -44,7 +44,6 @@ export interface MarkFragmentRect {
 
 export interface SidenoteEntry {
   mark: Mark;
-  label?: string;
   ordinal: number;
   markTop: number; // raw mark position, before stacking
   active: boolean;
@@ -136,7 +135,6 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
           ordinal: markOrdinals.value.get(id) ?? 0,
           active: activeMarkIds.value.has(id),
           color: colorById.value.get(id) ?? FALLBACK_COLOR,
-          label: categories.categoryOf(mark)?.label,
         },
       ];
     });

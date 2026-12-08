@@ -1,5 +1,5 @@
 import { assertEquals, assertInstanceOf, assertObjectMatch } from "@std/assert";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { test } from "vitest";
 
 import { Files } from "#/files/service.ts";
@@ -25,7 +25,13 @@ const pinOn = (content: string) =>
 const markAndRead = (pin: Pin, selectedText: string, options: Partial<MarkInput> = {}) =>
   Effect.gen(function* () {
     const marks = yield* Marks;
-    const result = yield* marks.mark({ ...pin, selectedText, comment: "a note", ...options });
+    const result = yield* marks.mark({
+      ...pin,
+      selectedText,
+      comment: "a note",
+      label: "grammar",
+      ...options,
+    });
     return { result, stored: yield* marks.ofRun(pin.runId) };
   });
 
@@ -127,15 +133,15 @@ test("Marks -- marks the version given, not the latest", async () => {
   );
 });
 
-test("Marks -- stores the category, none when not given", async () => {
+test("Marks -- stores the label as given, with or without a category", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
-      yield* markAndRead(pin, "hello", { categoryId: "grammar" });
-      const { stored } = yield* markAndRead(pin, "world");
+      yield* markAndRead(pin, "hello");
+      const { stored } = yield* markAndRead(pin, "world", { label: "unstyled" });
       assertEquals(
-        stored.map((mark) => mark.categoryId),
-        [Option.some("grammar"), Option.none()],
+        stored.map((mark) => mark.label),
+        ["grammar", "unstyled"],
       );
     }),
   );

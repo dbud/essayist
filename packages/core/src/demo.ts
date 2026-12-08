@@ -46,17 +46,17 @@ The comma deserves special mention, because it is the smallest tool in the kit a
 An ending has to be earned twice -- once by the argument, and once by the reader's patience. The best endings rarely summarize. They return to the opening question carrying an answer the middle of the piece has made credible, and then they stop. A draft that knows where it is going can afford to walk; a revision knows the way, and can run.`,
 };
 
-/** The comments of the demo review, in the categories of the default config. */
-const demoMarks: ReadonlyArray<{ selectedText: string; comment: string; categoryId?: string }> = [
+/** The comments of the demo review, labelled with the categories of the default config. */
+const demoMarks: ReadonlyArray<{ selectedText: string; comment: string; label: string }> = [
   {
-    categoryId: "thesis",
+    label: "thesis",
     selectedText:
       "The blank page promises nothing, so the first draft exists to give the second draft something to argue with.",
     comment: "The claim the whole piece defends. Keep it early and unqualified.",
   },
   // spans two paragraphs and contains the evidence mark below, for nested and overlapping marks
   {
-    categoryId: "structure",
+    label: "structure",
     selectedText: `The useful fiction about first drafts is that they are private. Nobody reads them, so they can be honest. A first draft can admit that a section does not work yet, or lean on a stock phrase while it waits for the right one. That freedom is temporary -- revision is the process of paying for it -- but while it lasts, it lets a writer find out what the piece is actually about.
 
 What surprises most new writers is how much of the work happens after the draft exists. The psychologist Ronald Kellogg described composing as three activities that share one mind: planning what to say, translating intention into sentences, and reviewing what appears on the page. Expert writers spend more of their time reviewing than beginners do, not less. The draft is not the end of writing; it is the switch that turns writing into editing.`,
@@ -64,23 +64,24 @@ What surprises most new writers is how much of the work happens after the draft 
       "The section carries the main argument. Consider a sharper topic sentence for the second paragraph.",
   },
   {
-    categoryId: "evidence",
+    label: "evidence",
     selectedText: "Expert writers spend more of their time reviewing than beginners do, not less.",
     comment: "Kellogg's model earns this generalization; name the book or study when you cite it.",
   },
-  // no category, for the ink fallback
+  // a label without a category, for the ink fallback
   {
+    label: "style",
     selectedText: "Setting a draft aside for a day is the cheapest revision tool there is",
     comment: "The distance point repeats; consider cutting one of the two.",
   },
   {
-    categoryId: "tone",
+    label: "tone",
     selectedText: "Neither flaw is fatal, and both are cheap to fix once someone points at them.",
     comment:
       "The dry, even register here is the voice of the piece; hold it through the mechanics section.",
   },
   {
-    categoryId: "grammar",
+    label: "grammar",
     selectedText: "A comma splice joins two independent clauses with nothing but a comma",
     comment: "Concrete usage note; the piece could use one or two more like this.",
   },
@@ -108,14 +109,11 @@ export function seedDemoFiles(): Effect.Effect<
         reviewPassId: DEFAULT_REVIEW_PASS_ID,
       }),
     );
-    const categories = yield* ReviewConfig.use((config) => config.listCategories());
-    const knownIds = new Set(categories.map((category) => category.id));
     const marks = yield* Marks;
-    for (const { categoryId, ...mark } of demoMarks) {
+    for (const mark of demoMarks) {
       yield* Effect.orDie(
         marks.mark({
           ...mark,
-          categoryId: categoryId !== undefined && knownIds.has(categoryId) ? categoryId : undefined,
           fileId: file.id,
           versionId: version.id,
           runId: run.id,

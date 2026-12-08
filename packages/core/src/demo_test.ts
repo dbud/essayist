@@ -1,5 +1,5 @@
 import { assertEquals, assertInstanceOf } from "@std/assert";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { test } from "vitest";
 
 import { seedDefaultConfig } from "./config/defaults.ts";
@@ -10,44 +10,29 @@ import { Marks } from "./marks/service.ts";
 import { ReviewRuns } from "./reviews/service.ts";
 import { runInWorkspace } from "./reviews/testing.ts";
 
-const categoriesOf = Effect.gen(function* () {
+const labelsOf = Effect.gen(function* () {
   const [run] = yield* ReviewRuns.use((runs) => runs.listRuns());
   assertEquals(run.status, "completed");
   const placed = yield* Marks.use((marks) => marks.ofRun(run.id));
-  return placed.map((mark) => Option.getOrUndefined(mark.categoryId));
+  return placed.map((mark) => mark.label);
 });
 
-test("seedDemoFiles -- every demo mark is in a category of the default config", async () => {
+test("seedDemoFiles -- labels every demo mark, all but one with a category of the default config", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       // the default config seeds only an empty store, so the category of the harness goes first
       yield* ReviewConfig.use((config) => config.deleteCategory("grammar"));
       assertEquals(yield* seedDefaultConfig, true);
       yield* seedDemoFiles();
-      assertEquals(yield* categoriesOf, [
-        "thesis",
-        "structure",
-        "evidence",
-        undefined,
-        "tone",
-        "grammar",
-      ]);
-    }),
-  );
-});
 
-test("seedDemoFiles -- a category the config lacks leaves its mark uncategorised", async () => {
-  await runInWorkspace(() =>
-    Effect.gen(function* () {
-      yield* seedDemoFiles();
-      assertEquals(yield* categoriesOf, [
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        "grammar",
-      ]);
+      const labels = yield* labelsOf;
+      assertEquals(labels, ["thesis", "structure", "evidence", "style", "tone", "grammar"]);
+      const categories = yield* ReviewConfig.use((config) => config.listCategories());
+      const styled = new Set(categories.map((category) => category.label));
+      assertEquals(
+        labels.filter((label) => !styled.has(label)),
+        ["style"],
+      );
     }),
   );
 });

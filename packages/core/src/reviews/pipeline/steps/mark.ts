@@ -80,41 +80,31 @@ export type MarkContext = typeof MarkContext.Type;
 /** An attempt per proposal; a rejected one carries the reason for the repair round. */
 export function applyProposedMarks(
   proposals: readonly MarkProposal[],
-  { fileId, versionId, runId, categories }: MarkContext,
+  { categories, ...pin }: MarkContext,
 ): Effect.Effect<MarkAttempt[], FileMissingError, Marks | WorkspaceId> {
+  const allowed = categories.map(({ label }) => label);
+  const reject = (proposal: MarkProposal, reason: string): MarkAttempt => ({
+    ...proposal,
+    status: "rejected",
+    reason,
+  });
   return Effect.gen(function* () {
     const marks = yield* Marks;
-    const attempts: MarkAttempt[] = [];
-    for (const proposal of proposals) {
-      const category = categories.find(({ label }) => label === proposal.label);
-      if (categories.length > 0 && category === undefined) {
-        const allowed = categories.map(({ label }) => label).join(", ");
-        attempts.push({
-          ...proposal,
-          status: "rejected",
-          reason: `label "${proposal.label}" is not allowed; use one of: ${allowed}`,
-        });
-        continue;
-      }
-      const attempt = yield* marks
-        .mark({
-          fileId,
-          versionId,
-          runId,
-          selectedText: proposal.selectedText,
-          comment: proposal.comment,
-          categoryId: category?.id,
-          lineHint: proposal.lineHint,
-        })
-        .pipe(
-          Effect.map((mark): MarkAttempt => ({ ...proposal, status: "placed", markId: mark.id })),
-          Effect.catchTag("MarkTextNotFoundError", (error) =>
-            Effect.succeed<MarkAttempt>({ ...proposal, status: "rejected", reason: error.message }),
+    return yield* Effect.forEach(proposals, (proposal) =>
+      allowed.length > 0 && !allowed.includes(proposal.label)
+        ? Effect.succeed(
+            reject(
+              proposal,
+              `label "${proposal.label}" is not allowed; use one of: ${allowed.join(", ")}`,
+            ),
+          )
+        : marks.mark({ ...pin, ...proposal }).pipe(
+            Effect.map((mark): MarkAttempt => ({ ...proposal, status: "placed", markId: mark.id })),
+            Effect.catchTag("MarkTextNotFoundError", (error) =>
+              Effect.succeed(reject(proposal, error.message)),
+            ),
           ),
-        );
-      attempts.push(attempt);
-    }
-    return attempts;
+    );
   });
 }
 

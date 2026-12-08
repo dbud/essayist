@@ -8,7 +8,7 @@ import { Model } from "effect/schema";
 export class Mark extends Model.Class<Mark>("Mark")({
   id: Model.GeneratedByApp(Schema.String),
   runId: Schema.String,
-  categoryId: Model.FieldOption(Schema.String),
+  label: Schema.String,
   selectedText: Schema.String,
   beforeContext: Schema.String,
   afterContext: Schema.String,
