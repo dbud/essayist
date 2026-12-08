@@ -66,6 +66,15 @@ web APIs core uses, and excludes the two dormant wasm diff files.
   form (utility types, objects of more than a few fields) is harder to read than its meaning.
   Otherwise it stays inline. A named type is exported only when another module uses it.
 
+### Errors
+
+- Every error raised in Effect code is a `Schema.TaggedError`. A plain `Error` subclass is only
+  for code outside Effect.
+- Data a handler or the UI may need (ids, names, limits) goes in fields of its own.
+- An error with only a message has a `message` field, with no getter.
+- An error that wraps a failure keeps it as `cause: Schema.Defect()` and builds its message from
+  its fields and the cause in a `message` getter.
+
 ## Testing (core)
 
 core runs vitest (`pnpm test`; config in `packages/core/vitest.config.ts`). The suite uses
