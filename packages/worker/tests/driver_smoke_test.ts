@@ -169,7 +169,7 @@ test("a progress stream sends a snapshot of the stored trace and none of its tex
         type: "custom",
         nodeId: "mechanics.apply",
         event: {
-          type: "applied",
+          type: "commit",
           attempts: [
             { selectedText: "a", comment: "c", label: "grammar", status: "placed", markId: "m1" },
             { selectedText: "b", comment: "c", label: "grammar", status: "placed", markId: "m2" },

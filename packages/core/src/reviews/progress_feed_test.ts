@@ -21,7 +21,7 @@ const tracedRun = Effect.gen(function* () {
     type: "custom",
     nodeId: "mechanics.apply",
     event: {
-      type: "applied",
+      type: "commit",
       attempts: [
         { selectedText: "a", comment: "c", label: "grammar", status: "placed", markId: "m" },
       ],

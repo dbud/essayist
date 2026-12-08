@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { InputCountError, InputError, Inputs } from "#/flow/inputs.ts";
 import { joinBlocks, joinLines, section } from "#/text/markdown.ts";
 
-import { markRejected, type RejectedMark } from "./mark.ts";
+import { markArtifacts, type RejectedMark } from "./marks.ts";
 import { content } from "./source.ts";
 
 const REPAIR_CONTEXT_LINES = 5;
@@ -20,7 +20,7 @@ export function composeRepairInput(
 ): Effect.Effect<string, InputError | InputCountError> {
   return Effect.gen(function* () {
     const essay = yield* inputs.one(content);
-    const rejected = (yield* inputs.of(markRejected)).flat();
+    const rejected = (yield* inputs.of(markArtifacts.rejected)).flat();
     return joinBlocks(
       prompt,
       REPAIR_PREAMBLE,

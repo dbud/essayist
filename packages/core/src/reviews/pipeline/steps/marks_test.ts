@@ -10,7 +10,7 @@ import { isSkipped, skip } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
 import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
 
-import { type AppliedEvent, applyProposedMarks, marksCommitStep, ProposedMarks } from "./mark.ts";
+import { type CommitEvent, placeMarks, marksCommitStep, MarkProposals } from "./marks.ts";
 import type { ReviewPin } from "./source.ts";
 
 /** The pin of a file under review. */
@@ -25,13 +25,13 @@ const pinOn = (content: string) =>
 
 const LABELS = ["grammar"];
 
-test("applyProposedMarks -- places marks on the reviewed version, with their label", async () => {
+test("placeMarks -- places marks on the reviewed version, with their label", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello brave world");
       yield* Files.use((files) => files.writeAt("essay.md", "a newer version"));
 
-      const attempts = yield* applyProposedMarks(
+      const attempts = yield* placeMarks(
         [{ selectedText: "brave", comment: "Adjective earns its place.", label: "grammar" }],
         { pin, labels: LABELS },
       );
@@ -51,11 +51,11 @@ test("applyProposedMarks -- places marks on the reviewed version, with their lab
   );
 });
 
-test("applyProposedMarks -- text that is not found keeps its reason", async () => {
+test("placeMarks -- text that is not found keeps its reason", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
-      const attempts = yield* applyProposedMarks(
+      const attempts = yield* placeMarks(
         [{ selectedText: "brave", comment: "ghost span", label: "grammar" }],
         { pin, labels: LABELS },
       );
@@ -64,11 +64,11 @@ test("applyProposedMarks -- text that is not found keeps its reason", async () =
   );
 });
 
-test("applyProposedMarks -- rejects labels outside those of the step", async () => {
+test("placeMarks -- rejects labels outside those of the step", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
-      const attempts = yield* applyProposedMarks(
+      const attempts = yield* placeMarks(
         [{ selectedText: "hello", comment: "wrong label", label: "tone" }],
         { pin, labels: LABELS },
       );
@@ -81,12 +81,12 @@ test("applyProposedMarks -- rejects labels outside those of the step", async () 
   );
 });
 
-test("applyProposedMarks -- a missing version fails the step", async () => {
+test("placeMarks -- a missing version fails the step", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const error = yield* Effect.flip(
-        applyProposedMarks([{ selectedText: "hello", comment: "a note", label: "grammar" }], {
+        placeMarks([{ selectedText: "hello", comment: "a note", label: "grammar" }], {
           pin: { ...pin, versionId: "nope" },
           labels: LABELS,
         }),
@@ -96,9 +96,9 @@ test("applyProposedMarks -- a missing version fails the step", async () => {
   );
 });
 
-test("applyProposedMarks -- every mark carries a label", () => {
+test("placeMarks -- every mark carries a label", () => {
   // A mark with no label would skip the label check, so the schema requires one.
-  const parsed = Schema.decodeUnknownResult(ProposedMarks)({
+  const parsed = Schema.decodeUnknownResult(MarkProposals)({
     marks: [{ selectedText: "hello", comment: "no label" }],
   });
 
@@ -107,7 +107,7 @@ test("applyProposedMarks -- every mark carries a label", () => {
 
 const runCommit = (pin: ReviewPin, inputs: readonly Artifact[]) =>
   Effect.gen(function* () {
-    const events: AppliedEvent[] = [];
+    const events: CommitEvent[] = [];
     const output = yield* marksCommitStep.run(
       { pin, fields: { labels: ["grammar"] } },
       {

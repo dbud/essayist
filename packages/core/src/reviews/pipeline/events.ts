@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { CallEvent } from "./steps/call.ts";
-import { AppliedEvent } from "./steps/mark.ts";
+import { CommitEvent } from "./steps/marks.ts";
 
-export const ReviewNodeEvent = Schema.Union([...CallEvent.members, AppliedEvent]);
+export const ReviewNodeEvent = Schema.Union([...CallEvent.members, CommitEvent]);
 export type ReviewNodeEvent = typeof ReviewNodeEvent.Type;

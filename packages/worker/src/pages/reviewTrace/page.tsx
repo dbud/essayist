@@ -181,12 +181,12 @@ function AttemptRow({ attempt }: { attempt: MarkAttempt }) {
   );
 }
 
-function AppliedRow({ attempts }: { attempts: readonly MarkAttempt[] }) {
+function CommitRow({ attempts }: { attempts: readonly MarkAttempt[] }) {
   return (
     <>
       <div class="swiss-cell--data">
         <Wrench size={14} />
-        applied
+        commit
       </div>
       <div class="col-span-2 min-w-0 flex flex-col swiss-stack">
         {attempts.map((attempt) => (
@@ -233,10 +233,10 @@ function EventRow({ event }: { event: NodeEvent }) {
       return <RetryRow attempt={event.attempt} error={event.error} />;
     case "model_call":
       return <ModelCallRow call={event.call} />;
-    case "applied":
+    case "commit":
       // A repair round with nothing to place reports an empty attempt list; there is nothing to
       // show.
-      return event.attempts.length > 0 ? <AppliedRow attempts={event.attempts} /> : null;
+      return event.attempts.length > 0 ? <CommitRow attempts={event.attempts} /> : null;
   }
 }
 

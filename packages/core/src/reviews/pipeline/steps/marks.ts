@@ -46,7 +46,7 @@ export type RejectedMark = typeof RejectedMark.Type;
 export const MarkAttempt = Schema.Union([PlacedMark, RejectedMark]);
 export type MarkAttempt = typeof MarkAttempt.Type;
 
-export const ProposedMarks = Schema.Struct({
+export const MarkProposals = Schema.Struct({
   marks: Schema.Array(MarkProposal).annotate({
     examples: [
       [
@@ -62,18 +62,20 @@ export const ProposedMarks = Schema.Struct({
 
 export const MarksFields = Schema.Struct({ labels: Schema.NonEmptyArray(Schema.String) });
 
-export const markProposals = artifactType("marks.proposed", ProposedMarks);
-export const markPlaced = artifactType("marks", Schema.Array(PlacedMark));
-export const markRejected = artifactType("marks.rejected", Schema.Array(RejectedMark));
+export const markArtifacts = {
+  proposed: artifactType("marks.proposed", MarkProposals),
+  placed: artifactType("marks", Schema.Array(PlacedMark)),
+  rejected: artifactType("marks.rejected", Schema.Array(RejectedMark)),
+};
 
-export const AppliedEvent = Schema.Struct({
-  type: Schema.Literal("applied"),
+export const CommitEvent = Schema.Struct({
+  type: Schema.Literal("commit"),
   attempts: Schema.Array(MarkAttempt),
 });
-export type AppliedEvent = typeof AppliedEvent.Type;
+export type CommitEvent = typeof CommitEvent.Type;
 
 /** An attempt per proposal, in order; a rejected one carries the reason for the repair round. */
-export function applyProposedMarks(
+export function placeMarks(
   proposals: readonly MarkProposal[],
   { pin, labels }: { readonly pin: ReviewPin; readonly labels: readonly string[] },
 ): Effect.Effect<MarkAttempt[], FileMissingError, Marks | WorkspaceId> {
@@ -104,21 +106,24 @@ export function applyProposedMarks(
 
 /** Places the proposed marks of its input and writes the placed and the rejected ones, even when
  * there are none. Skips when the node before it proposed nothing. */
-export const marksCommitStep = step<AppliedEvent>()({
+export const marksCommitStep = step<CommitEvent>()({
   config: commitConfig(MarksFields),
   run: ({ pin, fields }, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
-      const proposed = yield* inputs.of(markProposals);
+      const proposed = yield* inputs.of(markArtifacts.proposed);
       if (proposed.length === 0) return skip("nothing proposed");
-      const attempts = yield* applyProposedMarks(
+      const attempts = yield* placeMarks(
         proposed.flatMap(({ marks }) => marks),
         { pin, labels: fields.labels },
       );
-      yield* emit({ type: "applied", attempts });
+      yield* emit({ type: "commit", attempts });
       const [placed, rejected] = partition(
         attempts,
         (attempt): attempt is PlacedMark => attempt.status === "placed",
       );
-      return [yield* artifact(markPlaced, placed), yield* artifact(markRejected, rejected)];
+      return [
+        yield* artifact(markArtifacts.placed, placed),
+        yield* artifact(markArtifacts.rejected, rejected),
+      ];
     }),
 });

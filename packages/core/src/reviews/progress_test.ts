@@ -16,10 +16,10 @@ const plan: ReviewPlan = new Map([
     "mechanics",
     [
       "mechanics.propose",
-      "mechanics.apply",
+      "mechanics.commit",
       "mechanics.repair1.gate",
       "mechanics.repair1.propose",
-      "mechanics.repair1.apply",
+      "mechanics.commit1",
       "mechanics.collect",
     ],
   ],
@@ -50,13 +50,13 @@ const blocked = (nodeId: string): TraceEvent => ({
   nodeId,
   run: { nodeId, status: "blocked", reason: "upstream failure" },
 });
-const applied = (nodeId: string, placed: number, rejected = 0): TraceEvent => ({
+const committed = (nodeId: string, placed: number, rejected = 0): TraceEvent => ({
   ...at,
   seq: seq++,
   type: "custom",
   nodeId,
   event: {
-    type: "applied",
+    type: "commit",
     attempts: [
       ...Array.from({ length: placed }, () => ({
         selectedText: "a",
@@ -99,8 +99,8 @@ test("progress -- a unit runs until its last node completes", () => {
   assertEquals(states(done), ["completed", "pending"]);
 });
 
-test("progress -- counts placed marks across apply and repair rounds", () => {
-  const progress = fold([applied("mechanics.apply", 2, 1), applied("mechanics.repair1.apply", 1)]);
+test("progress -- counts placed marks across commit and repair rounds", () => {
+  const progress = fold([committed("mechanics.commit", 2, 1), committed("mechanics.commit1", 1)]);
   assertEquals(progress.marksPlaced, 3);
 });
 
@@ -117,8 +117,8 @@ test("progress -- a failure fails the unit, and a blocked last node blocks the n
 test("progress -- events a reader does not see return the same object", () => {
   const before = fold([start("mechanics.propose")]);
   assertStrictEquals(applyTraceEvent(plan, before, start("content")), before);
-  assertStrictEquals(applyTraceEvent(plan, before, start("mechanics.apply")), before);
-  assertStrictEquals(applyTraceEvent(plan, before, applied("mechanics.apply", 0, 2)), before);
+  assertStrictEquals(applyTraceEvent(plan, before, start("mechanics.commit")), before);
+  assertStrictEquals(applyTraceEvent(plan, before, committed("mechanics.commit", 0, 2)), before);
   assertStrictEquals(
     applyTraceEvent(plan, before, {
       ...at,
@@ -134,7 +134,7 @@ test("progress -- events a reader does not see return the same object", () => {
 test("progressFeed -- folds a stored trace", () => {
   const { progress } = progressFeed(plan, [
     start("mechanics.collect"),
-    applied("mechanics.apply", 2),
+    committed("mechanics.commit", 2),
     completed("mechanics.collect"),
     start("summary"),
   ]);
@@ -144,7 +144,7 @@ test("progressFeed -- folds a stored trace", () => {
 
 test("progressFeed -- remembers the seq of the last stored event", () => {
   const first = start("mechanics.propose");
-  const second = applied("mechanics.apply", 1);
+  const second = committed("mechanics.commit", 1);
   const feed = progressFeed(plan, [first, second]);
   assertEquals(feed.seq, second.seq);
   assertEquals(feed.progress.marksPlaced, 1);
@@ -152,7 +152,7 @@ test("progressFeed -- remembers the seq of the last stored event", () => {
 });
 
 test("feedTraceEvent -- an event the feed already includes counts once", () => {
-  const event = applied("mechanics.apply", 2);
+  const event = committed("mechanics.commit", 2);
   const feed = progressFeed(plan, [event]);
   assertStrictEquals(feedTraceEvent(feed, event), feed);
   assertEquals(feedTraceEvent(feed, event).progress.marksPlaced, 2);
@@ -161,12 +161,12 @@ test("feedTraceEvent -- an event the feed already includes counts once", () => {
 test("feedTraceEvent -- advances the seq, keeping progress when nothing a user sees changed", () => {
   const feed = progressFeed(plan, [start("mechanics.propose")]);
 
-  const quiet = start("mechanics.apply");
+  const quiet = start("mechanics.commit");
   const afterQuiet = feedTraceEvent(feed, quiet);
   assertEquals(afterQuiet.seq, quiet.seq);
   assertStrictEquals(afterQuiet.progress, feed.progress);
 
-  const placed = applied("mechanics.apply", 1);
+  const placed = committed("mechanics.commit", 1);
   const afterPlaced = feedTraceEvent(afterQuiet, placed);
   assertEquals(afterPlaced.seq, placed.seq);
   assertEquals(afterPlaced.progress.marksPlaced, 1);

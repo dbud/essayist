@@ -86,8 +86,8 @@ function logCustom(nodeId: string, event: ReviewNodeEvent): Effect.Effect<void> 
       const output = JSON.stringify(event.output);
       return Effect.logDebug("output", { node: nodeId, output });
     }
-    case "applied":
-      return Effect.logDebug("applied", {
+    case "commit":
+      return Effect.logDebug("commit", {
         node: nodeId,
         attempts: event.attempts.length,
       });

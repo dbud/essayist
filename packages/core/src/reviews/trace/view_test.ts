@@ -250,15 +250,15 @@ test("groupTraceNodes -- attaches kind when a map is supplied", () => {
   assertEquals(nodes[1].kind, undefined);
 });
 
-test("groupTraceNodes -- applied events collect attempts", () => {
+test("groupTraceNodes -- commit events collect attempts", () => {
   const { nodes } = groupTraceNodes(
     trace([
-      { type: "node_start", nodeId: "u.apply" },
+      { type: "node_start", nodeId: "u.commit" },
       {
         type: "custom",
-        nodeId: "u.apply",
+        nodeId: "u.commit",
         event: {
-          type: "applied",
+          type: "commit",
           attempts: [
             {
               selectedText: "a",
@@ -279,7 +279,7 @@ test("groupTraceNodes -- applied events collect attempts", () => {
       },
     ]),
   );
-  const applied = nodes[0].events[0];
-  assertEquals(applied?.type, "applied");
-  assertEquals(applied?.type === "applied" ? applied.attempts.length : 0, 2);
+  const commit = nodes[0].events[0];
+  assertEquals(commit?.type, "commit");
+  assertEquals(commit?.type === "commit" ? commit.attempts.length : 0, 2);
 });

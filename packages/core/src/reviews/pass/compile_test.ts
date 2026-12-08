@@ -4,7 +4,7 @@ import { test } from "vitest";
 
 import { ForwardConfig } from "#/flow/forward.ts";
 import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
-import { marksCommitStep } from "#/reviews/pipeline/steps/mark.ts";
+import { marksCommitStep } from "#/reviews/pipeline/steps/marks.ts";
 import { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
 
 import { checkPass } from "./check.ts";

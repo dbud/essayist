@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { toJsonSchema } from "#/json_schema.ts";
-import { MarksFields, ProposedMarks } from "#/reviews/pipeline/steps/mark.ts";
+import { MarksFields, MarkProposals } from "#/reviews/pipeline/steps/marks.ts";
 import { Summary } from "#/reviews/pipeline/summary.ts";
 
 import type { PassDocument } from "./document.ts";
@@ -30,7 +30,7 @@ function outputType<F>(type: Omit<OutputType<F>, "jsonSchema">): OutputType<F> {
 const NoFields = Schema.Struct({});
 
 export const marks = outputType({
-  schema: ProposedMarks,
+  schema: MarkProposals,
   fields: MarksFields,
   check: ({ labels }, pass) => {
     const unknown = labels.filter((label) => !Object.hasOwn(pass.labels ?? {}, label));

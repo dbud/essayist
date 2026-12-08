@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { inputsOf } from "#/flow/inputs.ts";
 
 import { composeRepairInput } from "./input.ts";
-import type { RejectedMark } from "./mark.ts";
+import type { RejectedMark } from "./marks.ts";
 
 const PROMPT = "You are an editor. Quote exact spans.";
 

@@ -172,7 +172,7 @@ function nodeEnd(trace: TraceEvent[], nodeId: string): NodeRun | undefined {
 
 function appliedEvents(trace: TraceEvent[]) {
   return trace.flatMap((event) =>
-    event.type === "custom" && event.event.type === "applied" ? [event.event] : [],
+    event.type === "custom" && event.event.type === "commit" ? [event.event] : [],
   );
 }
 
@@ -217,11 +217,11 @@ test("resumeReviewRun -- completes a pass with marks, summary, and a per-node tr
     content: ["node_start", "node_end"],
     analyze: ["node_start", "prompt", "model_call", "reasoning", "output", "node_end"],
     "mechanics.propose": ["node_start", "prompt", "model_call", "output", "node_end"],
-    "mechanics.apply": ["node_start", "applied", "node_end"],
+    "mechanics.apply": ["node_start", "commit", "node_end"],
     "mechanics.collect": ["node_start", "node_end"],
     "mechanics.repair1.gate": ["node_start", "node_end"],
     "mechanics.repair1.propose": ["node_start", "node_end"],
-    "mechanics.repair1.apply": ["node_start", "applied", "node_end"],
+    "mechanics.repair1.apply": ["node_start", "commit", "node_end"],
     synthesize: ["node_start", "prompt", "model_call", "output", "node_end"],
   });
   const applied = appliedEvents(trace);
@@ -264,11 +264,11 @@ test("resumeReviewRun -- a repair round re-quotes the failed spans", async () =>
   assertEquals(byNode(trace), {
     content: ["node_start", "node_end"],
     "mechanics.propose": ["node_start", "prompt", "model_call", "output", "node_end"],
-    "mechanics.apply": ["node_start", "applied", "node_end"],
+    "mechanics.apply": ["node_start", "commit", "node_end"],
     "mechanics.collect": ["node_start", "node_end"],
     "mechanics.repair1.gate": ["node_start", "node_end"],
     "mechanics.repair1.propose": ["node_start", "prompt", "model_call", "output", "node_end"],
-    "mechanics.repair1.apply": ["node_start", "applied", "node_end"],
+    "mechanics.repair1.apply": ["node_start", "commit", "node_end"],
     summary: ["node_start", "prompt", "model_call", "output", "node_end"],
   });
   const applied = appliedEvents(trace);
