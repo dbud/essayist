@@ -1,4 +1,4 @@
-import { Effect, JsonSchema, Schema, SchemaRepresentation } from "effect";
+import { Effect, JsonSchema, Result, Schema, SchemaRepresentation } from "effect";
 
 export const Artifact = Schema.Struct({
   type: Schema.String,
@@ -44,8 +44,8 @@ export function artifactType<D>(
 export function artifactTypeFromJsonSchema(
   type: string,
   schema: JsonSchema.JsonSchema,
-): Effect.Effect<ArtifactType, Error> {
-  return Effect.try({
+): Result.Result<ArtifactType, Error> {
+  return Result.try({
     try: () => {
       const document = JsonSchema.fromSchemaDraft2020_12(schema);
       // Effect types the result as any schema. A translated JSON Schema decodes JSON and needs no

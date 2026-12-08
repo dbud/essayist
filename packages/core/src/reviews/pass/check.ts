@@ -1,4 +1,4 @@
-import { Effect, Exit, Result, Schema } from "effect";
+import { Array as Arr, Exit, Result, Schema } from "effect";
 
 import { describeCause } from "#/errors.ts";
 import { artifactTypeFromJsonSchema } from "#/flow/artifact.ts";
@@ -31,10 +31,8 @@ export interface CheckedPass {
 const STEP_ID = /^[A-Za-z_][\w-]*$/;
 
 /** Fails with every problem in the pass. */
-export const checkPass = Effect.fnUntraced(function* (
-  document: PassDocument,
-): Effect.fn.Return<CheckedPass, PassInvalidError> {
-  const [passTypes, typeProblems] = yield* Effect.partition(
+export function checkPass(document: PassDocument): Result.Result<CheckedPass, PassInvalidError> {
+  const [passTypes, typeProblems] = Arr.partition(
     Object.entries(document.types ?? {}),
     ([name, schema]) => passType(name, schema),
   );
@@ -43,30 +41,29 @@ export const checkPass = Effect.fnUntraced(function* (
     ...Object.fromEntries(passTypes),
   };
   const ids = Object.keys(document.steps);
-  const [steps, stepProblems] = yield* Effect.partition(
-    Object.entries(document.steps),
-    ([id, step], index) =>
-      Effect.fromResult(checkStep(id, step, document, types, ids.slice(0, index))),
+  const [steps, stepProblems] = Arr.partition(Object.entries(document.steps), ([id, step], index) =>
+    checkStep(id, step, document, types, ids.slice(0, index)),
   );
   const problems = [...typeProblems, ...stepProblems.flat(), ...checkResult(document)];
-  if (problems.length > 0) return yield* new PassInvalidError({ problems });
-  return { document, steps };
-});
+  return problems.length > 0
+    ? Result.fail(new PassInvalidError({ problems }))
+    : Result.succeed({ document, steps });
+}
 
 /** A type the pass defines, under its name. */
 function passType(
   name: string,
   schema: Readonly<Record<string, Schema.Json>>,
-): Effect.Effect<readonly [string, OutputType], string> {
+): Result.Result<readonly [string, OutputType], string> {
   if (Object.hasOwn(builtInOutputs, name)) {
-    return Effect.fail(`type "${name}": the name of a built-in type`);
+    return Result.fail(`type "${name}": the name of a built-in type`);
   }
   return artifactTypeFromJsonSchema(name, schema).pipe(
-    Effect.map(
+    Result.map(
       ({ schema: translated }) =>
         [name, { schema: translated, fields: Schema.Struct({}) }] as const,
     ),
-    Effect.mapError((error) => `type "${name}": ${error.message}`),
+    Result.mapError((error) => `type "${name}": ${error.message}`),
   );
 }
 
@@ -93,13 +90,18 @@ function checkStep(
     output !== undefined && Result.isSuccess(fields)
       ? (output.values?.(fields.success, document) ?? {})
       : {};
-  const refs = checkRefs(id, step, document, values, earlier);
-  problems.push(...refs.problems);
+  const inputs = checkRefs(id, step, document, values, earlier);
+  if (Result.isFailure(inputs)) problems.push(...inputs.failure);
 
-  if (output === undefined || Result.isFailure(fields) || problems.length > 0) {
+  if (
+    output === undefined ||
+    Result.isFailure(fields) ||
+    Result.isFailure(inputs) ||
+    problems.length > 0
+  ) {
     return Result.fail(problems.map((problem) => `step "${id}": ${problem}`));
   }
-  return Result.succeed({ id, step, output, fields: fields.success, inputs: refs.inputs });
+  return Result.succeed({ id, step, output, fields: fields.success, inputs: inputs.success });
 }
 
 /** The fields of the step beyond the core ones, decoded by its output type. */
@@ -119,14 +121,14 @@ function decodeFields(
     : Result.succeed(decoded.value);
 }
 
-/** Referenced steps and run inputs, and problems with the references. */
+/** Referenced steps and run inputs, or problems with the references. */
 function checkRefs(
   id: string,
   step: PassStep,
   document: PassDocument,
   values: Readonly<Record<string, unknown>>,
   earlier: readonly string[],
-): { readonly inputs: readonly string[]; readonly problems: readonly string[] } {
+): Result.Result<readonly string[], readonly string[]> {
   const inputs = new Set<string>();
   const problems: string[] = [];
   const blocks = typeof step.prompt === "string" ? [step.prompt] : step.prompt;
@@ -138,7 +140,7 @@ function checkRefs(
       else if (!Object.hasOwn(values, name)) problems.push(unresolved(name, id, document));
     }
   }
-  return { inputs: [...inputs], problems };
+  return problems.length > 0 ? Result.fail(problems) : Result.succeed([...inputs]);
 }
 
 function unresolved(name: string, id: string, document: PassDocument): string {

@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { Effect, Result } from "effect";
+import { Result } from "effect";
 import { test } from "vitest";
 
 import { checkPass } from "./check.ts";
@@ -8,7 +8,7 @@ import { parsePass } from "./document.ts";
 const check = (yaml: string) => {
   const parsed = parsePass(yaml);
   if (Result.isFailure(parsed)) throw new Error(parsed.failure.message);
-  return Effect.runSync(Effect.result(checkPass(parsed.success)));
+  return checkPass(parsed.success);
 };
 
 const problems = (yaml: string) => {
