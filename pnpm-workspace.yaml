@@ -10,7 +10,7 @@ minimumReleaseAgeExclude:
   - "@effect/ai-openrouter"
   - "@effect/sql-d1"
 catalog:
-  "@cloudflare/workers-types": ^5.20261129.1
+  "@cloudflare/workers-types": ^5.20261203.1
   "@effect/ai-openrouter": ~4.1.7
   "@effect/sql-d1": ~4.1.7
   "@std/assert": npm:@jsr/std__assert@^1.0.19
@@ -20,13 +20,13 @@ catalog:
   "@types/google.accounts": ^0.0.18
   "@types/node": ^26.6.11
   effect: ~4.1.7
-  jose: ^6.2.18
-  oxfmt: ^0.80.0
-  oxlint: ^1.95.0
+  jose: ^6.2.19
+  oxfmt: ^0.81.0
+  oxlint: ^1.96.0
   typescript: ^7.0.2
-  vite: ^8.4.0
+  vite: ^8.4.1
   vitest: ^5.1.2
-  wrangler: ^4.169.1
+  wrangler: ^4.171.0
 overrides:
   # @tailwindcss/typography pins 6.0.10 (GHSA-rj75-hqrm-r3gf)
   postcss-selector-parser: ^6.1.5
