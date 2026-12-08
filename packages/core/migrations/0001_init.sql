@@ -100,6 +100,8 @@ CREATE TABLE review_runs (
   fileId TEXT NOT NULL,
   versionId TEXT NOT NULL,
   reviewPassId TEXT NOT NULL,
+  -- the graph and plan the run runs, as JSON
+  compiled TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('running', 'completed', 'failed')),
   startedAt TEXT NOT NULL CHECK (startedAt IS strftime('%FT%R:%fZ', startedAt)),
   completedAt TEXT CHECK (completedAt IS strftime('%FT%R:%fZ', completedAt)),

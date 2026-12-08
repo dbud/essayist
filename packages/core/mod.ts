@@ -40,6 +40,7 @@ export type { ModelCallRecord } from "#/model/service.ts";
 export { ModelClient, StructuredParseError } from "#/model/service.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
 export { readPass } from "#/reviews/pass/check.ts";
+export { startReview } from "#/reviews/start.ts";
 export { PassInvalidError } from "#/reviews/pass/document.ts";
 export { agentflowDefinition } from "#/reviews/pipeline/agentflow.ts";
 export type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
@@ -60,7 +61,7 @@ export {
 } from "#/reviews/trace/view.ts";
 export { TraceEvents } from "#/reviews/trace/service.ts";
 export { layerTraceEventsD1 } from "#/reviews/trace/trace_d1.ts";
-export { ReviewRun, ReviewRunStatus, type RunRef } from "#/reviews/types.ts";
+export { NOTHING_TO_RUN, ReviewRun, ReviewRunStatus, type RunRef } from "#/reviews/types.ts";
 export type { PlacedMark, RejectedMark } from "#/reviews/outputs/marks.ts";
 export { UserState } from "#/user_state/service.ts";
 export { layerUserStateD1 } from "#/user_state/user_state_d1.ts";

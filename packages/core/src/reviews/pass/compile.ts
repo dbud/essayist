@@ -1,16 +1,11 @@
 import type { ForwardConfig } from "#/flow/forward.ts";
-import type { FlowGraph, FlowNode } from "#/flow/graph.ts";
+import type { FlowNode } from "#/flow/graph.ts";
 import { upstreamNodes } from "#/reviews/bindings.ts";
 import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
-import type { ReviewPlan } from "#/reviews/progress.ts";
+import type { CompiledPass } from "#/reviews/types.ts";
 
 import type { CheckedPass, CheckedStep } from "./check.ts";
 import { ESSAY, extraFields, type PassDocument } from "./document.ts";
-
-export interface CompiledPass {
-  readonly graph: FlowGraph;
-  readonly plan: ReviewPlan;
-}
 
 /** The last node of every step has the id of the step, so a reference to a step depends on it. */
 export function compilePass({ document, steps }: CheckedPass): CompiledPass {

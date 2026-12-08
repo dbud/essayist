@@ -11,12 +11,13 @@ import {
   ReviewConfig,
   ReviewPacing,
   ReviewRuns,
+  startReview,
   TraceEvents,
   UserState,
   WorkspaceId,
   Workspaces,
 } from "@essayist/core";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 
 import type { GoogleConfig } from "#/env.ts";
@@ -260,25 +261,13 @@ export const workspaceHandlers = HttpApiBuilder.group(
           const { user } = yield* UserSession;
           const { wsId, fileId } = req.payload;
           yield* requireAccess(wsId, user.id);
-          // checked before the draft is saved, so a refused request saves no version; createRun
-          // catches a concurrent start
-          yield* requireNoRunningReview(fileId);
-          const passId = yield* ReviewConfig.use((config) => config.getActiveReviewPassId());
-          if (Option.isNone(passId)) {
-            return yield* Effect.fail(
-              new ApiFailure({ message: "No active review pass configured." }),
-            );
-          }
-          // the review reads the latest text, so the draft is saved as a version first
-          const { version } = yield* files.promoteDraft(fileId);
-          const run = yield* ReviewRuns.use((runs) =>
-            runs.createRun({ fileId, versionId: version.id, reviewPassId: passId.value }),
-          ).pipe(
+          const run = yield* startReview(fileId).pipe(
             Effect.catchTags({
-              // the version was just saved
-              FileMissingError: Effect.die,
               ReviewRunActiveError: () =>
                 Effect.fail(new ApiConflict({ message: ALREADY_REVIEWING })),
+              ConfigMissingError: (error) =>
+                Effect.fail(new ApiFailure({ message: error.message })),
+              PassInvalidError: (error) => Effect.fail(new ApiFailure({ message: error.message })),
             }),
           );
           yield* RunDrivers.use((drivers) => drivers.wake({ runId: run.id, wsId }));

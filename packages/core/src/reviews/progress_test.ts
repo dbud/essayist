@@ -6,10 +6,10 @@ import {
   feedTraceEvent,
   initialProgress,
   progressFeed,
-  type ReviewPlan,
   type ReviewProgress,
 } from "./progress.ts";
 import type { TraceEvent } from "./trace/types.ts";
+import type { ReviewPlan } from "./types.ts";
 
 const plan: ReviewPlan = new Map([
   [

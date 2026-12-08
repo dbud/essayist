@@ -9,9 +9,7 @@ import { Schema } from "effect";
 import type { NodeRun } from "#/flow/runner.ts";
 
 import type { TraceEvent } from "./trace/types.ts";
-
-/** Maps each unit id to its graph node ids, in unit order. A unit ends with its last node. */
-export type ReviewPlan = ReadonlyMap<string, readonly string[]>;
+import type { ReviewPlan } from "./types.ts";
 
 // Node run statuses, plus the two states of a unit that hasn't ended.
 const UNIT_STATES = [

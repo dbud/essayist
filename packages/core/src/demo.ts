@@ -8,6 +8,7 @@ import { Files } from "./files/service.ts";
 import type { FileExistsError, FilePathError, FileTooLargeError } from "./files/types.ts";
 import { Marks } from "./marks/service.ts";
 import { ReviewRuns } from "./reviews/service.ts";
+import { NOTHING_TO_RUN } from "./reviews/types.ts";
 import type { WorkspaceId } from "./workspace/WorkspaceId.ts";
 
 /** The demo essay content, keyed by workspace path. Paragraphs are
@@ -107,6 +108,7 @@ export function seedDemoFiles(): Effect.Effect<
         fileId: file.id,
         versionId: version.id,
         reviewPassId: DEFAULT_REVIEW_PASS_ID,
+        compiled: NOTHING_TO_RUN,
       }),
     );
     const marks = yield* Marks;

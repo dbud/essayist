@@ -10,6 +10,7 @@ import { Marks } from "#/marks/service.ts";
 import { ReviewRunActiveError, ReviewRunMissingError, ReviewRuns } from "./service.ts";
 import { reviewedFile, runInWorkspace } from "./testing.ts";
 import { TraceEvents } from "./trace/service.ts";
+import { NOTHING_TO_RUN, type CompiledPass } from "./types.ts";
 
 const lease = (owner: string) => ({ owner, staleMs: 60_000 });
 
@@ -31,12 +32,46 @@ test("ReviewRuns -- createRun starts a running run that getRun reads back", asyn
   );
 });
 
+test("ReviewRuns.getCompiledPass -- reads back the graph and plan of a run, in step order", async () => {
+  await runInWorkspace(() =>
+    Effect.gen(function* () {
+      const { file, version, run } = yield* reviewedFile();
+      const runs = yield* ReviewRuns;
+      yield* runs.failRun(run.id, "done");
+      const compiled: CompiledPass = {
+        graph: { nodes: [{ id: "essay", kind: "source", dependsOn: [], config: {} }] },
+        plan: new Map([
+          ["synthesize", ["synthesize"]],
+          ["analyze", ["analyze.call", "analyze"]],
+        ]),
+      };
+
+      const started = yield* runs.createRun({
+        fileId: file.id,
+        versionId: version.id,
+        reviewPassId: "pass",
+        compiled,
+      });
+
+      const stored = yield* runs.getCompiledPass(started.id);
+      assertEquals(stored.graph, compiled.graph);
+      assertEquals([...stored.plan], [...compiled.plan]);
+      assertInstanceOf(yield* Effect.flip(runs.getCompiledPass("nope")), ReviewRunMissingError);
+    }),
+  );
+});
+
 test("ReviewRuns.createRun -- a version outside the workspace fails as missing", async () => {
   await runInWorkspace((other) =>
     Effect.gen(function* () {
       const { file, version, run } = yield* reviewedFile();
       yield* ReviewRuns.use((runs) => runs.failRun(run.id, "done"));
-      const input = { fileId: file.id, versionId: version.id, reviewPassId: "pass" };
+      const input = {
+        fileId: file.id,
+        versionId: version.id,
+        reviewPassId: "pass",
+        compiled: NOTHING_TO_RUN,
+      };
       const error = yield* Effect.flip(other(ReviewRuns.use((runs) => runs.createRun(input))));
       assertInstanceOf(error, FileMissingError);
       const unknown = { ...input, versionId: "nope" };
@@ -54,7 +89,12 @@ test("ReviewRuns.createRun -- refuses a second running run on a file, naming it"
       const { file, version, run } = yield* reviewedFile();
       const error = yield* Effect.flip(
         ReviewRuns.use((runs) =>
-          runs.createRun({ fileId: file.id, versionId: version.id, reviewPassId: "pass" }),
+          runs.createRun({
+            fileId: file.id,
+            versionId: version.id,
+            reviewPassId: "pass",
+            compiled: NOTHING_TO_RUN,
+          }),
         ),
       );
       assertInstanceOf(error, ReviewRunActiveError);
@@ -74,6 +114,7 @@ test("ReviewRuns.createRun -- another file, or the same file once settled, can s
         fileId: first.file.id,
         versionId: first.version.id,
         reviewPassId: "pass",
+        compiled: NOTHING_TO_RUN,
       });
       assertEquals(again.status, "running");
     }),
@@ -263,6 +304,7 @@ test("ReviewRuns.deleteRuns -- deletes the runs of a file, or of a single versio
         fileId: file.id,
         versionId: second,
         reviewPassId: "p",
+        compiled: NOTHING_TO_RUN,
       });
       yield* runs.completeRun(later.id, "ok");
       const elsewhere = yield* reviewedFile("b", "b.md");
@@ -293,6 +335,7 @@ test("ReviewRuns.deleteRuns -- a running run in scope refuses and deletes nothin
         fileId: file.id,
         versionId: second,
         reviewPassId: "p",
+        compiled: NOTHING_TO_RUN,
       });
 
       const error = yield* Effect.flip(runs.deleteRuns(file.id));

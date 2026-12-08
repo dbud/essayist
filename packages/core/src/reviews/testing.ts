@@ -14,6 +14,7 @@ import { Workspaces } from "#/workspace/service.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { ReviewRuns } from "./service.ts";
+import { NOTHING_TO_RUN } from "./types.ts";
 
 /** Every test database has this category, for the marks that name one. */
 export const GRAMMAR = new Category({
@@ -66,7 +67,12 @@ export const reviewedFile = (content = "hello world", path = "essay.md") =>
     );
     const run = yield* Effect.orDie(
       ReviewRuns.use((runs) =>
-        runs.createRun({ fileId: file.id, versionId: version.id, reviewPassId: "essay-review" }),
+        runs.createRun({
+          fileId: file.id,
+          versionId: version.id,
+          reviewPassId: "essay-review",
+          compiled: NOTHING_TO_RUN,
+        }),
       ),
     );
     return { file, version, run };

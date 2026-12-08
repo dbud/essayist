@@ -1,4 +1,11 @@
-import { Files, ReviewRuns, TraceEvents, WorkspaceId, Workspaces } from "@essayist/core";
+import {
+  NOTHING_TO_RUN,
+  Files,
+  ReviewRuns,
+  TraceEvents,
+  WorkspaceId,
+  Workspaces,
+} from "@essayist/core";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { Effect, Option } from "effect";
@@ -27,7 +34,12 @@ const startRun = (path: string) =>
         );
         return yield* Effect.orDie(
           ReviewRuns.use((runs) =>
-            runs.createRun({ fileId: file.id, versionId: version.id, reviewPassId: "none" }),
+            runs.createRun({
+              fileId: file.id,
+              versionId: version.id,
+              reviewPassId: "none",
+              compiled: NOTHING_TO_RUN,
+            }),
           ),
         );
       }).pipe(Effect.provideService(WorkspaceId, { wsId: workspace.id }));

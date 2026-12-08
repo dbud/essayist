@@ -8,7 +8,7 @@ import { Ids } from "#/idsRef.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { ReviewRunActiveError, ReviewRunMissingError, ReviewRuns } from "./service.ts";
-import { ReviewRun, ReviewRunStatus } from "./types.ts";
+import { ReviewRun, ReviewRunStatus, CompiledPass } from "./types.ts";
 
 export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<ReviewRuns> {
   const inWorkspace = (wsId: string) =>
@@ -24,17 +24,26 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
       fileId: Schema.String,
       versionId: Schema.String,
       reviewPassId: Schema.String,
+      compiled: Schema.fromJsonString(CompiledPass),
       startedAt: Schema.DateTimeUtcFromString,
     }),
     Result: ReviewRun,
-    execute: ({ wsId, runId, fileId, versionId, reviewPassId, startedAt }) =>
-      client`INSERT INTO review_runs (id, fileId, versionId, reviewPassId, status, startedAt)
-        SELECT ${runId}, ${fileId}, ${versionId}, ${reviewPassId}, 'running', ${startedAt}
+    execute: ({ wsId, runId, fileId, versionId, reviewPassId, compiled, startedAt }) =>
+      client`INSERT INTO review_runs (id, fileId, versionId, reviewPassId, compiled, status, startedAt)
+        SELECT ${runId}, ${fileId}, ${versionId}, ${reviewPassId}, ${compiled}, 'running',
+          ${startedAt}
         WHERE EXISTS (SELECT 1 FROM file_versions v JOIN files f ON f.id = v.fileId
           WHERE v.id = ${versionId} AND v.fileId = ${fileId}
             AND f.wsId = ${wsId} AND f.deletedAt IS NULL)
         ON CONFLICT DO NOTHING
         RETURNING *`,
+  });
+
+  const findCompiled = SqlSchema.findOne({
+    Request: Schema.Struct({ wsId: Schema.String, runId: Schema.String }),
+    Result: Schema.Struct({ compiled: Schema.fromJsonString(CompiledPass) }),
+    execute: ({ wsId, runId }) =>
+      client`SELECT compiled FROM review_runs WHERE id = ${runId} AND ${inWorkspace(wsId)}`,
   });
 
   const findRun = SqlSchema.findOne({
@@ -152,7 +161,19 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
       return yield* required(findRun({ wsId, runId }), missing(runId));
     });
 
-  const createRun = (input: { fileId: string; versionId: string; reviewPassId: string }) =>
+  const getCompiledPass = (runId: string) =>
+    Effect.gen(function* () {
+      const { wsId } = yield* WorkspaceId;
+      const { compiled } = yield* required(findCompiled({ wsId, runId }), missing(runId));
+      return compiled;
+    });
+
+  const createRun = (input: {
+    fileId: string;
+    versionId: string;
+    reviewPassId: string;
+    compiled: CompiledPass;
+  }) =>
     Effect.gen(function* () {
       const { wsId } = yield* WorkspaceId;
       const ids = yield* Ids;
@@ -243,6 +264,7 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
     ReviewRuns.of({
       createRun,
       getRun,
+      getCompiledPass,
       listRuns,
       completeRun,
       failRun,
