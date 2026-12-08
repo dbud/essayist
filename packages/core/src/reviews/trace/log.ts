@@ -89,7 +89,8 @@ function logCustom(nodeId: string, event: ReviewNodeEvent): Effect.Effect<void> 
     case "commit":
       return Effect.logDebug("commit", {
         node: nodeId,
-        attempts: event.attempts.length,
+        placed: event.placed.length,
+        rejected: event.rejected.length,
       });
     default:
       unreachable("logCustom: unknown node event type");

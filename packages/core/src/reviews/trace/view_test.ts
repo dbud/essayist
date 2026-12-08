@@ -250,7 +250,7 @@ test("groupTraceNodes -- attaches kind when a map is supplied", () => {
   assertEquals(nodes[1].kind, undefined);
 });
 
-test("groupTraceNodes -- commit events collect attempts", () => {
+test("groupTraceNodes -- commit events keep their placed and rejected marks", () => {
   const { nodes } = groupTraceNodes(
     trace([
       { type: "node_start", nodeId: "u.commit" },
@@ -259,27 +259,16 @@ test("groupTraceNodes -- commit events collect attempts", () => {
         nodeId: "u.commit",
         event: {
           type: "commit",
-          attempts: [
-            {
-              selectedText: "a",
-              comment: "tighten",
-              label: "grammar",
-              status: "placed",
-              markId: "m",
-            },
-            {
-              selectedText: "b",
-              comment: "cut",
-              label: "grammar",
-              status: "rejected",
-              reason: "no anchor",
-            },
-          ],
+          placed: [{ selectedText: "a", comment: "tighten", label: "grammar", markId: "m" }],
+          rejected: [{ selectedText: "b", comment: "cut", label: "grammar", reason: "no anchor" }],
         },
       },
     ]),
   );
   const commit = nodes[0].events[0];
   assertEquals(commit?.type, "commit");
-  assertEquals(commit?.type === "commit" ? commit.attempts.length : 0, 2);
+  assertEquals(
+    commit?.type === "commit" ? [commit.placed.length, commit.rejected.length] : [],
+    [1, 1],
+  );
 });

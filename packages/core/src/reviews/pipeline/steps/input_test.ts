@@ -20,7 +20,6 @@ test("composeRepairInput -- windows content around the hinted line", () => {
       comment: "fix this",
       label: "grammar",
       lineHint: 10,
-      status: "rejected",
       reason: "selected text not found",
     },
   ];
@@ -52,7 +51,6 @@ test("composeRepairInput -- attempts without a hint get the full essay", () => {
       selectedText: "nowhere to anchor",
       comment: "find it",
       label: "grammar",
-      status: "rejected",
       reason: "selected text not found",
     },
   ];

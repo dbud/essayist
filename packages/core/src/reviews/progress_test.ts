@@ -57,22 +57,18 @@ const committed = (nodeId: string, placed: number, rejected = 0): TraceEvent => 
   nodeId,
   event: {
     type: "commit",
-    attempts: [
-      ...Array.from({ length: placed }, () => ({
-        selectedText: "a",
-        comment: "c",
-        label: "grammar",
-        status: "placed" as const,
-        markId: "m",
-      })),
-      ...Array.from({ length: rejected }, () => ({
-        selectedText: "b",
-        comment: "c",
-        label: "grammar",
-        status: "rejected" as const,
-        reason: "selected text not found",
-      })),
-    ],
+    placed: Array.from({ length: placed }, () => ({
+      selectedText: "a",
+      comment: "c",
+      label: "grammar",
+      markId: "m",
+    })),
+    rejected: Array.from({ length: rejected }, () => ({
+      selectedText: "b",
+      comment: "c",
+      label: "grammar",
+      reason: "selected text not found",
+    })),
   },
 });
 

@@ -1,5 +1,4 @@
-import { partition } from "@std/collections";
-import { Effect, Schema } from "effect";
+import { Array as Arr, Effect, Result, Schema } from "effect";
 
 import type { FileMissingError } from "#/files/types.ts";
 import { artifactType } from "#/flow/artifact.ts";
@@ -28,23 +27,11 @@ export const MarkProposal = Schema.Struct({
 });
 export type MarkProposal = typeof MarkProposal.Type;
 
-export const PlacedMark = Schema.Struct({
-  ...MarkProposal.fields,
-  status: Schema.Literal("placed"),
-  markId: Schema.String,
-});
+export const PlacedMark = Schema.Struct({ ...MarkProposal.fields, markId: Schema.String });
 export type PlacedMark = typeof PlacedMark.Type;
 
-export const RejectedMark = Schema.Struct({
-  ...MarkProposal.fields,
-  status: Schema.Literal("rejected"),
-  reason: Schema.String,
-});
+export const RejectedMark = Schema.Struct({ ...MarkProposal.fields, reason: Schema.String });
 export type RejectedMark = typeof RejectedMark.Type;
-
-/** A proposal with its outcome. */
-export const MarkAttempt = Schema.Union([PlacedMark, RejectedMark]);
-export type MarkAttempt = typeof MarkAttempt.Type;
 
 export const MarkProposals = Schema.Struct({
   marks: Schema.Array(MarkProposal).annotate({
@@ -70,26 +57,28 @@ export const markArtifacts = {
 
 export const CommitEvent = Schema.Struct({
   type: Schema.Literal("commit"),
-  attempts: Schema.Array(MarkAttempt),
+  placed: Schema.Array(PlacedMark),
+  rejected: Schema.Array(RejectedMark),
 });
 export type CommitEvent = typeof CommitEvent.Type;
 
-/** An attempt per proposal, in order; a rejected one carries the reason for the repair round. */
+/** The proposals in order, each placed or rejected with the reason for the repair round. */
 export function placeMarks(
   proposals: readonly MarkProposal[],
   { pin, labels }: { readonly pin: ReviewPin; readonly labels: readonly string[] },
-): Effect.Effect<MarkAttempt[], FileMissingError, Marks | WorkspaceId> {
-  const reject = (proposal: MarkProposal, reason: string): MarkAttempt => ({
-    ...proposal,
-    status: "rejected",
-    reason,
-  });
+): Effect.Effect<
+  { readonly placed: PlacedMark[]; readonly rejected: RejectedMark[] },
+  FileMissingError,
+  Marks | WorkspaceId
+> {
+  const reject = (proposal: MarkProposal, reason: string) =>
+    Result.fail<RejectedMark>({ ...proposal, reason });
   return Effect.gen(function* () {
     const marks = yield* Marks;
-    return yield* Effect.forEach(proposals, (proposal) =>
+    const outcomes = yield* Effect.forEach(proposals, (proposal) =>
       labels.includes(proposal.label)
         ? marks.mark({ ...pin, ...proposal }).pipe(
-            Effect.map((mark): MarkAttempt => ({ ...proposal, status: "placed", markId: mark.id })),
+            Effect.map((mark) => Result.succeed<PlacedMark>({ ...proposal, markId: mark.id })),
             Effect.catchTag("MarkTextNotFoundError", (error) =>
               Effect.succeed(reject(proposal, error.message)),
             ),
@@ -101,6 +90,8 @@ export function placeMarks(
             ),
           ),
     );
+    const [placed, rejected] = Arr.partition(outcomes, (outcome) => outcome);
+    return { placed, rejected };
   });
 }
 
@@ -112,15 +103,11 @@ export const marksCommitStep = step<CommitEvent>()({
     Effect.gen(function* () {
       const proposed = yield* inputs.of(markArtifacts.proposed);
       if (proposed.length === 0) return skip("nothing proposed");
-      const attempts = yield* placeMarks(
+      const { placed, rejected } = yield* placeMarks(
         proposed.flatMap(({ marks }) => marks),
         { pin, labels: fields.labels },
       );
-      yield* emit({ type: "commit", attempts });
-      const [placed, rejected] = partition(
-        attempts,
-        (attempt): attempt is PlacedMark => attempt.status === "placed",
-      );
+      yield* emit({ type: "commit", placed, rejected });
       return [
         yield* artifact(markArtifacts.placed, placed),
         yield* artifact(markArtifacts.rejected, rejected),

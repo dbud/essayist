@@ -170,14 +170,15 @@ test("a progress stream sends a snapshot of the stored trace and none of its tex
         nodeId: "mechanics.apply",
         event: {
           type: "commit",
-          attempts: [
-            { selectedText: "a", comment: "c", label: "grammar", status: "placed", markId: "m1" },
-            { selectedText: "b", comment: "c", label: "grammar", status: "placed", markId: "m2" },
+          placed: [
+            { selectedText: "a", comment: "c", label: "grammar", markId: "m1" },
+            { selectedText: "b", comment: "c", label: "grammar", markId: "m2" },
+          ],
+          rejected: [
             {
               selectedText: "x",
               comment: "c",
               label: "grammar",
-              status: "rejected",
               reason: "selected text not found",
             },
           ],

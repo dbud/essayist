@@ -54,7 +54,7 @@ export function applyTraceEvent(
 ): ReviewProgress {
   if (event.type === "custom") {
     if (event.event.type !== "commit") return progress;
-    const placed = event.event.attempts.filter((attempt) => attempt.status === "placed").length;
+    const placed = event.event.placed.length;
     if (placed === 0) return progress;
     return { ...progress, marksPlaced: progress.marksPlaced + placed };
   }

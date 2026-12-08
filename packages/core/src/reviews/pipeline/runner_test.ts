@@ -225,9 +225,8 @@ test("resumeReviewRun -- completes a pass with marks, summary, and a per-node tr
     synthesize: ["node_start", "prompt", "model_call", "output", "node_end"],
   });
   const applied = appliedEvents(trace);
-  assertEquals(applied[0].attempts.length, 1);
-  assertEquals(applied[0].attempts[0].status, "placed");
-  assertEquals(applied[1].attempts.length, 0);
+  assertEquals([applied[0].placed.length, applied[0].rejected.length], [1, 0]);
+  assertEquals([applied[1].placed.length, applied[1].rejected.length], [0, 0]);
   assertEquals(inputs.length, 3);
   assertEquals(inputs[1].includes("Thesis: Drafts are raw material."), true);
 });
@@ -272,8 +271,8 @@ test("resumeReviewRun -- a repair round re-quotes the failed spans", async () =>
     summary: ["node_start", "prompt", "model_call", "output", "node_end"],
   });
   const applied = appliedEvents(trace);
-  assertEquals(applied[0].attempts[0].status, "rejected");
-  assertEquals(applied[1].attempts[0].status, "placed");
+  assertEquals([applied[0].placed.length, applied[0].rejected.length], [0, 1]);
+  assertEquals([applied[1].placed.length, applied[1].rejected.length], [1, 0]);
   // The repair prompt quotes the failed span and its surroundings.
   assertEquals(inputs[1].includes('Attempted span: "ghost span"'), true);
   const marks = await viaRuns(fixture, env, (deps) => deps.marks.ofRun(run.id));
@@ -312,7 +311,7 @@ test("resumeReviewRun -- a zero budget keeps failed marks with no repair nodes",
     "summary",
   ]);
   const applied = appliedEvents(trace);
-  assertEquals(applied[0].attempts[0].status, "rejected");
+  assertEquals([applied[0].placed.length, applied[0].rejected.length], [0, 1]);
   const marks = await viaRuns(fixture, env, (deps) => deps.marks.ofRun(run.id));
   assertEquals(marks, []);
 });

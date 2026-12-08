@@ -31,21 +31,23 @@ test("placeMarks -- places marks on the reviewed version, with their label", asy
       const pin = yield* pinOn("hello brave world");
       yield* Files.use((files) => files.writeAt("essay.md", "a newer version"));
 
-      const attempts = yield* placeMarks(
+      const outcome = yield* placeMarks(
         [{ selectedText: "brave", comment: "Adjective earns its place.", label: "grammar" }],
         { pin, labels: LABELS },
       );
 
       const [mark] = yield* Marks.use((marks) => marks.ofRun(pin.runId));
-      assertEquals(attempts, [
-        {
-          selectedText: "brave",
-          comment: "Adjective earns its place.",
-          label: "grammar",
-          status: "placed",
-          markId: mark.id,
-        },
-      ]);
+      assertEquals(outcome, {
+        placed: [
+          {
+            selectedText: "brave",
+            comment: "Adjective earns its place.",
+            label: "grammar",
+            markId: mark.id,
+          },
+        ],
+        rejected: [],
+      });
       assertEquals([mark.offset, mark.label], [6, "grammar"]);
     }),
   );
@@ -55,11 +57,12 @@ test("placeMarks -- text that is not found keeps its reason", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
-      const attempts = yield* placeMarks(
+      const { placed, rejected } = yield* placeMarks(
         [{ selectedText: "brave", comment: "ghost span", label: "grammar" }],
         { pin, labels: LABELS },
       );
-      assertObjectMatch(attempts[0], { status: "rejected", reason: "selected text not found" });
+      assertEquals(placed, []);
+      assertObjectMatch(rejected[0], { reason: "selected text not found" });
     }),
   );
 });
@@ -68,12 +71,11 @@ test("placeMarks -- rejects labels outside those of the step", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
-      const attempts = yield* placeMarks(
+      const { rejected } = yield* placeMarks(
         [{ selectedText: "hello", comment: "wrong label", label: "tone" }],
         { pin, labels: LABELS },
       );
-      assertObjectMatch(attempts[0], {
-        status: "rejected",
+      assertObjectMatch(rejected[0], {
         reason: 'label "tone" is not allowed; use one of: grammar',
       });
       assertEquals(yield* Marks.use((marks) => marks.ofRun(pin.runId)), []);
@@ -145,8 +147,8 @@ test("marksCommitStep -- writes the placed and the rejected marks, each as a lis
         ],
       );
       assertEquals(
-        events.map((event) => event.attempts.map((attempt) => attempt.status)),
-        [["placed", "rejected"]],
+        events.map((event) => [event.placed.length, event.rejected.length]),
+        [[1, 1]],
       );
     }),
   );
