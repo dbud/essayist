@@ -158,10 +158,10 @@ export const marksOutput = outputType<MarksFields>()({
   schema: MarkProposals,
   commit: marksCommitStep,
   check: ({ labels }, pass) => {
-    const unknown = labels.filter((label) => !Object.hasOwn(pass.labels ?? {}, label));
+    const unknown = labels.filter((label) => !Object.hasOwn(pass.labels, label));
     return unknown.length > 0 ? [`unknown labels: ${unknown.join(", ")}`] : [];
   },
   bindings: ({ labels }, pass) => ({
-    labels: constant(labels.map((label) => `- ${label}: ${pass.labels?.[label] ?? ""}`).join("\n")),
+    labels: constant(labels.map((label) => `- ${label}: ${pass.labels[label] ?? ""}`).join("\n")),
   }),
 });

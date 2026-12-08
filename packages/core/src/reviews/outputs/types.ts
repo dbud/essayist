@@ -2,8 +2,13 @@ import { Schema } from "effect";
 
 import type { Step } from "#/flow/step.ts";
 import { toJsonSchema } from "#/json_schema.ts";
-import type { PassDocument } from "#/reviews/pass/document.ts";
 import type { Bindings } from "#/reviews/pipeline/bindings.ts";
+
+/** Settings of the pass for its output types. */
+export interface PassContext {
+  /** Descriptions by label. */
+  readonly labels: Readonly<Record<string, string>>;
+}
 
 export interface OutputType<F = unknown> {
   /** Schema of the model output. */
@@ -15,9 +20,9 @@ export interface OutputType<F = unknown> {
    * `<type>.rejected`, which go to repair rounds. */
   readonly commit?: Step<F, unknown, unknown>;
   /** Problems with the fields, given the pass. */
-  check?(fields: F, pass: PassDocument): readonly string[];
+  check?(fields: F, pass: PassContext): readonly string[];
   /** Bindings of the type for the templates of its steps. */
-  bindings?(fields: F, pass: PassDocument): Bindings;
+  bindings?(fields: F, pass: PassContext): Bindings;
 }
 
 /** Curried so the fields type can be given while the exact type of the rest is kept, for the

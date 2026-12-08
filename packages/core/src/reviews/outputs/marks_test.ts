@@ -8,7 +8,6 @@ import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { inputsOf } from "#/flow/inputs.ts";
 import { isSkipped, skip } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
-import type { PassDocument } from "#/reviews/pass/document.ts";
 import { constant } from "#/reviews/pipeline/bindings.ts";
 import { ReviewPin } from "#/reviews/pipeline/pin.ts";
 import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
@@ -21,7 +20,7 @@ import {
   marksOutput,
   placeMarks,
 } from "./marks.ts";
-import { fieldsOf } from "./types.ts";
+import { fieldsOf, type PassContext } from "./types.ts";
 
 /** The pin of a file under review. */
 const pinOn = (content: string) =>
@@ -225,12 +224,8 @@ test("marksCommitStep -- skips when the node before it wrote no proposals", asyn
   );
 });
 
-const pass: PassDocument = {
-  name: "Pass",
-  models: ["m/a"],
-  result: "summary",
+const pass: PassContext = {
   labels: { grammar: "Grammar, mechanics, usage", tone: "Voice and register" },
-  steps: {},
 };
 
 const decodeFields = Schema.decodeUnknownExit(fieldsOf(marksOutput));

@@ -3,7 +3,7 @@ import { Array as Arr, Exit, Result, Schema } from "effect";
 import { describeCause } from "#/errors.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
 import { builtInOutputs } from "#/reviews/outputs/builtins.ts";
-import { fieldsOf, type OutputType } from "#/reviews/outputs/types.ts";
+import { fieldsOf, type OutputType, type PassContext } from "#/reviews/outputs/types.ts";
 import { type Binding, type Bindings, local, upstream } from "#/reviews/pipeline/bindings.ts";
 import { templateRefs } from "#/text/template.ts";
 
@@ -106,9 +106,10 @@ function checkStep(
   if (!STEP_ID.test(id)) problems.push("the id is not a name");
   if (Object.hasOwn(RUN_BINDINGS, id)) problems.push(`"${id}" is the name of a run input`);
 
+  const context: PassContext = { labels: document.labels ?? {} };
   const typed = typeStep(step, types);
   if (Result.isFailure(typed)) problems.push(...typed.failure);
-  else problems.push(...(typed.success.output.check?.(typed.success.fields, document) ?? []));
+  else problems.push(...(typed.success.output.check?.(typed.success.fields, context) ?? []));
   if (
     step.repair !== undefined &&
     Result.isSuccess(typed) &&
@@ -118,7 +119,7 @@ function checkStep(
   }
 
   const typeBindings = Result.isSuccess(typed)
-    ? (typed.success.output.bindings?.(typed.success.fields, document) ?? {})
+    ? (typed.success.output.bindings?.(typed.success.fields, context) ?? {})
     : {};
   const base = baseBindings(earlier);
   problems.push(...clashes(base, typeBindings));
