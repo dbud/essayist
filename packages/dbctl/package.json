@@ -9,7 +9,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "fmt": "oxfmt . && pnpm -w fmt:comments",
-    "dbctl": "node --env-file=../../.env dbctl.ts",
+    "dbctl": "node --env-file=../../.env run.ts",
     "lint": "oxlint ."
   },
   "dependencies": {
@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
-    "@types/node": "catalog:"
+    "@types/node": "catalog:",
+    "vite": "catalog:"
   }
 }

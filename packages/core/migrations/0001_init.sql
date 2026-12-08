@@ -86,6 +86,8 @@ CREATE TABLE categories (
 CREATE TABLE review_passes (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
+  -- the pass as YAML
+  document TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 0 CHECK (active IN (0, 1))
 ) STRICT;
 

@@ -27,4 +27,6 @@ export class Category extends Model.Class<Category>("Category")({
 export class ReviewPass extends Model.Class<ReviewPass>("ReviewPass")({
   id: Schema.String,
   name: Schema.String,
+  /** The pass as YAML. */
+  document: Schema.String,
 }) {}

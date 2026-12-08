@@ -1,0 +1,168 @@
+name: Essay review
+models: [~recursive/flint-latest:free]
+
+system: >
+  You are an experienced editor and writing teacher. You review the user's
+  literary work and leave constructive, specific annotations. You never rewrite
+  the work; you only read and judge it.
+
+result: synthesize
+
+labels:
+  grammar: Grammar, mechanics, usage
+  structure: Organization and flow
+  thesis: Thesis and argument clarity
+  evidence: Evidence and support
+  tone: Voice, tone, and register
+
+types:
+  analysis:
+    type: object
+    required: [claims, outline, strengths, risks]
+    properties:
+      thesis:
+        type: string
+        description: The argument the essay makes, in one or two sentences.
+      audience:
+        type: string
+        description: Who the essay is written for, and what it assumes they know.
+      claims:
+        type: array
+        items: { type: string }
+        description: The main assertions of the essay, in the order it makes them.
+      outline:
+        type: array
+        description: The sections of the essay, in order.
+        items:
+          type: object
+          required: [first_line, last_line, gist]
+          properties:
+            first_line: { type: integer, description: Line number where the section starts. }
+            last_line:
+              type: integer
+              description: >
+                Line number where the section ends, before the next begins. The
+                last section ends on the final line of the essay.
+            gist: { type: string, description: One sentence on what the section does. }
+      strengths:
+        type: array
+        items: { type: string }
+        description: What the essay does well, with a reference to where.
+      risks:
+        type: array
+        items: { type: string }
+        description: Where a skeptical reader may push back, and why.
+    examples:
+      - thesis: A first draft is raw material, not a finished essay.
+        claims: [The value of a draft is that it can be honest.]
+        outline: [{ first_line: 3, last_line: 11, gist: Drafts are raw material. }]
+        strengths: [The opening metaphor carries the whole argument.]
+        risks: [The ending restates the opening rather than closing it.]
+
+steps:
+  analyze:
+    prompt: |
+      Read the essay carefully. Describe the piece as its ideal reader would
+      experience it: restate the thesis in your own words, name the intended
+      audience, list the main claims in the order they are made, sketch a
+      paragraph map keyed by line numbers, and note where the writing is strong
+      and where a skeptical reader is likely to resist. Ground every observation
+      in the text.
+
+      ## Essay (numbered lines)
+      {{essay}}
+    output: analysis
+
+  mechanics:
+    prompt:
+      - >
+        Scan the essay line by line for mechanical faults: grammar, spelling,
+        punctuation, usage, and agreement. Flag only defects a careful copy editor
+        would mark. For each, quote the exact span and say briefly what is wrong
+        and how to fix it. Do not comment on style, argument, or organization.
+      - &mark-rules >
+        Every mark must quote the exact text from the numbered essay content. Use
+        the allowed labels only. Comments are one or two sentences, specific and
+        actionable. Place every mark you can defend; do not pad, and do not repeat
+        an issue listed under a different aspect.
+      - |
+        ## Allowed labels
+        {{labels}}
+      - |
+        ## Essay (numbered lines)
+        {{essay}}
+    output: marks
+    labels: [grammar]
+    repair: &repair
+      prompt:
+        - >
+          These marks were rejected, each for the reason given. Return corrected
+          marks for these only. Quote the text exactly as it appears in the lines
+          given with each mark, and use the allowed labels only.
+        - |
+          ## Allowed labels
+          {{labels}}
+        - |
+          ## Rejected marks
+          {{rejected}}
+
+  structure:
+    prompt:
+      - >
+        Assess how the essay is organized: paragraph order, transitions,
+        sectioning, and pacing. Flag places where the reader loses the thread,
+        where two paragraphs should merge or split, or where material sits in the
+        wrong order. Quote the span that shows the problem and say what to do
+        about it. Do not comment on grammar or word choice.
+      - *mark-rules
+      - |
+        ## Allowed labels
+        {{labels}}
+      - |
+        ## Analysis
+        {{analyze}}
+      - |
+        ## Essay (numbered lines)
+        {{essay}}
+    output: marks
+    labels: [structure]
+    repair: *repair
+
+  argument:
+    prompt:
+      - >
+        First restate the argument of the essay in its strongest form. Then find
+        where a skeptical reader would not yet be persuaded: unsupported claims,
+        weak or missing evidence, overreaching generalizations, and places where
+        the body drifts from the thesis. Quote the exact span and explain the
+        objection a skeptical reader would raise.
+      - *mark-rules
+      - |
+        ## Allowed labels
+        {{labels}}
+      - |
+        ## Analysis
+        {{analyze}}
+      - |
+        ## Essay (numbered lines)
+        {{essay}}
+    output: marks
+    labels: [thesis, evidence]
+    repair: *repair
+
+  synthesize:
+    prompt:
+      - >
+        Write a short review summary for the writer. Lead with the one or two
+        changes that matter most, then group the remaining marks by severity. Stay
+        grounded in the marks provided; do not invent issues that have no mark.
+      - |
+        ## Mechanics marks
+        {{mechanics}}
+      - |
+        ## Structure marks
+        {{structure}}
+      - |
+        ## Argument marks
+        {{argument}}
+    output: summary

@@ -16,7 +16,7 @@ const run = <A, E>(program: Effect.Effect<A, E, ReviewConfig>) =>
 const missing = <A, R>(lookup: Effect.Effect<A, ConfigMissingError, R>) =>
   Effect.map(Effect.flip(lookup), (error) => error.what);
 
-const pass = (id: string, name = "Pass") => new ReviewPass({ id, name });
+const pass = (id: string, name = "Pass") => new ReviewPass({ id, name, document: `name: ${name}` });
 
 test("ReviewConfig -- saves, reads back, replaces and deletes each kind", async () => {
   await run(
