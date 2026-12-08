@@ -9,7 +9,7 @@ import { Schema, SchemaAST } from "effect";
 type Ast = SchemaAST.AST;
 type Annotations = Schema.Annotations.Documentation<Schema.Json>;
 
-function annotationsOf(ast: Ast): Annotations {
+export function annotationsOf(ast: Ast): Annotations {
   // Annotations sit on the last check (`Schema.Int.annotate`) or on the node (schemas translated
   // from JSON Schema). Those on the check win.
   return { ...ast.annotations, ...ast.checks?.at(-1)?.annotations };
