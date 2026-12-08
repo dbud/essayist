@@ -1,13 +1,13 @@
-import type { FlowGraph, FlowNodeOf, NodeKind } from "#/flow/types.ts";
+import type { FlowGraph, FlowNode } from "#/flow/graph.ts";
 
-import type { ReviewTypes } from "./registry.ts";
+import type { ReviewStepKind } from "./steps.ts";
 
-/** Agentflow shape per review node kind. */
-const SHAPES: Record<NodeKind<ReviewTypes>, string> = {
+/** Stored graphs can hold kinds that no longer exist; a missing kind falls back to `task`. */
+const SHAPES: Readonly<Record<string, string>> = {
   source: "input",
   "mark.apply": "action",
   "mark.collect": "input",
-};
+} satisfies Record<ReviewStepKind, string>;
 
 /** Agentflow node ids accept word characters only; real ids go to labels. */
 function safeId(id: string): string {
@@ -19,11 +19,11 @@ function safeLabel(label: string): string {
   return label.replace(/"/g, "'");
 }
 
-function declare(node: FlowNodeOf<ReviewTypes>): string {
+function declare(node: FlowNode): string {
   const id = safeId(node.id);
   const label = safeLabel(node.id);
   const box = id === label ? id : `${id}["${label}"]`;
-  return `${box}@{ shape: ${SHAPES[node.kind]} }`;
+  return `${box}@{ shape: ${SHAPES[node.kind] ?? "task"} }`;
 }
 
 /** Derived mark node ids start with "<unitId>."; other ids are bare unit
@@ -35,15 +35,14 @@ function unitIdOf(id: string): string {
 
 /**
  * An agentflow-beta definition of a built review graph: the source in a global block, multi-node
- * units in flow containers (single-node units stay bare), dependsOn as sequence edges, and repair
- * gates labeling their outgoing edges. Label = the real node id, so sanitized ids stay parseable
- * while the boxes read exactly like the graph.
+ * units in flow containers (single-node units stay bare), and dependsOn as sequence edges. Label =
+ * the real node id, so sanitized ids stay parseable while the boxes read exactly like the graph.
  */
-export function agentflowDefinition(graph: FlowGraph<ReviewTypes>): string {
+export function agentflowDefinition(graph: FlowGraph): string {
   const lines: string[] = ["agentflow-beta TB"];
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const containers = new Map<string, FlowNodeOf<ReviewTypes>[]>();
-  const sources: FlowNodeOf<ReviewTypes>[] = [];
+  const containers = new Map<string, FlowNode[]>();
+  const sources: FlowNode[] = [];
 
   for (const node of graph.nodes) {
     if (node.kind === "source") {

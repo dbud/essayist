@@ -10,4 +10,6 @@ export const reviewSteps = {
   "mark.collect": forwardStep,
 };
 
+export type ReviewStepKind = keyof typeof reviewSteps;
+
 export type ReviewServices = ServicesOf<typeof reviewSteps>;

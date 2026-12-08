@@ -6,7 +6,7 @@
 
 import { Schema } from "effect";
 
-import type { NodeRun } from "#/flow/types.ts";
+import type { NodeRun } from "#/flow/runner.ts";
 
 import type { TraceEvent } from "./trace/types.ts";
 
@@ -23,7 +23,7 @@ const UNIT_STATES = [
 ] as const satisfies readonly ("pending" | "running" | NodeRun["status"])[];
 
 const UnitState = Schema.Literals(UNIT_STATES);
-type UnitState = Schema.Schema.Type<typeof UnitState>;
+type UnitState = typeof UnitState.Type;
 
 export const ReviewProgress = Schema.Struct({
   units: Schema.Array(Schema.Struct({ id: Schema.String, state: UnitState })),
