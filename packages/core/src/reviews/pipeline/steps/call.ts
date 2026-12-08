@@ -1,11 +1,16 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 
+import { type Artifact, artifactType } from "#/flow/artifact.ts";
+import type { Inputs } from "#/flow/inputs.ts";
+import { step } from "#/flow/step.ts";
+import { fromJsonSchema } from "#/json_schema.ts";
 import {
   type ModelCallError,
   ModelCallRecord,
   ModelClient,
   type StructuredParseError,
 } from "#/model/service.ts";
+import { renderTemplate, TemplateError } from "#/text/template.ts";
 
 /** `callStructured` delivers them in order and ends with `output`. */
 export const CallEvent = Schema.Union([
@@ -66,4 +71,52 @@ export function callStructured<T extends Schema.Codec<unknown, Schema.Json>>(
     yield* options.onEvent({ type: "output", output: encoded });
     return output;
   });
+}
+
+export class PromptRenderError extends Schema.TaggedError<PromptRenderError>()(
+  "PromptRenderError",
+  { errors: Schema.Array(TemplateError) },
+) {
+  override get message() {
+    return this.errors.map((error) => error.message).join("; ");
+  }
+}
+
+/** Renders `system` and the blocks of `prompt`, calls the model, and writes the output as
+ * `writes`. */
+export const callStep = step<CallEvent>()({
+  config: CallConfig,
+  run: (config, { inputs, artifact, emit }) =>
+    Effect.gen(function* () {
+      const schema = yield* Effect.fromResult(fromJsonSchema(config.schema));
+      const input = yield* Effect.fromResult(renderPrompt(config, inputs));
+      const output = yield* callStructured({
+        onEvent: emit,
+        input,
+        models: config.models,
+        schema,
+      });
+      return [yield* artifact(artifactType(config.writes, schema), output)];
+    }),
+});
+
+function renderPrompt(
+  { system, prompt, constants }: CallConfig,
+  inputs: Inputs,
+): Result.Result<string, PromptRenderError> {
+  const lookup = (name: string): Option.Option<unknown> =>
+    Object.hasOwn(constants, name) ? Option.some(constants[name]) : valueOf(inputs.from(name));
+  const template = [system, ...prompt].filter((block) => block !== "").join("\n\n");
+  return renderTemplate(template, lookup).pipe(
+    Result.mapError((errors) => new PromptRenderError({ errors })),
+  );
+}
+
+/** The data of a single artifact. Several artifacts give a list of their data, flattened when
+ * each holds a list. */
+function valueOf(artifacts: readonly Artifact[]): Option.Option<unknown> {
+  if (artifacts.length === 0) return Option.none();
+  if (artifacts.length === 1) return Option.some(artifacts[0].data);
+  const data = artifacts.map((artifact) => artifact.data);
+  return Option.some(data.every(Array.isArray) ? data.flat() : data);
 }
