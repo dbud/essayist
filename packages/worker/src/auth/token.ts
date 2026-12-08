@@ -5,20 +5,23 @@
 import { AuthStore, type SessionTokens } from "@essayist/core";
 import { Clock, Effect, Option, Schema } from "effect";
 
-/** Google's token endpoint rejected a refresh. */
+/** `status` and the response body as `cause` when the endpoint rejected the refresh; otherwise the
+ * failure of the request or of decoding the response. */
 export class TokenRefreshError extends Schema.TaggedError<TokenRefreshError>()(
   "TokenRefreshError",
-  { cause: Schema.Defect() },
+  { status: Schema.optionalKey(Schema.Number), cause: Schema.Defect() },
 ) {
   override get message() {
-    return "the Google token refresh failed";
+    return this.status === undefined
+      ? "the Google token refresh failed"
+      : `the Google token refresh failed with status ${this.status}`;
   }
 }
 
 /** Google reports the grant as permanently dead (400 invalid_grant). */
 export class GrantRevokedError extends Schema.TaggedError<GrantRevokedError>()(
   "GrantRevokedError",
-  { cause: Schema.Defect() },
+  { body: Schema.String },
 ) {
   override get message() {
     return "the Google refresh grant was revoked or expired";
@@ -37,45 +40,45 @@ const TokenResponse = Schema.Struct({
   refresh_token: Schema.optional(Schema.NonEmptyString),
 });
 
-// Thrown inside tryPromise; the catch inspects it to re-tag revoked grants.
-class EndpointRejection extends Error {
-  readonly revoked: boolean;
-  constructor(status: number, body: string) {
-    super(`token refresh failed: ${status} ${body}`);
-    this.revoked = body.includes("invalid_grant");
-  }
-}
-
 function refreshRequest(
   clientId: string,
   clientSecret: string,
   refreshToken: string,
 ): Effect.Effect<typeof TokenResponse.Type, TokenRefreshError | GrantRevokedError> {
-  return Effect.tryPromise({
-    try: async () => {
-      const body = new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        refresh_token: refreshToken,
-        grant_type: "refresh_token",
-      });
-      const response = await fetch(TOKEN_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body,
-      });
-      if (!response.ok) {
-        throw new EndpointRejection(response.status, await response.text().catch(() => ""));
-      }
-      return Schema.decodeSync(TokenResponse)(await response.json());
-    },
-    catch: (cause) =>
-      cause instanceof EndpointRejection && cause.revoked
-        ? new GrantRevokedError({ cause })
-        : new TokenRefreshError({ cause }),
+  return Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: () =>
+        fetch(TOKEN_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            client_id: clientId,
+            client_secret: clientSecret,
+            refresh_token: refreshToken,
+            grant_type: "refresh_token",
+          }),
+        }),
+      catch: (cause) => new TokenRefreshError({ cause }),
+    });
+    if (!response.ok) {
+      const body = yield* Effect.promise(() => response.text().catch(() => ""));
+      return yield* body.includes("invalid_grant")
+        ? Effect.fail(new GrantRevokedError({ body }))
+        : Effect.fail(new TokenRefreshError({ status: response.status, cause: body }));
+    }
+    const json = yield* Effect.tryPromise({
+      try: () => response.json(),
+      catch: (cause) => new TokenRefreshError({ cause }),
+    });
+    return yield* Schema.decodeUnknownEffect(TokenResponse)(json).pipe(
+      Effect.mapError((cause) => new TokenRefreshError({ cause })),
+    );
   }).pipe(
-    Effect.tapError((err) =>
-      Effect.logError("google token refresh rejected", { cause: String(err.cause) }),
+    Effect.tapError((error) =>
+      Effect.logError("google token refresh rejected", {
+        error: error.message,
+        detail: error._tag === "GrantRevokedError" ? error.body : String(error.cause),
+      }),
     ),
   );
 }
