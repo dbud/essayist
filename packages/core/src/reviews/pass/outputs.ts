@@ -1,11 +1,11 @@
 import { Schema } from "effect";
 
 import { toJsonSchema } from "#/json_schema.ts";
+import { type Bindings, constant } from "#/reviews/pipeline/bindings.ts";
 import { MarksFields, MarkProposals } from "#/reviews/pipeline/steps/marks.ts";
 import { Summary } from "#/reviews/pipeline/summary.ts";
 
 import type { PassDocument } from "./document.ts";
-import { constant, type Scope } from "./scope.ts";
 
 export interface OutputType<F = unknown> {
   /** Schema of the model output. */
@@ -17,7 +17,7 @@ export interface OutputType<F = unknown> {
   /** Problems with the fields, given the pass. */
   check?(fields: F, pass: PassDocument): readonly string[];
   /** Bindings of the type for the templates of its steps. */
-  scope?(fields: F, pass: PassDocument): Scope;
+  bindings?(fields: F, pass: PassDocument): Bindings;
   /** A commit node of kind `<type>.commit` after the model call. It writes the accepted items as
    * `<type>` and the rejected ones as `<type>.rejected`, which go to repair rounds. */
   readonly commits?: boolean;
@@ -36,7 +36,7 @@ export const marks = outputType({
     const unknown = labels.filter((label) => !Object.hasOwn(pass.labels ?? {}, label));
     return unknown.length > 0 ? [`unknown labels: ${unknown.join(", ")}`] : [];
   },
-  scope: ({ labels }, pass) => ({
+  bindings: ({ labels }, pass) => ({
     labels: constant(labels.map((label) => `- ${label}: ${pass.labels?.[label] ?? ""}`).join("\n")),
   }),
   commits: true,

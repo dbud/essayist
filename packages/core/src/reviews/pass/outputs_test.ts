@@ -2,9 +2,10 @@ import { assert, assertEquals } from "@std/assert";
 import { Exit, Schema } from "effect";
 import { test } from "vitest";
 
+import { constant } from "#/reviews/pipeline/bindings.ts";
+
 import type { PassDocument } from "./document.ts";
 import { marks } from "./outputs.ts";
-import { constant } from "./scope.ts";
 
 const pass: PassDocument = {
   name: "Pass",
@@ -29,7 +30,7 @@ test("marks -- reports labels missing from the pass", () => {
 });
 
 test("marks -- gives the prompt its labels with their descriptions", () => {
-  assertEquals(marks.scope?.({ labels: ["tone", "grammar"] }, pass), {
+  assertEquals(marks.bindings?.({ labels: ["tone", "grammar"] }, pass), {
     labels: constant("- tone: Voice and register\n- grammar: Grammar, mechanics, usage"),
   });
 });

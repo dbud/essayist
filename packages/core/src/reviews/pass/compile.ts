@@ -97,7 +97,7 @@ function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPi
 }
 
 function callConfigBase(
-  { step, output, scope }: CheckedStep,
+  { step, output, bindings }: CheckedStep,
   document: PassDocument,
 ): Omit<CallConfig, "prompt" | "writes"> {
   return {
@@ -105,7 +105,7 @@ function callConfigBase(
     models: step.models ?? document.models,
     schema: output.jsonSchema,
     constants: Object.fromEntries(
-      Object.entries(scope).flatMap(([name, binding]) =>
+      Object.entries(bindings).flatMap(([name, binding]) =>
         binding.kind === "constant" ? [[name, binding.value]] : [],
       ),
     ),

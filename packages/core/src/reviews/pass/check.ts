@@ -2,18 +2,24 @@ import { Array as Arr, Exit, Result, Schema } from "effect";
 
 import { describeCause } from "#/errors.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
+import { type Bindings, local, upstream } from "#/reviews/pipeline/bindings.ts";
 import { templateRefs } from "#/text/template.ts";
 
-import { type PassDocument, PassInvalidError, type PassStep, extraFields } from "./document.ts";
+import {
+  ESSAY,
+  extraFields,
+  type PassDocument,
+  PassInvalidError,
+  type PassStep,
+} from "./document.ts";
 import { builtInOutputs, type OutputType } from "./outputs.ts";
-import { REPAIR_SCOPE, RUN_SCOPE, type Scope, upstream } from "./scope.ts";
 
 export interface CheckedStep {
   readonly id: string;
   readonly step: PassStep;
   readonly output: OutputType;
   readonly fields: unknown;
-  readonly scope: Scope;
+  readonly bindings: Bindings;
   /** Nodes of the referenced inputs, in order of first reference. */
   readonly inputs: readonly string[];
   /** Nodes of the inputs of the repair prompt. */
@@ -32,6 +38,14 @@ interface TypedStep {
 
 /** Letters, digits, `_` and `-`, without dots, so `{{id.field}}` reads one way only. */
 const STEP_ID = /^[A-Za-z_][\w-]*$/;
+
+/** Bindings for every template of every step. */
+const RUN_BINDINGS: Bindings = { [ESSAY]: upstream(ESSAY) };
+
+/** Bindings of a repair prompt, beside those of its step. */
+function repairBindings(output: string): Bindings {
+  return { rejected: local(`${output}.rejected`) };
+}
 
 /** Fails with every problem in the pass. */
 export function checkPass(document: PassDocument): Result.Result<CheckedPass, PassInvalidError> {
@@ -76,7 +90,7 @@ function checkStep(
 ): Result.Result<CheckedStep, readonly string[]> {
   const problems: string[] = [];
   if (!STEP_ID.test(id)) problems.push("the id is not a name");
-  if (Object.hasOwn(RUN_SCOPE, id)) problems.push(`"${id}" is the name of a run input`);
+  if (Object.hasOwn(RUN_BINDINGS, id)) problems.push(`"${id}" is the name of a run input`);
 
   const typed = typeStep(step, types);
   if (Result.isFailure(typed)) problems.push(...typed.failure);
@@ -85,18 +99,21 @@ function checkStep(
     problems.push(`repair: output type "${step.output}" has no commit`);
   }
 
-  const typeScope = Result.isSuccess(typed)
-    ? (typed.success.output.scope?.(typed.success.fields, document) ?? {})
+  const typeBindings = Result.isSuccess(typed)
+    ? (typed.success.output.bindings?.(typed.success.fields, document) ?? {})
     : {};
-  const base = baseScope(earlier);
-  problems.push(...clashes(base, typeScope));
-  const scope: Scope = { ...base, ...typeScope };
-  const systemInputs = checkRefs(id, [step.system ?? document.system ?? ""], document, scope);
-  const promptInputs = checkRefs(id, step.prompt, document, scope);
+  const base = baseBindings(earlier);
+  problems.push(...clashes(base, typeBindings));
+  const bindings: Bindings = { ...base, ...typeBindings };
+  const systemInputs = checkRefs(id, [step.system ?? document.system ?? ""], document, bindings);
+  const promptInputs = checkRefs(id, step.prompt, document, bindings);
   const repairPromptInputs =
     step.repair === undefined
       ? Result.succeed([])
-      : checkRefs(id, step.repair.prompt, document, { ...scope, ...REPAIR_SCOPE });
+      : checkRefs(id, step.repair.prompt, document, {
+          ...bindings,
+          ...repairBindings(step.output),
+        });
   for (const checked of [systemInputs, promptInputs, repairPromptInputs]) {
     if (Result.isFailure(checked)) problems.push(...checked.failure);
   }
@@ -109,7 +126,7 @@ function checkStep(
       id,
       step,
       ...checked.typed,
-      scope,
+      bindings,
       inputs: union(checked.systemInputs, checked.promptInputs),
       repairInputs: union(checked.systemInputs, checked.repairPromptInputs),
     })),
@@ -135,12 +152,12 @@ function typeStep(
 }
 
 /** The run inputs and the earlier steps. */
-function baseScope(earlier: readonly string[]): Scope {
-  return { ...RUN_SCOPE, ...Object.fromEntries(earlier.map((id) => [id, upstream(id)])) };
+function baseBindings(earlier: readonly string[]): Bindings {
+  return { ...RUN_BINDINGS, ...Object.fromEntries(earlier.map((id) => [id, upstream(id)])) };
 }
 
-function clashes(base: Scope, typeScope: Scope): readonly string[] {
-  return Object.keys(typeScope)
+function clashes(base: Bindings, typeBindings: Bindings): readonly string[] {
+  return Object.keys(typeBindings)
     .filter((name) => Object.hasOwn(base, name))
     .map((name) => `the output type binds "${name}", a name already in use`);
 }
@@ -150,7 +167,7 @@ function checkRefs(
   id: string,
   templates: readonly string[],
   document: PassDocument,
-  scope: Scope,
+  bindings: Bindings,
 ): Result.Result<readonly string[], readonly string[]> {
   const inputs = new Set<string>();
   const problems: string[] = [];
@@ -158,7 +175,7 @@ function checkRefs(
     const { refs, errors } = templateRefs(template);
     problems.push(...errors.map(({ message }) => message));
     for (const { name } of refs) {
-      const binding = Object.hasOwn(scope, name) ? scope[name] : undefined;
+      const binding = Object.hasOwn(bindings, name) ? bindings[name] : undefined;
       if (binding === undefined) problems.push(unresolved(name, id, document));
       else if (binding.kind === "upstream") inputs.add(binding.nodeId);
     }
