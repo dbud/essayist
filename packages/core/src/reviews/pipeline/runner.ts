@@ -13,9 +13,9 @@ import {
 
 import { asMessage } from "#/errors.ts";
 import type { Files } from "#/files/service.ts";
-import { FlowRunner } from "#/flow/runner.ts";
-import type { FlowEvent, FlowGraph } from "#/flow/types.ts";
-import { view } from "#/flow/view.ts";
+import type { FlowGraph } from "#/flow/graph.ts";
+import { inputsOf } from "#/flow/inputs.ts";
+import { type FlowEvent, FlowRunner } from "#/flow/runner.ts";
 import { Ids } from "#/idsRef.ts";
 import type { Marks } from "#/marks/service.ts";
 import type { ModelClient } from "#/model/service.ts";
@@ -27,10 +27,12 @@ import type { TraceEvent } from "#/reviews/trace/types.ts";
 import type { ReviewRun } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
+import type { ReviewNodeEvent } from "./events.ts";
 import { tolerate } from "./observer/tolerate.ts";
 import type { ReviewObserver } from "./observer/types.ts";
 import { ReviewPacing } from "./pacing.ts";
-import { reviewRegistry, type ReviewServices, type ReviewTypes } from "./registry.ts";
+import { type ReviewServices, reviewSteps } from "./steps.ts";
+import { summary } from "./summary.ts";
 
 /** Services the review pass runs on: the steps pull them from context. */
 type RunnerServices =
@@ -56,7 +58,7 @@ export type RunnerError = ReviewLeaseTakenError | ReviewRunMissingError;
 
 /** Continue a run that did not finish, running `graph`. */
 export function resumeReviewRun(
-  graph: FlowGraph<ReviewTypes>,
+  graph: FlowGraph,
   runId: string,
   observer: ReviewObserver,
 ): Effect.Effect<ReviewRun, RunnerError, RunnerServices> {
@@ -121,7 +123,7 @@ function heartbeatLoop(
 }
 
 function execute(
-  graph: FlowGraph<ReviewTypes>,
+  graph: FlowGraph,
   run: ReviewRun,
   seq: number,
   priorTrace: TraceEvent[],
@@ -133,17 +135,6 @@ function execute(
     const { wsId } = yield* WorkspaceId;
     const { heartbeatMs, staleMs } = yield* ReviewPacing;
     const owner = yield* claim(runs, run.id, staleMs);
-    const registry = reviewRegistry;
-    const encodeArtifacts = Schema.encodeEffect(Schema.mutable(Schema.Array(registry.Artifact)));
-    // The runner checked these artifacts against their schemas, so encoding them can't fail.
-    const stored = (event: FlowEvent<ReviewTypes>) =>
-      event.type === "node_end" && event.run.status === "completed"
-        ? Effect.map(Effect.orDie(encodeArtifacts(event.run.artifacts)), (artifacts) => ({
-            ...event,
-            run: { ...event.run, artifacts },
-          }))
-        : Effect.succeed(event);
-
     const settled = (
       done: ReviewRun,
     ): Effect.Effect<ReviewRun, ReviewRunMissingError, WorkspaceId> =>
@@ -155,10 +146,10 @@ function execute(
     // Events are logged and seq-stamped where they happen; a writer fiber appends them through a
     // queue, off the emission path.
     const queue = yield* Queue.unbounded<TraceEvent, Cause.Done>();
-    const record = (event: FlowEvent<ReviewTypes>): Effect.Effect<void> =>
+    const record = (event: FlowEvent<ReviewNodeEvent>): Effect.Effect<void> =>
       Effect.gen(function* () {
         const at = yield* Clock.currentTimeMillis;
-        const entry: TraceEvent = { seq: seq++, at, ...(yield* stored(event)) };
+        const entry: TraceEvent = { seq: seq++, at, ...event };
         yield* Queue.offer(queue, entry);
         yield* logTraceEvent(entry);
       });
@@ -180,16 +171,15 @@ function execute(
     const writerFiber = yield* Effect.forkChild(writer);
 
     // The native steps read their services from context.
-    const flow = new FlowRunner<ReviewTypes, ReviewServices>({
-      registry,
+    const flow = new FlowRunner<ReviewNodeEvent, ReviewServices>({
+      steps: reviewSteps,
       onEvent: record,
     });
 
-    // A stored trace that fails to decode fails the run, as does a graph the runner rejects.
-    const flowRun = foldCompleted(priorTrace, registry.Artifact).pipe(
-      Effect.flatMap((completed) => flow.run(graph, { completed })),
-      Effect.provideService(WorkspaceId, { wsId }),
-    );
+    // A graph the runner rejects fails the run.
+    const flowRun = flow
+      .run(graph, { completed: foldCompleted(priorTrace) })
+      .pipe(Effect.provideService(WorkspaceId, { wsId }));
     const flowOutcome = yield* Effect.result(flowRun);
     // The heartbeat stops before the terminal write. No more events arrive, so the writer drains
     // the queue and finishes; joining it stores the whole trace before the run settles, and re-
@@ -207,33 +197,15 @@ function execute(
       return yield* settled(yield* runs.failRun(run.id, result.errors.join("; ")));
     }
 
-    // A pass with no summary unit commits none, and `one` throws.
-    //
-    // TODO -- once a pass can carry several summary units, add a node taking those `summary`
-    // artifacts and producing one `writeup` artifact, so the run yields a single value here.
     const tail = yield* Effect.result(
       Effect.gen(function* () {
-        const summary = yield* Effect.try({
-          try: () => view<ReviewTypes>(result.artifacts).one("summary").summary,
-          catch: () => new SummaryMissingError(),
-        });
-        const done = yield* runs.completeRun(run.id, summary);
-        return { summary, done };
+        const written = yield* inputsOf(result.artifacts).one(summary);
+        return yield* runs.completeRun(run.id, written.summary);
       }),
     );
     if (Result.isFailure(tail)) {
       return yield* settled(yield* runs.failRun(run.id, asMessage(tail.failure)));
     }
-    return yield* settled(tail.success.done);
+    return yield* settled(tail.success);
   });
-}
-
-/** The pass committed no summary artifact for the run to finish with. */
-class SummaryMissingError extends Schema.TaggedError<SummaryMissingError>()(
-  "SummaryMissingError",
-  {},
-) {
-  override get message() {
-    return "the run committed no summary artifact";
-  }
 }
