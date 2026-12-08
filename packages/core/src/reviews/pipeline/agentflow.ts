@@ -1,4 +1,5 @@
-import type { FlowGraph, FlowNode } from "#/flow/graph.ts";
+import type { FlowNode } from "#/flow/graph.ts";
+import type { CompiledPass } from "#/reviews/types.ts";
 
 import type { ReviewStepKind } from "./steps.ts";
 
@@ -27,70 +28,48 @@ function declare(node: FlowNode): string {
   return `${box}@{ shape: ${SHAPES[node.kind] ?? "task"} }`;
 }
 
-/** Derived mark node ids start with "<unitId>."; other ids are bare unit
- * nodes or the source. */
-function unitIdOf(id: string): string {
-  const dot = id.indexOf(".");
-  return dot === -1 ? id : id.slice(0, dot);
-}
-
 /**
- * An agentflow-beta definition of a built review graph: the source in a global block, multi-node
- * units in flow containers (single-node units stay bare), and dependsOn as sequence edges. Label =
- * the real node id, so sanitized ids stay parseable while the boxes read exactly like the graph.
+ * An agentflow-beta definition of a compiled pass: nodes outside every step (the source) in a
+ * global block, the nodes of a step in a flow container named by the step (a step of a single node
+ * stays bare), and dependsOn as sequence edges. Each label is the real node id, so sanitized ids
+ * stay parseable while the boxes read exactly like the graph.
  */
-export function agentflowDefinition(graph: FlowGraph): string {
+export function agentflowDefinition({ graph, plan }: CompiledPass): string {
   const lines: string[] = ["agentflow-beta TB"];
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const containers = new Map<string, FlowNode[]>();
-  const sources: FlowNode[] = [];
+  const stepOf = new Map(
+    plan.entries().flatMap(([step, nodeIds]) => nodeIds.map((nodeId) => [nodeId, step] as const)),
+  );
+  const global = graph.nodes.filter((node) => !stepOf.has(node.id));
 
-  for (const node of graph.nodes) {
-    if (node.kind === "source") {
-      sources.push(node);
-      continue;
-    }
-    const unit = unitIdOf(node.id);
-    const group = containers.get(unit);
-    if (group) group.push(node);
-    else containers.set(unit, [node]);
-  }
-
-  if (sources.length > 0) {
+  if (global.length > 0) {
     lines.push("", "global");
-    for (const node of sources) lines.push(`  ${declare(node)}`);
+    for (const node of global) lines.push(`  ${declare(node)}`);
     lines.push("end");
   }
 
-  for (const [unit, nodes] of containers) {
+  for (const [step, nodeIds] of plan) {
+    const nodes = nodeIds.flatMap((nodeId) => nodeById.get(nodeId) ?? []);
     if (nodes.length === 1) {
       lines.push("", declare(nodes[0]));
       continue;
     }
-    lines.push("", `flow ${safeId(unit)}["${safeLabel(unit)}"]`);
+    lines.push("", `flow ${safeId(step)}["${safeLabel(step)}"]`);
     for (const node of nodes) lines.push(`  ${declare(node)}`);
     lines.push("");
     for (const node of nodes) {
       for (const dep of node.dependsOn) {
-        if (dep === node.id) continue;
-        const upstream = nodeById.get(dep);
-        if (upstream && upstream.kind !== "source" && unitIdOf(dep) === unit) {
-          lines.push(`  ${safeId(dep)} --> ${safeId(node.id)}`);
-        }
+        if (stepOf.get(dep) === step) lines.push(`  ${safeId(dep)} --> ${safeId(node.id)}`);
       }
     }
     lines.push("end");
   }
 
-  const cross: string[] = [];
-  for (const node of graph.nodes) {
-    for (const dep of node.dependsOn) {
-      const upstream = nodeById.get(dep);
-      if (!upstream) continue;
-      if (unitIdOf(dep) === unitIdOf(node.id)) continue;
-      cross.push(`${safeId(dep)} --> ${safeId(node.id)}`);
-    }
-  }
+  const cross = graph.nodes.flatMap((node) =>
+    node.dependsOn
+      .filter((dep) => nodeById.has(dep) && stepOf.get(dep) !== stepOf.get(node.id))
+      .map((dep) => `${safeId(dep)} --> ${safeId(node.id)}`),
+  );
   if (cross.length > 0) lines.push("", ...cross);
 
   return lines.join("\n");
