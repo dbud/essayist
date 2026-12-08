@@ -1,7 +1,7 @@
 import { Array as Arr, Exit, Result, Schema } from "effect";
 
 import { describeCause } from "#/errors.ts";
-import { artifactTypeFromJsonSchema } from "#/flow/artifact.ts";
+import { fromJsonSchema } from "#/json_schema.ts";
 import { templateRefs } from "#/text/template.ts";
 
 import {
@@ -9,7 +9,7 @@ import {
   PassInvalidError,
   type PassStep,
   promptBlocks,
-  StepFields,
+  extraFields,
 } from "./document.ts";
 import { builtInOutputs, type OutputType } from "./outputs.ts";
 import { REPAIR_SCOPE, RUN_SCOPE, type Scope, upstream } from "./scope.ts";
@@ -43,7 +43,7 @@ const STEP_ID = /^[A-Za-z_][\w-]*$/;
 export function checkPass(document: PassDocument): Result.Result<CheckedPass, PassInvalidError> {
   const [passTypes, typeProblems] = Arr.partition(
     Object.entries(document.types ?? {}),
-    ([name, schema]) => passType(name, schema),
+    ([name, jsonSchema]) => passType(name, jsonSchema),
   );
   const types: Readonly<Record<string, OutputType>> = {
     ...builtInOutputs,
@@ -62,16 +62,13 @@ export function checkPass(document: PassDocument): Result.Result<CheckedPass, Pa
 /** A type the pass defines, under its name. */
 function passType(
   name: string,
-  schema: Readonly<Record<string, Schema.Json>>,
+  jsonSchema: Schema.JsonObject,
 ): Result.Result<readonly [string, OutputType], string> {
   if (Object.hasOwn(builtInOutputs, name)) {
     return Result.fail(`type "${name}": the name of a built-in type`);
   }
-  return artifactTypeFromJsonSchema(name, schema).pipe(
-    Result.map(
-      ({ schema: translated }) =>
-        [name, { schema: translated, fields: Schema.Struct({}) }] as const,
-    ),
+  return fromJsonSchema(jsonSchema).pipe(
+    Result.map((schema) => [name, { schema, jsonSchema, fields: Schema.Struct({}) }] as const),
     Result.mapError((error) => `type "${name}": ${error.message}`),
   );
 }
@@ -134,10 +131,7 @@ function typeStep(
     return Result.fail([`unknown output type "${step.output}"`]);
   }
   const output = types[step.output];
-  const extra = Object.fromEntries(
-    Object.entries(step).filter(([key]) => !Object.hasOwn(StepFields.fields, key)),
-  );
-  const decoded = Schema.decodeUnknownExit(output.fields)(extra, {
+  const decoded = Schema.decodeUnknownExit(output.fields)(extraFields(step), {
     errors: "all",
     onExcessProperty: "error",
   });

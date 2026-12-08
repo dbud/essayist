@@ -31,10 +31,15 @@ export const StepFields = Schema.Struct({
 });
 
 /** Other fields belong to the output type of the step. */
-export const PassStep = Schema.StructWithRest(StepFields, [
-  Schema.Record(Schema.String, Schema.Json),
-]);
+export const PassStep = Schema.StructWithRest(StepFields, [Schema.JsonObject]);
 export type PassStep = typeof PassStep.Type;
+
+/** Fields of the step beyond those of `StepFields`. */
+export function extraFields(step: PassStep): Schema.JsonObject {
+  return Object.fromEntries(
+    Object.entries(step).filter(([key]) => !Object.hasOwn(StepFields.fields, key)),
+  );
+}
 
 export const PassDocument = Schema.Struct({
   name: Schema.NonEmptyString,
@@ -45,9 +50,7 @@ export const PassDocument = Schema.Struct({
   /** Descriptions by label. */
   labels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   /** JSON Schema by type name. */
-  types: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Json)),
-  ),
+  types: Schema.optionalKey(Schema.Record(Schema.String, Schema.JsonObject)),
   /** By step id, in document order. */
   steps: Schema.Record(Schema.String, PassStep),
 });

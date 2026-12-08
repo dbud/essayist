@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { toJsonSchema } from "#/json_schema.ts";
 import { ProposedMarks } from "#/reviews/pipeline/steps/mark.ts";
 import { Summary } from "#/reviews/pipeline/summary.ts";
 
@@ -9,6 +10,8 @@ import { constant, type Scope } from "./scope.ts";
 export interface OutputType<F = unknown> {
   /** Schema of the model output. */
   readonly schema: Schema.Codec<unknown, Schema.Json>;
+  /** The same schema as JSON Schema, for node configs. */
+  readonly jsonSchema: Schema.JsonObject;
   /** Schema of the extra step fields. */
   readonly fields: Schema.Codec<F, Schema.Json>;
   /** Problems with the fields, given the pass. */
@@ -19,8 +22,8 @@ export interface OutputType<F = unknown> {
   readonly commits?: boolean;
 }
 
-function outputType<F>(type: OutputType<F>): OutputType<F> {
-  return type;
+function outputType<F>(type: Omit<OutputType<F>, "jsonSchema">): OutputType<F> {
+  return { ...type, jsonSchema: toJsonSchema(type.schema) };
 }
 
 const NoFields = Schema.Struct({});

@@ -1,4 +1,4 @@
-import { Effect, JsonSchema, Result, Schema, SchemaRepresentation } from "effect";
+import { Effect, Schema } from "effect";
 
 export const Artifact = Schema.Struct({
   type: Schema.String,
@@ -38,24 +38,4 @@ export function artifactType<D>(
   schema: Schema.Codec<D, Schema.Json>,
 ): ArtifactType<D> {
   return { type, schema };
-}
-
-/** `schema` is JSON Schema draft 2020-12. */
-export function artifactTypeFromJsonSchema(
-  type: string,
-  schema: JsonSchema.JsonSchema,
-): Result.Result<ArtifactType, Error> {
-  return Result.try({
-    try: () => {
-      const document = JsonSchema.fromSchemaDraft2020_12(schema);
-      // Effect types the result as any schema. A translated JSON Schema decodes JSON and needs no
-      // services, so it is a JSON codec.
-      const translated = SchemaRepresentation.fromJsonSchemaDocument(document) as Schema.Codec<
-        unknown,
-        Schema.Json
-      >;
-      return artifactType(type, translated);
-    },
-    catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
-  });
 }
