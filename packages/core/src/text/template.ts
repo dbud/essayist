@@ -9,10 +9,10 @@ export interface TemplateRef {
 export class TemplateError extends Schema.TaggedError<TemplateError>()("TemplateError", {
   /** The text between the braces. */
   ref: Schema.String,
-  reason: Schema.String,
+  problem: Schema.String,
 }) {
   override get message() {
-    return `{{${this.ref}}}: ${this.reason}`;
+    return `{{${this.ref}}}: ${this.problem}`;
   }
 }
 
@@ -30,7 +30,7 @@ export function templateRefs(template: string): {
   for (const match of template.matchAll(REFERENCE)) {
     const text = (match.groups?.ref ?? "").trim();
     const ref = parseRef(text);
-    if (Result.isFailure(ref)) errors.push(new TemplateError({ ref: text, reason: ref.failure }));
+    if (Result.isFailure(ref)) errors.push(new TemplateError({ ref: text, problem: ref.failure }));
     else if (!refs.has(text)) refs.set(text, ref.success);
   }
   return { refs: [...refs.values()], errors };
@@ -56,7 +56,7 @@ export function renderTemplate(
       const text = inner.trim();
       const value = resolve(text, lookup);
       if (Result.isFailure(value)) {
-        errors.push(new TemplateError({ ref: text, reason: value.failure }));
+        errors.push(new TemplateError({ ref: text, problem: value.failure }));
         return match;
       }
       const filled = render(value.success);

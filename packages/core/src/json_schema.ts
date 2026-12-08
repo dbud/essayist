@@ -3,10 +3,10 @@ import { JsonSchema, Result, Schema, SchemaRepresentation } from "effect";
 import { asMessage } from "#/errors.ts";
 
 export class JsonSchemaError extends Schema.TaggedError<JsonSchemaError>()("JsonSchemaError", {
-  reason: Schema.String,
+  cause: Schema.Defect(),
 }) {
   override get message() {
-    return this.reason;
+    return asMessage(this.cause);
   }
 }
 
@@ -24,7 +24,7 @@ export function fromJsonSchema(
         Schema.Json
       >;
     },
-    catch: (cause) => new JsonSchemaError({ reason: asMessage(cause) }),
+    catch: (cause) => new JsonSchemaError({ cause }),
   });
 }
 
