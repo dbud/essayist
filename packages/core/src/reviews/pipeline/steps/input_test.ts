@@ -30,7 +30,7 @@ test("composeRepairInput -- windows content around the hinted line", () => {
       PROMPT,
       inputsOf([
         { type: "content", data: essay, producedBy: "content" },
-        { type: "mark.rejected", data: rejected, producedBy: "mechanics.apply" },
+        { type: "marks.rejected", data: rejected, producedBy: "mechanics.apply" },
       ]),
     ),
   );
@@ -62,7 +62,7 @@ test("composeRepairInput -- attempts without a hint get the full essay", () => {
       PROMPT,
       inputsOf([
         { type: "content", data: "     1: only line", producedBy: "content" },
-        { type: "mark.rejected", data: rejected, producedBy: "mechanics.apply" },
+        { type: "marks.rejected", data: rejected, producedBy: "mechanics.apply" },
       ]),
     ),
   );

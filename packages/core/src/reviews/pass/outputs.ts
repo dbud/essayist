@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { toJsonSchema } from "#/json_schema.ts";
-import { ProposedMarks } from "#/reviews/pipeline/steps/mark.ts";
+import { MarksFields, ProposedMarks } from "#/reviews/pipeline/steps/mark.ts";
 import { Summary } from "#/reviews/pipeline/summary.ts";
 
 import type { PassDocument } from "./document.ts";
@@ -18,7 +18,8 @@ export interface OutputType<F = unknown> {
   check?(fields: F, pass: PassDocument): readonly string[];
   /** Bindings of the type for the templates of its steps. */
   scope?(fields: F, pass: PassDocument): Scope;
-  /** Commit node after the model call; its rejections go to repair rounds. */
+  /** A commit node of kind `<type>.commit` after the model call. It writes the accepted items as
+   * `<type>` and the rejected ones as `<type>.rejected`, which go to repair rounds. */
   readonly commits?: boolean;
 }
 
@@ -30,9 +31,7 @@ const NoFields = Schema.Struct({});
 
 export const marks = outputType({
   schema: ProposedMarks,
-  fields: Schema.Struct({
-    labels: Schema.NonEmptyArray(Schema.String),
-  }),
+  fields: MarksFields,
   check: ({ labels }, pass) => {
     const unknown = labels.filter((label) => !Object.hasOwn(pass.labels ?? {}, label));
     return unknown.length > 0 ? [`unknown labels: ${unknown.join(", ")}`] : [];

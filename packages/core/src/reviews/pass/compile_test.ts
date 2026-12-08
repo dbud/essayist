@@ -4,7 +4,7 @@ import { test } from "vitest";
 
 import { ForwardConfig } from "#/flow/forward.ts";
 import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
-import { CommitConfig } from "#/reviews/pipeline/steps/commit.ts";
+import { marksCommitStep } from "#/reviews/pipeline/steps/mark.ts";
 import { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
 
 import { checkPass } from "./check.ts";
@@ -59,11 +59,11 @@ test("compilePass -- unrolls a committing step and wires references to the last 
       ["essay", "source", []],
       ["analyze", "call", ["essay"]],
       ["mechanics.call", "call", ["analyze", "essay"]],
-      ["mechanics.commit", "commit", ["mechanics.call"]],
+      ["mechanics.commit", "marks.commit", ["mechanics.call"]],
       ["mechanics.repair1", "repair", ["mechanics.commit"]],
-      ["mechanics.commit1", "commit", ["mechanics.repair1"]],
+      ["mechanics.commit1", "marks.commit", ["mechanics.repair1"]],
       ["mechanics.repair2", "repair", ["mechanics.commit1"]],
-      ["mechanics.commit2", "commit", ["mechanics.repair2"]],
+      ["mechanics.commit2", "marks.commit", ["mechanics.repair2"]],
       ["mechanics", "forward", ["mechanics.commit", "mechanics.commit1", "mechanics.commit2"]],
       ["synthesize", "call", ["mechanics"]],
     ],
@@ -103,7 +103,6 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     constants: {},
   });
   assertEquals(config("mechanics.commit"), {
-    output: "marks",
     pin: PIN,
     fields: { labels: ["grammar"] },
   });
@@ -131,7 +130,7 @@ test("compilePass -- every config decodes with the config schema of its node kin
     source: ReviewPin,
     call: CallConfig,
     repair: CallConfig,
-    commit: CommitConfig,
+    "marks.commit": marksCommitStep.config,
     forward: ForwardConfig,
   };
 

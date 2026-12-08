@@ -28,9 +28,9 @@ export function compilePass({ document, steps }: CheckedPass, pin: ReviewPin): C
   return { graph: { nodes }, plan };
 }
 
-/** A single `call` node for a stored-only type. For a type that commits: a `call`, a `commit`,
- * then a `repair` and a `commit` per repair round, then a `forward` with the accepted items of
- * every commit. */
+/** A single `call` node for a stored-only type. For a type that commits: a `call`, a commit node
+ * of kind `<output>.commit`, then a `repair` and a commit node per repair round, then a `forward`
+ * with the accepted items of every commit. */
 function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPin): FlowNode[] {
   const { id, step, output, inputs, repairInputs } = checked;
   if (!output.commits) {
@@ -48,8 +48,10 @@ function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPi
     ];
   }
 
-  const proposed = `${step.output}.proposed`;
-  const commit: CommitConfig = { output: step.output, pin, fields: extraFields(step) };
+  const proposedType = `${step.output}.proposed`;
+  const commitKind = `${step.output}.commit`;
+  const commitConfig: CommitConfig = { pin, fields: extraFields(step) };
+  const commitId = (round: number) => (round === 0 ? `${id}.commit` : `${id}.commit${round}`);
   const nodes: FlowNode[] = [
     {
       id: `${id}.call`,
@@ -58,39 +60,39 @@ function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPi
       config: {
         ...callConfigBase(checked, document),
         prompt: step.prompt,
-        writes: proposed,
+        writes: proposedType,
       } satisfies CallConfig,
     },
-    { id: `${id}.commit`, kind: "commit", dependsOn: [`${id}.call`], config: commit },
+    { id: commitId(0), kind: commitKind, dependsOn: [`${id}.call`], config: commitConfig },
   ];
-  const commits = [`${id}.commit`];
-  if (step.repair !== undefined) {
-    const repair: CallConfig = {
+  const { repair } = step;
+  const rounds = repair === undefined ? 0 : (repair.rounds ?? 1);
+  if (repair !== undefined) {
+    const repairConfig: CallConfig = {
       ...callConfigBase(checked, document),
-      prompt: step.repair.prompt,
-      writes: proposed,
+      prompt: repair.prompt,
+      writes: proposedType,
     };
-    for (let round = 1; round <= (step.repair.rounds ?? 1); round++) {
-      const before = commits[commits.length - 1];
+    for (let round = 1; round <= rounds; round++) {
+      const repairId = `${id}.repair${round}`;
       nodes.push(
         {
-          id: `${id}.repair${round}`,
+          id: repairId,
           kind: "repair",
-          dependsOn: [before, ...repairInputs],
-          config: repair,
+          dependsOn: [commitId(round - 1), ...repairInputs],
+          config: repairConfig,
         },
-        {
-          id: `${id}.commit${round}`,
-          kind: "commit",
-          dependsOn: [`${id}.repair${round}`],
-          config: commit,
-        },
+        { id: commitId(round), kind: commitKind, dependsOn: [repairId], config: commitConfig },
       );
-      commits.push(`${id}.commit${round}`);
     }
   }
-  const gather: ForwardConfig = { types: [step.output] };
-  nodes.push({ id, kind: "forward", dependsOn: commits, config: gather });
+  const gatherConfig: ForwardConfig = { types: [step.output] };
+  nodes.push({
+    id,
+    kind: "forward",
+    dependsOn: Array.from({ length: rounds + 1 }, (_, round) => commitId(round)),
+    config: gatherConfig,
+  });
   return nodes;
 }
 
