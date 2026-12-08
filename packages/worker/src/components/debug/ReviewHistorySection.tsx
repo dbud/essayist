@@ -1,5 +1,4 @@
-import { type ReviewRunStatus, Summary } from "@essayist/core";
-import { Option, Schema } from "effect";
+import type { ReviewRunStatus } from "@essayist/core";
 import { Trash2 } from "lucide-preact";
 
 import { useAppState } from "#/app/state.ts";
@@ -21,13 +20,16 @@ function statusBadge(status: ReviewRunStatus) {
   return <span class={classes}>{status}</span>;
 }
 
-/** A summary as markdown; any other result as its JSON. */
+/** A summary as markdown; any other result as its JSON. Checked by hand, since `effect` stays out
+ * of the client bundle of this section. */
 function RunResultView({ result }: { result: NonNullable<ReviewRunData["result"]> }) {
-  const summary = Schema.decodeUnknownOption(Summary)(result.data);
-  if (result.type === "summary" && Option.isSome(summary)) {
-    return <MarkdownView content={summary.value.summary} class="text-xs" />;
-  }
-  return <pre class="text-xs whitespace-pre-wrap">{JSON.stringify(result.data, null, 2)}</pre>;
+  const { type, data } = result;
+  const summary =
+    type === "summary" && typeof data === "object" && data !== null && "summary" in data
+      ? data.summary
+      : undefined;
+  if (typeof summary === "string") return <MarkdownView content={summary} class="text-xs" />;
+  return <pre class="text-xs whitespace-pre-wrap">{JSON.stringify(data, null, 2)}</pre>;
 }
 
 function RunItem({
