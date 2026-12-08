@@ -18,6 +18,20 @@ export const CallEvent = Schema.Union([
 ]);
 export type CallEvent = typeof CallEvent.Type;
 
+/** Config of the `call` and `repair` nodes. */
+export const CallConfig = Schema.Struct({
+  system: Schema.String,
+  /** Unrendered templates, a block each. */
+  prompt: Schema.Array(Schema.String),
+  models: Schema.NonEmptyArray(Schema.NonEmptyString),
+  output: Schema.String,
+  /** JSON Schema of the output. */
+  schema: Schema.JsonObject,
+  /** Values for the template names beyond the inputs. */
+  constants: Schema.JsonObject,
+});
+export type CallConfig = typeof CallConfig.Type;
+
 export interface CallStructuredOptions<T extends Schema.Codec<unknown, Schema.Json>> {
   onEvent: (event: CallEvent) => Effect.Effect<void>;
   input: string;

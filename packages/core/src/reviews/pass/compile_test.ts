@@ -1,6 +1,11 @@
 import { assert, assertEquals } from "@std/assert";
-import { Result } from "effect";
+import { Exit, Result, Schema } from "effect";
 import { test } from "vitest";
+
+import { ForwardConfig } from "#/flow/forward.ts";
+import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
+import { CommitConfig } from "#/reviews/pipeline/steps/commit.ts";
+import { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
 
 import { checkPass } from "./check.ts";
 import { compilePass } from "./compile.ts";
@@ -119,6 +124,21 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     schema: summary.jsonSchema,
     constants: {},
   });
+});
+
+test("compilePass -- every config decodes with the config schema of its node kind", () => {
+  const configs: Readonly<Record<string, Schema.Codec<unknown, Schema.Json>>> = {
+    source: ReviewPin,
+    call: CallConfig,
+    repair: CallConfig,
+    commit: CommitConfig,
+    forward: ForwardConfig,
+  };
+
+  for (const { id, kind, config } of compile(PASS).graph.nodes) {
+    assert(Object.hasOwn(configs, kind), `no config schema for kind "${kind}"`);
+    assert(Exit.isSuccess(Schema.decodeUnknownExit(configs[kind])(config)), `node "${id}"`);
+  }
 });
 
 test("compilePass -- a committing step without a repair prompt has no repair rounds", () => {

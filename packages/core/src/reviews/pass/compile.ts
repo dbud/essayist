@@ -1,6 +1,7 @@
-import type { Schema } from "effect";
-
+import type { ForwardConfig } from "#/flow/forward.ts";
 import type { FlowGraph, FlowNode } from "#/flow/graph.ts";
+import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
+import type { CommitConfig } from "#/reviews/pipeline/steps/commit.ts";
 import type { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
 import type { ReviewPlan } from "#/reviews/progress.ts";
 
@@ -35,7 +36,7 @@ function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPi
   const call = callConfig(checked, document, promptBlocks(step.prompt));
   if (!output.commits) return [{ id, kind: "call", dependsOn: inputs, config: call }];
 
-  const commit = { output: step.output, pin, fields: extraFields(step) };
+  const commit: CommitConfig = { output: step.output, pin, fields: extraFields(step) };
   const nodes: FlowNode[] = [
     { id: `${id}.call`, kind: "call", dependsOn: inputs, config: call },
     { id: `${id}.commit`, kind: "commit", dependsOn: [`${id}.call`], config: commit },
@@ -62,7 +63,8 @@ function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPi
       commits.push(`${id}.commit${round}`);
     }
   }
-  nodes.push({ id, kind: "forward", dependsOn: commits, config: { types: [step.output] } });
+  const gather: ForwardConfig = { types: [step.output] };
+  nodes.push({ id, kind: "forward", dependsOn: commits, config: gather });
   return nodes;
 }
 
@@ -70,7 +72,7 @@ function callConfig(
   { step, output, scope }: CheckedStep,
   document: PassDocument,
   prompt: readonly string[],
-): Schema.Json {
+): CallConfig {
   return {
     system: step.system ?? document.system ?? "",
     prompt,
