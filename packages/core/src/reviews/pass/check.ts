@@ -34,49 +34,48 @@ const STEP_ID = /^[A-Za-z_][\w-]*$/;
 export const checkPass = Effect.fnUntraced(function* (
   document: PassDocument,
 ): Effect.fn.Return<CheckedPass, PassInvalidError> {
-  const outputs = yield* outputTypes(document);
-  const problems = [...outputs.problems];
-  const steps: CheckedStep[] = [];
-  const earlier = new Set<string>();
-  for (const [id, step] of Object.entries(document.steps)) {
-    const checked = checkStep(id, step, document, outputs.types, earlier);
-    if (Result.isFailure(checked)) {
-      problems.push(...checked.failure.map((problem) => `step "${id}": ${problem}`));
-    } else {
-      steps.push(checked.success);
-    }
-    earlier.add(id);
-  }
-  problems.push(...checkResult(document));
+  const [passTypes, typeProblems] = yield* Effect.partition(
+    Object.entries(document.types ?? {}),
+    ([name, schema]) => passType(name, schema),
+  );
+  const types: Readonly<Record<string, OutputType>> = {
+    ...builtInOutputs,
+    ...Object.fromEntries(passTypes),
+  };
+  const ids = Object.keys(document.steps);
+  const [steps, stepProblems] = yield* Effect.partition(
+    Object.entries(document.steps),
+    ([id, step], index) =>
+      Effect.fromResult(checkStep(id, step, document, types, ids.slice(0, index))),
+  );
+  const problems = [...typeProblems, ...stepProblems.flat(), ...checkResult(document)];
   if (problems.length > 0) return yield* new PassInvalidError({ problems });
   return { document, steps };
 });
 
-/** Built-in types and pass types, with the problems of the pass types. */
-const outputTypes = Effect.fnUntraced(function* (document: PassDocument) {
-  const types: Record<string, OutputType> = { ...builtInOutputs };
-  const problems: string[] = [];
-  for (const [name, schema] of Object.entries(document.types ?? {})) {
-    if (Object.hasOwn(builtInOutputs, name)) {
-      problems.push(`type "${name}": the name of a built-in type`);
-      continue;
-    }
-    const translated = yield* Effect.result(artifactTypeFromJsonSchema(name, schema));
-    if (Result.isFailure(translated)) {
-      problems.push(`type "${name}": ${translated.failure.message}`);
-      continue;
-    }
-    types[name] = { schema: translated.success.schema, fields: Schema.Struct({}) };
+/** A type the pass defines, under its name. */
+function passType(
+  name: string,
+  schema: Readonly<Record<string, Schema.Json>>,
+): Effect.Effect<readonly [string, OutputType], string> {
+  if (Object.hasOwn(builtInOutputs, name)) {
+    return Effect.fail(`type "${name}": the name of a built-in type`);
   }
-  return { types, problems };
-});
+  return artifactTypeFromJsonSchema(name, schema).pipe(
+    Effect.map(
+      ({ schema: translated }) =>
+        [name, { schema: translated, fields: Schema.Struct({}) }] as const,
+    ),
+    Effect.mapError((error) => `type "${name}": ${error.message}`),
+  );
+}
 
 function checkStep(
   id: string,
   step: PassStep,
   document: PassDocument,
   types: Readonly<Record<string, OutputType>>,
-  earlier: ReadonlySet<string>,
+  earlier: readonly string[],
 ): Result.Result<CheckedStep, readonly string[]> {
   const problems: string[] = [];
   if (!STEP_ID.test(id)) problems.push("the id is not a name");
@@ -98,7 +97,7 @@ function checkStep(
   problems.push(...refs.problems);
 
   if (output === undefined || Result.isFailure(fields) || problems.length > 0) {
-    return Result.fail(problems);
+    return Result.fail(problems.map((problem) => `step "${id}": ${problem}`));
   }
   return Result.succeed({ id, step, output, fields: fields.success, inputs: refs.inputs });
 }
@@ -126,7 +125,7 @@ function checkRefs(
   step: PassStep,
   document: PassDocument,
   values: Readonly<Record<string, unknown>>,
-  earlier: ReadonlySet<string>,
+  earlier: readonly string[],
 ): { readonly inputs: readonly string[]; readonly problems: readonly string[] } {
   const inputs = new Set<string>();
   const problems: string[] = [];
@@ -135,7 +134,7 @@ function checkRefs(
     const { refs, errors } = templateRefs(template);
     problems.push(...errors.map(({ message }) => message));
     for (const { name } of refs) {
-      if (name === ESSAY || earlier.has(name)) inputs.add(name);
+      if (name === ESSAY || earlier.includes(name)) inputs.add(name);
       else if (!Object.hasOwn(values, name)) problems.push(unresolved(name, id, document));
     }
   }
