@@ -4,6 +4,7 @@ import { test } from "vitest";
 
 import type { PassDocument } from "./document.ts";
 import { marks } from "./outputs.ts";
+import { constant } from "./scope.ts";
 
 const pass: PassDocument = {
   name: "Pass",
@@ -30,8 +31,8 @@ test("marks -- reports labels missing from the pass", () => {
 });
 
 test("marks -- gives the prompt its labels with their descriptions", () => {
-  assertEquals(marks.values?.({ labels: ["tone", "grammar"] }, pass), {
-    labels: "- tone: Voice and register\n- grammar: Grammar, mechanics, usage",
+  assertEquals(marks.scope?.({ labels: ["tone", "grammar"] }, pass), {
+    labels: constant("- tone: Voice and register\n- grammar: Grammar, mechanics, usage"),
   });
 });
 

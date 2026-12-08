@@ -4,6 +4,7 @@ import { ProposedMarks } from "#/reviews/pipeline/steps/mark.ts";
 import { Summary } from "#/reviews/pipeline/summary.ts";
 
 import type { PassDocument } from "./document.ts";
+import { constant, type Scope } from "./scope.ts";
 
 export interface OutputType<F = unknown> {
   /** Schema of the model output. */
@@ -12,8 +13,8 @@ export interface OutputType<F = unknown> {
   readonly fields: Schema.Codec<F, Schema.Json>;
   /** Problems with the fields, given the pass. */
   check?(fields: F, pass: PassDocument): readonly string[];
-  /** Values for the prompt templates of the step. */
-  values?(fields: F, pass: PassDocument): Readonly<Record<string, unknown>>;
+  /** Bindings of the type for the templates of its steps. */
+  scope?(fields: F, pass: PassDocument): Scope;
   /** Commit node settings; `rounds` is the number of repair rounds for rejections. */
   readonly commit?: { rounds(fields: F): number };
 }
@@ -34,8 +35,8 @@ export const marks = outputType({
     const unknown = labels.filter((label) => !Object.hasOwn(pass.labels ?? {}, label));
     return unknown.length > 0 ? [`unknown labels: ${unknown.join(", ")}`] : [];
   },
-  values: ({ labels }, pass) => ({
-    labels: labels.map((label) => `- ${label}: ${pass.labels?.[label] ?? ""}`).join("\n"),
+  scope: ({ labels }, pass) => ({
+    labels: constant(labels.map((label) => `- ${label}: ${pass.labels?.[label] ?? ""}`).join("\n")),
   }),
   commit: { rounds: ({ repair }) => repair ?? 1 },
 });

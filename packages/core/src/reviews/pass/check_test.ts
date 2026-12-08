@@ -80,7 +80,7 @@ steps:
 `),
     [
       'type "summary": the name of a built-in type',
-      'step "essay": "essay" is the name of the run input',
+      'step "essay": "essay" is the name of a run input',
       'step "essay": {{later}} refers to a later step',
       'step "later": unknown output type "verdict"',
       'step "later": {{two words}}: not a name or a dotted path',
@@ -124,5 +124,29 @@ steps:
     output: summary
 `),
     ['result: no step "missing"'],
+  );
+});
+
+test("checkPass -- reports an output type binding a name already in use", () => {
+  assertEquals(
+    problems(`
+name: Clash
+models: [m/a]
+result: summary
+labels:
+  grammar: Grammar
+steps:
+  labels:
+    prompt: "{{essay}}"
+    output: text
+  marks:
+    prompt: "{{labels}}"
+    output: marks
+    labels: [grammar]
+  summary:
+    prompt: "{{marks}}"
+    output: summary
+`),
+    ['step "marks": the output type binds "labels", a name already in use'],
   );
 });
