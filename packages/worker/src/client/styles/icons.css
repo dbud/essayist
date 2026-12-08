@@ -38,7 +38,7 @@
 
     &.is-done,
     &.is-failed,
-    &.is-skipped {
+    &.is-blocked {
       --fill: 1;
     }
 
@@ -46,7 +46,7 @@
       stroke: currentColor;
     }
 
-    &.is-skipped {
+    &.is-blocked {
       stroke: color-mix(in oklch, var(--color-accent), transparent 60%);
     }
   }

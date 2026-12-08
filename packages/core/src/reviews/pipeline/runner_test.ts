@@ -398,7 +398,7 @@ test("resumeReviewRun -- a resumed pass skips completed nodes and shows each onc
   assertEquals(marks[0]?.selectedText, "brave");
 });
 
-test("resumeReviewRun -- a node error fails the run and skips dependents", async () => {
+test("resumeReviewRun -- a node error fails the run and blocks dependents", async () => {
   const fixture = await setup("hello world");
   const { client } = createFakeClient([{ text: "not json" }]);
   const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
@@ -448,11 +448,11 @@ test("resumeReviewRun -- a node error fails the run and skips dependents", async
     "mechanics.repair1.apply",
     "synthesize",
   ]) {
-    const skipped = nodeEnd(trace, nodeId);
-    assertEquals(skipped?.status, "skipped");
+    const blocked = nodeEnd(trace, nodeId);
+    assertEquals(blocked?.status, "blocked");
     assertEquals(
-      skipped?.status === "skipped"
-        ? skipped.reason.includes('dependency "analyze" failed')
+      blocked?.status === "blocked"
+        ? blocked.reason.includes('dependency "analyze" failed')
         : false,
       true,
     );

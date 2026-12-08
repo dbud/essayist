@@ -43,12 +43,12 @@ const failed = (nodeId: string): TraceEvent => ({
   nodeId,
   run: { nodeId, status: "failed", startedAt: 0, completedAt: 0, error: "boom" },
 });
-const skipped = (nodeId: string): TraceEvent => ({
+const blocked = (nodeId: string): TraceEvent => ({
   ...at,
   seq: seq++,
   type: "node_end",
   nodeId,
-  run: { nodeId, status: "skipped", reason: "upstream failure" },
+  run: { nodeId, status: "blocked", reason: "upstream failure" },
 });
 const applied = (nodeId: string, placed: number, rejected = 0): TraceEvent => ({
   ...at,
@@ -104,14 +104,14 @@ test("progress -- counts placed marks across apply and repair rounds", () => {
   assertEquals(progress.marksPlaced, 3);
 });
 
-test("progress -- a failure fails the unit, and a skipped last node skips the next", () => {
+test("progress -- a failure fails the unit, and a blocked last node blocks the next", () => {
   const progress = fold([
     start("mechanics.propose"),
     failed("mechanics.propose"),
-    skipped("mechanics.collect"),
-    skipped("summary"),
+    blocked("mechanics.collect"),
+    blocked("summary"),
   ]);
-  assertEquals(states(progress), ["failed", "skipped"]);
+  assertEquals(states(progress), ["failed", "blocked"]);
 });
 
 test("progress -- events a reader does not see return the same object", () => {

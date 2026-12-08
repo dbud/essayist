@@ -19,7 +19,7 @@ export function logTraceEvent(event: TraceEvent): Effect.Effect<void> {
           node: event.nodeId,
           error: event.run.error,
         });
-      } else if (event.run.status === "skipped") {
+      } else if (event.run.status === "blocked") {
         return Effect.logInfo("node_end", {
           node: event.nodeId,
           reason: event.run.reason,

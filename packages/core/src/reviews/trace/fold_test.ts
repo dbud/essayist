@@ -50,7 +50,7 @@ test("foldCompleted -- treats a node that committed nothing as completed", () =>
   assertEquals(folded.get("repair"), []);
 });
 
-test("foldCompleted -- leaves out failed and skipped nodes", () => {
+test("foldCompleted -- leaves out failed and blocked nodes", () => {
   const folded = foldCompleted([
     event(0, {
       type: "node_end",
@@ -68,7 +68,7 @@ test("foldCompleted -- leaves out failed and skipped nodes", () => {
       nodeId: "downstream",
       run: {
         nodeId: "downstream",
-        status: "skipped",
+        status: "blocked",
         reason: 'dependency "bad" failed: boom',
       },
     }),

@@ -85,7 +85,7 @@ test("groupTraceNodes -- keeps node order as first-start order", () => {
   );
 });
 
-test("groupTraceNodes -- records failure error and skip reason", () => {
+test("groupTraceNodes -- records failure error and block reason", () => {
   const { nodes } = groupTraceNodes(
     trace([
       { type: "node_start", nodeId: "boom" },
@@ -104,13 +104,13 @@ test("groupTraceNodes -- records failure error and skip reason", () => {
       {
         type: "node_end",
         nodeId: "gate",
-        run: { nodeId: "gate", status: "skipped", reason: "no failures" },
+        run: { nodeId: "gate", status: "blocked", reason: "no failures" },
       },
     ]),
   );
   assertEquals(nodes[0].status, "failed");
   assertEquals(nodes[0].error, "model refused");
-  assertEquals(nodes[1].status, "skipped");
+  assertEquals(nodes[1].status, "blocked");
   assertEquals(nodes[1].reason, "no failures");
   assertEquals(nodes[1].completedAt, undefined);
 });
@@ -195,8 +195,8 @@ test("groupTraceNodes -- orphans a custom event with no node", () => {
   );
 });
 
-test("groupTraceNodes -- a skipped node opens its own section", () => {
-  // A node skipped for a failed dependency emits node_end with no node_start, so it must still get
+test("groupTraceNodes -- a blocked node opens its own section", () => {
+  // A blocked node emits node_end with no node_start, so it must still get
   // a section carrying the reason.
   const { nodes, orphans } = groupTraceNodes(
     trace([
@@ -217,7 +217,7 @@ test("groupTraceNodes -- a skipped node opens its own section", () => {
         nodeId: "structure.collect",
         run: {
           nodeId: "structure.collect",
-          status: "skipped",
+          status: "blocked",
           reason: 'dependency "structure.propose" failed',
         },
       },
@@ -229,12 +229,12 @@ test("groupTraceNodes -- a skipped node opens its own section", () => {
     nodes.map((n) => n.nodeId),
     ["structure.propose", "structure.collect"],
   );
-  const skipped = nodes[1];
-  assertEquals(skipped.status, "skipped");
-  assertEquals(skipped.reason, 'dependency "structure.propose" failed');
-  // A skipped node never ran, so it has no start time of its own.
-  assertEquals(skipped.startedAt, undefined);
-  assertEquals(skipped.completedAt, undefined);
+  const blocked = nodes[1];
+  assertEquals(blocked.status, "blocked");
+  assertEquals(blocked.reason, 'dependency "structure.propose" failed');
+  // A blocked node never ran, so it has no start time of its own.
+  assertEquals(blocked.startedAt, undefined);
+  assertEquals(blocked.completedAt, undefined);
 });
 
 test("groupTraceNodes -- attaches kind when a map is supplied", () => {

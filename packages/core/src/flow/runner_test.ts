@@ -357,7 +357,7 @@ test("FlowRunner -- rejects broken graphs before running", async () => {
   );
 });
 
-test("FlowRunner -- skips nodes downstream of a failure", async () => {
+test("FlowRunner -- blocks nodes downstream of a failure", async () => {
   const flow = new FlowRunner({ steps });
 
   const result = await runFlow(flow, {
@@ -392,14 +392,14 @@ test("FlowRunner -- skips nodes downstream of a failure", async () => {
     [
       ["a", "completed"],
       ["b", "failed"],
-      ["c", "skipped"],
+      ["c", "blocked"],
       ["d", "completed"],
-      ["e", "skipped"],
+      ["e", "blocked"],
     ],
   );
   assertEquals(
     result.nodeRuns.find((run) => run.nodeId === "c"),
-    { nodeId: "c", status: "skipped", reason: 'dependency "b" failed: boom' },
+    { nodeId: "c", status: "blocked", reason: 'dependency "b" failed: boom' },
   );
 });
 
@@ -565,7 +565,7 @@ test("FlowRunner -- a resumed node feeds its dependents", async () => {
   );
 });
 
-test("FlowRunner -- a resumed node is not reported as skipped", async () => {
+test("FlowRunner -- a resumed node is not reported as blocked", async () => {
   const flow = new FlowRunner({ steps });
 
   const result = await runFlow(
@@ -700,7 +700,7 @@ test("FlowRunner -- fails a node on an artifact its schema rejects", async () =>
     [
       ["s", "completed"],
       ["p", "failed"],
-      ["k", "skipped"],
+      ["k", "blocked"],
     ],
   );
 });

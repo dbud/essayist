@@ -19,7 +19,7 @@ const UNIT_STATES = [
   "running",
   "completed",
   "failed",
-  "skipped",
+  "blocked",
 ] as const satisfies readonly ("pending" | "running" | NodeRun["status"])[];
 
 const UnitState = Schema.Literals(UNIT_STATES);
@@ -43,7 +43,7 @@ export function initialProgress(plan: ReviewPlan): ReviewProgress {
 
 /**
  * Returns the same object when the event doesn't change the progress, so callers can skip sending
- * an update. Any failed node fails its unit; the last node completing or being skipped ends the
+ * an update. Any failed node fails its unit; the last node completing or being blocked ends the
  * unit with that status. A unit that has ended keeps its state.
  */
 export function applyTraceEvent(

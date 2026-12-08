@@ -278,9 +278,9 @@ function NodeSection({ node }: { node: TraceNodeView }) {
                 <span class="badge badge--error self-start">failed</span>
               </div>
             )}
-            {node.status === "skipped" && (
+            {node.status === "blocked" && (
               <div class={metaCell}>
-                <span class="badge badge--warning self-start">skipped</span>
+                <span class="badge badge--warning self-start">blocked</span>
               </div>
             )}
             {done && node.startedAt !== undefined && node.completedAt !== undefined && (
@@ -298,7 +298,7 @@ function NodeSection({ node }: { node: TraceNodeView }) {
       {node.status === "failed" && node.error && (
         <div class="swiss-cell--data col-span-3 min-w-0 break-words">{node.error}</div>
       )}
-      {node.status === "skipped" && node.reason && (
+      {node.status === "blocked" && node.reason && (
         <div class="swiss-cell--data col-span-3 min-w-0 break-words">{node.reason}</div>
       )}
       {node.events.map((event, i) => (

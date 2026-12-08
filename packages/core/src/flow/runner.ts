@@ -25,13 +25,13 @@ export const NodeRun = Schema.Union([
   }),
   Schema.Struct({
     nodeId: Schema.String,
-    status: Schema.Literal("skipped"),
+    status: Schema.Literal("blocked"),
     reason: Schema.String,
   }),
 ]);
 export type NodeRun = typeof NodeRun.Type;
 
-type FinishedNodeRun = Exclude<NodeRun, { status: "skipped" }>;
+type FinishedNodeRun = Exclude<NodeRun, { status: "blocked" }>;
 
 /** `custom` events carry the events of steps. */
 export function FlowEvent<E>(event: Schema.Codec<E, Schema.Json>) {
@@ -175,8 +175,8 @@ export class FlowRunner<E, R = never> {
       for (const entry of wired.values().filter((candidate) => !candidate.launched)) {
         const run: NodeRun = {
           nodeId: entry.node.id,
-          status: "skipped",
-          reason: skipReason(entry, wired, errors),
+          status: "blocked",
+          reason: blockReason(entry, wired, errors),
         };
         nodeRuns.push(run);
         yield* this.#emit({ type: "node_end", nodeId: entry.node.id, run });
@@ -312,7 +312,7 @@ function wire<E, R>(
 }
 
 /** The reason a node never ran: its nearest failed dependency. */
-function skipReason<E, R>(
+function blockReason<E, R>(
   entry: WiredNode<E, R>,
   wired: WiredGraph<E, R>,
   errors: Map<string, string>,

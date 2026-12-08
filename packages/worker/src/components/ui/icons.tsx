@@ -98,7 +98,7 @@ export function CountdownRingIcon({ fraction, class: className, size }: Countdow
   );
 }
 
-export type RingSegment = "pending" | "active" | "done" | "failed" | "skipped";
+export type RingSegment = "pending" | "active" | "done" | "failed" | "blocked";
 
 interface SegmentedRingProps extends IconProps {
   segments: readonly RingSegment[];
