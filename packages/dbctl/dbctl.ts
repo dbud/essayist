@@ -10,6 +10,7 @@ import { Command } from "@cliffy/command";
 
 import { grantRole } from "./commands/grant-role.ts";
 import { listUsers } from "./commands/list-users.ts";
+import { exportPass, importPass } from "./commands/passes.ts";
 import { runs } from "./commands/runs.ts";
 import { seed } from "./commands/seed.ts";
 import { sql } from "./commands/sql.ts";
@@ -29,4 +30,6 @@ await new Command()
   .command("runs", runs)
   .command("trace", trace)
   .command("wipe-runs", wipeRuns)
+  .command("import-pass", importPass)
+  .command("export-pass", exportPass)
   .parse(process.argv.slice(2));
