@@ -50,7 +50,7 @@ steps:
 `;
 
 test("compilePass -- unrolls a committing step and wires references to the last node of a step", () => {
-  const { graph, plan } = compile(PASS);
+  const { graph, plan, result } = compile(PASS);
 
   assertEquals(
     graph.nodes.map(({ id, kind, dependsOn }) => [id, kind, dependsOn]),
@@ -86,6 +86,7 @@ test("compilePass -- unrolls a committing step and wires references to the last 
       ["synthesize", ["synthesize"]],
     ]),
   );
+  assertEquals(result, { step: "synthesize", type: "summary" });
 });
 
 test("compilePass -- gives each node everything it needs in its config", () => {

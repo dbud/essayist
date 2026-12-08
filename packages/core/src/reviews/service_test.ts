@@ -8,7 +8,7 @@ import { FileMissingError } from "#/files/types.ts";
 import { Marks } from "#/marks/service.ts";
 
 import { ReviewRunActiveError, ReviewRunMissingError, ReviewRuns } from "./service.ts";
-import { reviewedFile, runInWorkspace } from "./testing.ts";
+import { summaryOf, reviewedFile, runInWorkspace } from "./testing.ts";
 import { TraceEvents } from "./trace/service.ts";
 import { NOTHING_TO_RUN, type CompiledPass } from "./types.ts";
 
@@ -44,6 +44,7 @@ test("ReviewRuns.getCompiledPass -- reads back the graph and plan of a run, in s
           ["synthesize", ["synthesize"]],
           ["analyze", ["analyze.call", "analyze"]],
         ]),
+        result: { step: "synthesize", type: "summary" },
       };
 
       const started = yield* runs.createRun({
@@ -56,6 +57,7 @@ test("ReviewRuns.getCompiledPass -- reads back the graph and plan of a run, in s
       const stored = yield* runs.getCompiledPass(started.id);
       assertEquals(stored.graph, compiled.graph);
       assertEquals([...stored.plan], [...compiled.plan]);
+      assertEquals(stored.result, { step: "synthesize", type: "summary" });
       assertInstanceOf(yield* Effect.flip(runs.getCompiledPass("nope")), ReviewRunMissingError);
     }),
   );
@@ -147,12 +149,15 @@ test("ReviewRuns -- completeRun and failRun settle the run", async () => {
       const runs = yield* ReviewRuns;
       const a = yield* reviewedFile("a", "a.md");
       const b = yield* reviewedFile("b", "b.md");
-      const completed = yield* runs.completeRun(a.run.id, "Good draft.");
+      const completed = yield* runs.completeRun(a.run.id, summaryOf("Good draft."));
       assertEquals(completed.status, "completed");
-      assertEquals(completed.summary, Option.some("Good draft."));
+      assertEquals(completed.result, Option.some(summaryOf("Good draft.")));
       assert(Option.isSome(completed.completedAt));
       const failed = yield* runs.failRun(b.run.id, "boom");
       assertEquals([failed.status, failed.error], ["failed", Option.some("boom")]);
+      const c = yield* reviewedFile("c", "c.md");
+      const bare = yield* runs.completeRun(c.run.id);
+      assertEquals([bare.status, bare.result], ["completed", Option.none()]);
     }),
   );
 });
@@ -164,7 +169,7 @@ test("ReviewRuns -- an unknown run, or one in another workspace, is missing", as
       const { run } = yield* reviewedFile();
       for (const effect of [
         runs.getRun("nope"),
-        runs.completeRun("nope", "ok"),
+        runs.completeRun("nope", summaryOf("ok")),
         runs.failRun("nope", "boom"),
         other(runs.getRun(run.id)),
         other(runs.failRun(run.id, "boom")),
@@ -189,7 +194,7 @@ test("ReviewRuns.claimRun -- leases a running run, not one elsewhere or settled"
       assertEquals(yield* runs.claimRun("nope", lease("driver-a")), Option.none());
 
       const b = yield* reviewedFile("b", "b.md");
-      yield* runs.completeRun(b.run.id, "ok");
+      yield* runs.completeRun(b.run.id, summaryOf("ok"));
       assertEquals(yield* runs.claimRun(b.run.id, lease("driver-a")), Option.none());
     }),
   );
@@ -244,7 +249,7 @@ test("ReviewRuns -- settling a run releases its lease", async () => {
       yield* runs.claimRun(a.run.id, lease("driver-a"));
       yield* runs.claimRun(b.run.id, lease("driver-a"));
       for (const settled of [
-        yield* runs.completeRun(a.run.id, "ok"),
+        yield* runs.completeRun(a.run.id, summaryOf("ok")),
         yield* runs.failRun(b.run.id, "boom"),
       ]) {
         assertEquals([settled.leaseOwner, settled.heartbeatAt], [Option.none(), Option.none()]);
@@ -271,7 +276,7 @@ test("ReviewRuns.deleteRun -- deletes the run with its trace and marks", async (
       yield* TraceEvents.use((traces) =>
         traces.append(run.id, { seq: 0, at: 0, type: "node_start", nodeId: "content" }),
       );
-      yield* runs.completeRun(run.id, "ok");
+      yield* runs.completeRun(run.id, summaryOf("ok"));
 
       yield* runs.deleteRun(run.id);
       assertInstanceOf(yield* Effect.flip(runs.getRun(run.id)), ReviewRunMissingError);
@@ -298,7 +303,7 @@ test("ReviewRuns.deleteRuns -- deletes the runs of a file, or of a single versio
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { file, version, run: first } = yield* reviewedFile();
-      yield* runs.completeRun(first.id, "ok");
+      yield* runs.completeRun(first.id, summaryOf("ok"));
       const second = yield* writeAgain;
       const later = yield* runs.createRun({
         fileId: file.id,
@@ -306,7 +311,7 @@ test("ReviewRuns.deleteRuns -- deletes the runs of a file, or of a single versio
         reviewPassId: "p",
         compiled: NOTHING_TO_RUN,
       });
-      yield* runs.completeRun(later.id, "ok");
+      yield* runs.completeRun(later.id, summaryOf("ok"));
       const elsewhere = yield* reviewedFile("b", "b.md");
 
       assertEquals(yield* runs.deleteRuns(file.id, version.id), 1);
@@ -329,7 +334,7 @@ test("ReviewRuns.deleteRuns -- a running run in scope refuses and deletes nothin
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { file, version, run: first } = yield* reviewedFile();
-      yield* runs.completeRun(first.id, "ok");
+      yield* runs.completeRun(first.id, summaryOf("ok"));
       const second = yield* writeAgain;
       const running = yield* runs.createRun({
         fileId: file.id,

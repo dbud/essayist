@@ -13,20 +13,20 @@ import {
 
 import { asMessage } from "#/errors.ts";
 import type { Files } from "#/files/service.ts";
-import type { FlowGraph } from "#/flow/graph.ts";
+import type { Artifact } from "#/flow/artifact.ts";
 import { inputsOf } from "#/flow/inputs.ts";
 import { type FlowEvent, FlowRunner } from "#/flow/runner.ts";
 import { Ids } from "#/idsRef.ts";
 import type { Marks } from "#/marks/service.ts";
 import type { ModelClient } from "#/model/service.ts";
-import { summaryArtifact } from "#/reviews/outputs/summary.ts";
+import { dataOf } from "#/reviews/bindings.ts";
 import { ReviewPin } from "#/reviews/pin.ts";
 import { type ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
 import { foldCompleted } from "#/reviews/trace/fold.ts";
 import { logTraceEvent } from "#/reviews/trace/log.ts";
 import { TraceEvents } from "#/reviews/trace/service.ts";
 import type { TraceEvent } from "#/reviews/trace/types.ts";
-import type { ReviewRun } from "#/reviews/types.ts";
+import type { CompiledPass, ReviewRun, RunResult } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import type { ReviewNodeEvent } from "./events.ts";
@@ -66,12 +66,12 @@ export function resumeReviewRun(
     const runs = yield* ReviewRuns;
     const traces = yield* TraceEvents;
     const run = yield* runs.getRun(runId);
-    const { graph } = yield* runs.getCompiledPass(runId);
+    const compiled = yield* runs.getCompiledPass(runId);
     // Pick up the trace where the previous attempt left off.
     const priorTrace = yield* traces.get(run.id);
     const priorLastSeq = priorTrace.at(-1)?.seq;
     const seq = priorLastSeq === undefined ? 0 : priorLastSeq + 1;
-    return yield* Effect.annotateLogs(execute(graph, run, seq, priorTrace, tolerate(observer)), {
+    return yield* Effect.annotateLogs(execute(compiled, run, seq, priorTrace, tolerate(observer)), {
       runId: run.id,
     });
   });
@@ -124,7 +124,7 @@ function heartbeatLoop(
 }
 
 function execute(
-  graph: FlowGraph,
+  { graph, result: resultOutput }: CompiledPass,
   run: ReviewRun,
   seq: number,
   priorTrace: TraceEvent[],
@@ -203,15 +203,24 @@ function execute(
       return yield* settled(yield* runs.failRun(run.id, result.errors.join("; ")));
     }
 
-    const tail = yield* Effect.result(
-      Effect.gen(function* () {
-        const written = yield* inputsOf(result.artifacts).one(summaryArtifact);
-        return yield* runs.completeRun(run.id, written.summary);
-      }),
-    );
-    if (Result.isFailure(tail)) {
-      return yield* settled(yield* runs.failRun(run.id, asMessage(tail.failure)));
+    if (resultOutput === undefined) return yield* settled(yield* runs.completeRun(run.id));
+    const output = resultOf(result.artifacts, resultOutput);
+    if (Option.isNone(output)) {
+      const { step, type } = resultOutput;
+      return yield* settled(yield* runs.failRun(run.id, `step "${step}" wrote no "${type}"`));
     }
-    return yield* settled(tail.success);
+    return yield* settled(yield* runs.completeRun(run.id, output.value));
   });
+}
+
+/** The output of the result step, from the artifacts of its last node, which carries the id of the
+ * step. */
+function resultOf(
+  artifacts: readonly Artifact[],
+  { step, type }: NonNullable<CompiledPass["result"]>,
+): Option.Option<RunResult> {
+  const written = inputsOf(artifacts)
+    .from(step)
+    .filter((artifact) => artifact.type === type);
+  return Option.map(dataOf(written), (data) => ({ type, data }));
 }

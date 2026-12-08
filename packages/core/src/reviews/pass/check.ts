@@ -215,7 +215,5 @@ function unresolved(name: string, id: string, document: PassDocument): string {
 }
 
 function checkResult({ result, steps }: PassDocument): readonly string[] {
-  if (!Object.hasOwn(steps, result)) return [`result: no step "${result}"`];
-  const { output } = steps[result];
-  return output === "summary" ? [] : [`result: step "${result}" writes "${output}", not a summary`];
+  return Object.hasOwn(steps, result) ? [] : [`result: no step "${result}"`];
 }

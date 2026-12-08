@@ -1,4 +1,5 @@
-import type { ReviewRunStatus } from "@essayist/core";
+import { type ReviewRunStatus, Summary } from "@essayist/core";
+import { Option, Schema } from "effect";
 import { Trash2 } from "lucide-preact";
 
 import { useAppState } from "#/app/state.ts";
@@ -20,6 +21,15 @@ function statusBadge(status: ReviewRunStatus) {
   return <span class={classes}>{status}</span>;
 }
 
+/** A summary as markdown; any other result as its JSON. */
+function RunResultView({ result }: { result: NonNullable<ReviewRunData["result"]> }) {
+  const summary = Schema.decodeUnknownOption(Summary)(result.data);
+  if (result.type === "summary" && Option.isSome(summary)) {
+    return <MarkdownView content={summary.value.summary} class="text-xs" />;
+  }
+  return <pre class="text-xs whitespace-pre-wrap">{JSON.stringify(result.data, null, 2)}</pre>;
+}
+
 function RunItem({
   wsId,
   run,
@@ -29,7 +39,7 @@ function RunItem({
   run: ReviewRunData;
   onDelete?: () => void;
 }) {
-  const { error, summary } = run;
+  const { error, result } = run;
   const startedAt = Date.parse(run.startedAt);
   const completedAt = run.completedAt == null ? undefined : Date.parse(run.completedAt);
   return (
@@ -46,9 +56,7 @@ function RunItem({
             </span>
           </span>
           {run.status === "failed" && error && <span class="text-xs">{error}</span>}
-          {run.status === "completed" && summary && (
-            <MarkdownView content={summary} class="text-xs" />
-          )}
+          {run.status === "completed" && result != null && <RunResultView result={result} />}
         </span>
       </a>
       {onDelete && (

@@ -4,6 +4,10 @@ import { Model } from "effect/schema";
 import { FlowGraph } from "#/flow/graph.ts";
 
 export const ReviewRunStatus = Schema.Literals(["running", "completed", "failed"]);
+
+/** Output of the `result` step of the pass, with its type. */
+export const RunResult = Schema.Struct({ type: Schema.String, data: Schema.Json });
+export type RunResult = typeof RunResult.Type;
 export type ReviewRunStatus = typeof ReviewRunStatus.Type;
 
 /** A review pass run over a version of a file. A running run may hold a lease for its driver. */
@@ -16,7 +20,7 @@ export class ReviewRun extends Model.Class<ReviewRun>("ReviewRun")({
   startedAt: Model.DateTimeInsert,
   completedAt: Model.FieldOption(Schema.DateTimeUtcFromString),
   error: Model.FieldOption(Schema.String),
-  summary: Model.FieldOption(Schema.String),
+  result: Model.FieldOption(Model.JsonFromString(RunResult)),
   leaseOwner: Model.FieldOption(Schema.String),
   heartbeatAt: Model.FieldOption(Schema.DateTimeUtcFromString),
 }) {}
@@ -37,7 +41,13 @@ export const ReviewPlan = PlanEntries.pipe(
 export type ReviewPlan = typeof ReviewPlan.Type;
 
 /** What a run runs, compiled from its pass when it starts. */
-export const CompiledPass = Schema.Struct({ graph: FlowGraph, plan: ReviewPlan });
+export const CompiledPass = Schema.Struct({
+  graph: FlowGraph,
+  plan: ReviewPlan,
+  /** Step whose output finishes the run, and the type of that output. Without one, the run
+   * completes with no result. */
+  result: Schema.optionalKey(Schema.Struct({ step: Schema.String, type: Schema.String })),
+});
 export type CompiledPass = typeof CompiledPass.Type;
 
 /** For runs settled where they are created, never driven. */

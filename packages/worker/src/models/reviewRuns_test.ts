@@ -69,7 +69,7 @@ test("a settled run replaces its running entry and its stream closes", () => {
   const settled = run({
     status: "completed",
     completedAt: "2026-01-01T00:00:05.000Z",
-    summary: "All good.",
+    result: { type: "summary", data: { summary: "All good." } },
   });
   source.emit("done", settled);
 

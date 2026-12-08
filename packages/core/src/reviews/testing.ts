@@ -14,7 +14,7 @@ import { Workspaces } from "#/workspace/service.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { ReviewRuns } from "./service.ts";
-import { NOTHING_TO_RUN } from "./types.ts";
+import { NOTHING_TO_RUN, type RunResult } from "./types.ts";
 
 /** Every test database has this category, for the marks that name one. */
 export const GRAMMAR = new Category({
@@ -58,6 +58,9 @@ export function runInWorkspace<A, E>(
     }).pipe(Effect.provide(testLayerD1(layerCoreD1))),
   );
 }
+
+/** A run result of a summary. */
+export const summaryOf = (summary: string): RunResult => ({ type: "summary", data: { summary } });
 
 /** A file with a running review of its first version. */
 export const reviewedFile = (content = "hello world", path = "essay.md") =>

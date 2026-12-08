@@ -5,7 +5,7 @@ import { Context, type Effect, type Option, Schema } from "effect";
 import type { FileMissingError } from "#/files/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
-import type { ReviewRun, RunRef, CompiledPass } from "./types.ts";
+import type { CompiledPass, ReviewRun, RunRef, RunResult } from "./types.ts";
 
 /** A run was looked up and does not exist (never created, deleted, or in another workspace). */
 export class ReviewRunMissingError extends Schema.TaggedError<ReviewRunMissingError>()(
@@ -41,7 +41,7 @@ export interface Interface {
   listRuns(fileId?: string): Effect.Effect<ReadonlyArray<ReviewRun>, never, WorkspaceId>;
   completeRun(
     runId: string,
-    summary: string,
+    result?: RunResult,
   ): Effect.Effect<ReviewRun, ReviewRunMissingError, WorkspaceId>;
   failRun(
     runId: string,

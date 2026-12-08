@@ -155,7 +155,9 @@ test("a stream ends with a done frame once the run settles", async () => {
   const { wsId, run } = await startRun("settle-smoke.md");
   await inWorkspace(
     wsId,
-    ReviewRuns.use((runs) => runs.completeRun(run.id, "All good.")),
+    ReviewRuns.use((runs) =>
+      runs.completeRun(run.id, { type: "summary", data: { summary: "All good." } }),
+    ),
   );
 
   const driver = env.RUN_DRIVER.getByName(run.id);

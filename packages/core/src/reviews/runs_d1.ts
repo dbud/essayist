@@ -8,7 +8,7 @@ import { Ids } from "#/idsRef.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { ReviewRunActiveError, ReviewRunMissingError, ReviewRuns } from "./service.ts";
-import { ReviewRun, ReviewRunStatus, CompiledPass } from "./types.ts";
+import { CompiledPass, ReviewRun, ReviewRunStatus, RunResult } from "./types.ts";
 
 export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<ReviewRuns> {
   const inWorkspace = (wsId: string) =>
@@ -75,13 +75,13 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
       runId: Schema.String,
       status: ReviewRunStatus,
       at: Schema.DateTimeUtcFromString,
-      summary: Schema.NullOr(Schema.String),
+      result: Schema.NullOr(Schema.fromJsonString(RunResult)),
       error: Schema.NullOr(Schema.String),
     }),
     Result: ReviewRun,
-    execute: ({ wsId, runId, status, at, summary, error }) =>
+    execute: ({ wsId, runId, status, at, result, error }) =>
       client`UPDATE review_runs
-        SET status = ${status}, completedAt = ${at}, summary = ${summary}, error = ${error},
+        SET status = ${status}, completedAt = ${at}, result = ${result}, error = ${error},
           leaseOwner = NULL, heartbeatAt = NULL
         WHERE id = ${runId} AND ${inWorkspace(wsId)}
         RETURNING *`,
@@ -195,7 +195,7 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
   const settle = (
     runId: string,
     status: ReviewRunStatus,
-    ended: { summary?: string; error?: string },
+    ended: { result?: RunResult; error?: string },
   ) =>
     Effect.gen(function* () {
       const { wsId } = yield* WorkspaceId;
@@ -205,14 +205,15 @@ export function layerReviewRunsD1(client: D1Client.D1Client): Layer.Layer<Review
           runId,
           status,
           at: yield* DateTime.now,
-          summary: ended.summary ?? null,
+          result: ended.result ?? null,
           error: ended.error ?? null,
         }),
         missing(runId),
       );
     });
 
-  const completeRun = (runId: string, summary: string) => settle(runId, "completed", { summary });
+  const completeRun = (runId: string, result?: RunResult) =>
+    settle(runId, "completed", result === undefined ? {} : { result });
 
   const failRun = (runId: string, error: string) => settle(runId, "failed", { error });
 

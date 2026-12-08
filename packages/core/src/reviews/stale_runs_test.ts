@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { ReviewRuns } from "./service.ts";
-import { reviewedFile, runInWorkspace } from "./testing.ts";
+import { summaryOf, reviewedFile, runInWorkspace } from "./testing.ts";
 
 const STALE_MS = 15 * 60_000;
 
@@ -36,7 +36,7 @@ test("ReviewRuns.staleRuns -- a live lease is not swept; it goes stale and settl
         [run.id],
       );
 
-      yield* runs.completeRun(run.id, "done");
+      yield* runs.completeRun(run.id, summaryOf("done"));
       assertEquals(yield* staleRuns, []);
     }).pipe(Effect.provide(TestClock.layer())),
   );

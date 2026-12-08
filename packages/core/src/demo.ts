@@ -122,6 +122,11 @@ export function seedDemoFiles(): Effect.Effect<
         }),
       );
     }
-    yield* Effect.orDie(runs.completeRun(run.id, "A demo review of the essay."));
+    yield* Effect.orDie(
+      runs.completeRun(run.id, {
+        type: "summary",
+        data: { summary: "A demo review of the essay." },
+      }),
+    );
   });
 }

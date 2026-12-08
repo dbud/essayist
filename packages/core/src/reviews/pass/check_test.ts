@@ -100,7 +100,6 @@ steps:
       'step "later": {{nowhere}} refers to nothing',
       'step "later": {{labels}} refers to nothing',
       'step "notes": Expected no excess property\n  at ["lables"]',
-      'result: step "notes" writes "marks", not a summary',
     ],
   );
 });

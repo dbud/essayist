@@ -19,7 +19,8 @@ export function compilePass({ document, steps }: CheckedPass): CompiledPass {
       stepNodes.map(({ id }) => id),
     );
   }
-  return { graph: { nodes }, plan };
+  const result = { step: document.result, type: document.steps[document.result].output };
+  return { graph: { nodes }, plan, result };
 }
 
 /** A single `call` node for a stored-only type. For a type that commits: a `call`, a commit node

@@ -106,13 +106,14 @@ CREATE TABLE review_runs (
   startedAt TEXT NOT NULL CHECK (startedAt IS strftime('%FT%R:%fZ', startedAt)),
   completedAt TEXT CHECK (completedAt IS strftime('%FT%R:%fZ', completedAt)),
   error TEXT,
-  summary TEXT,
+  -- the output of the result step and its type, as JSON
+  result TEXT,
   leaseOwner TEXT,
   heartbeatAt TEXT CHECK (heartbeatAt IS strftime('%FT%R:%fZ', heartbeatAt)),
   FOREIGN KEY (fileId, versionId) REFERENCES file_versions (fileId, id) ON DELETE CASCADE,
   CHECK ((status = 'running') = (completedAt IS NULL)),
   CHECK (error IS NULL OR status = 'failed'),
-  CHECK (summary IS NULL OR status = 'completed'),
+  CHECK (result IS NULL OR status = 'completed'),
   CHECK (leaseOwner IS NULL OR status = 'running'),
   CHECK ((leaseOwner IS NULL) = (heartbeatAt IS NULL))
 ) STRICT;
