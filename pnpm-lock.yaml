@@ -168,11 +168,11 @@ catalogs:
       specifier: ^5.20261129.1
       version: 5.20261129.1
     '@effect/ai-openrouter':
-      specifier: ~4.1.7
-      version: 4.1.7
+      specifier: ~4.2.0
+      version: 4.2.1
     '@effect/sql-d1':
-      specifier: ~4.1.7
-      version: 4.1.7
+      specifier: ~4.2.0
+      version: 4.2.1
     '@std/assert':
       specifier: npm:@jsr/std__assert@^1.0.19
       version: 1.0.19
@@ -192,8 +192,8 @@ catalogs:
       specifier: ^26.6.11
       version: 26.6.11
     effect:
-      specifier: ~4.1.7
-      version: 4.1.7
+      specifier: ~4.2.0
+      version: 4.2.1
     jose:
       specifier: ^6.2.18
       version: 6.2.18
@@ -255,10 +255,10 @@ importers:
     dependencies:
       '@effect/ai-openrouter':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)
+        version: 4.2.1(effect@4.2.1)
       '@effect/sql-d1':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)
+        version: 4.2.1(effect@4.2.1)
       '@std/assert':
         specifier: 'catalog:'
         version: '@jsr/std__assert@1.0.19'
@@ -267,7 +267,7 @@ importers:
         version: '@jsr/std__collections@1.4.0'
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.1
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -289,13 +289,13 @@ importers:
         version: '@jsr/cliffy__command@1.3.1'
       '@effect/sql-d1':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)
+        version: 4.2.1(effect@4.2.1)
       '@essayist/core':
         specifier: workspace:*
         version: link:../core
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.1
       wrangler:
         specifier: 'catalog:'
         version: 4.169.1(@cloudflare/workers-types@5.20261129.1)(@types/node@26.6.11)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
@@ -316,10 +316,10 @@ importers:
     dependencies:
       '@effect/ai-openrouter':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)
+        version: 4.2.1(effect@4.2.1)
       '@effect/sql-d1':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)
+        version: 4.2.1(effect@4.2.1)
       '@essayist/core':
         specifier: workspace:*
         version: link:../core
@@ -415,7 +415,7 @@ importers:
         version: 3.5.0
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.1
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
@@ -609,15 +609,15 @@ packages:
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
     engines: {node: '>=12'}
 
-  '@effect/ai-openrouter@4.1.7':
-    resolution: {integrity: sha512-w8qJV7bO5c3K0NVRPXqtaF2t0p7k7IndNBzuOVFJBTRaS4WuV52J+QvdmXpgqCjQX53DwxRtX6by3pgbYOy3PQ==}
+  '@effect/ai-openrouter@4.2.1':
+    resolution: {integrity: sha512-lvw+X7JDHir/K0TL0OpAk6wuW1zXWC7pv9SccLURRQV+9X4CifcX8fZ5VoveKONe3k6Mak6DzSN6VFYFF5ZTxA==}
     peerDependencies:
-      effect: ^4.1.7
+      effect: ^4.2.1
 
-  '@effect/sql-d1@4.1.7':
-    resolution: {integrity: sha512-qv+D3+xktP+7vVlUKnNiX5NQhyu0nPtyHgtl/C0xMPrdWodiOZUCtCa6ciY0bjLSTPF1ZUjJLRaGOXxGH0h4Tw==}
+  '@effect/sql-d1@4.2.1':
+    resolution: {integrity: sha512-zZY9r3Maefehz3ZmauZNrczJyXpHO+hp4/lqhKw5nvEZ3DG0aelVuoFV0vCUna2+DfeKCR1LUWKfbcYqYd3bnw==}
     peerDependencies:
-      effect: ^4.1.7
+      effect: ^4.2.1
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -2514,8 +2514,8 @@ packages:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
-  effect@4.1.7:
-    resolution: {integrity: sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing==}
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   elkjs@0.12.1:
     resolution: {integrity: sha512-IhMYKHE4S2vtx0QrhBP3lYOIKDeIiJXBrdq9MGYkuB8ZHqhrBnHNfSUndjXFewrX1CPK8chwq+2NA0K0hliYuw==}
@@ -3382,14 +3382,14 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
 
-  '@effect/ai-openrouter@4.1.7(effect@4.1.7)':
+  '@effect/ai-openrouter@4.2.1(effect@4.2.1)':
     dependencies:
-      effect: 4.1.7
+      effect: 4.2.1
 
-  '@effect/sql-d1@4.1.7(effect@4.1.7)':
+  '@effect/sql-d1@4.2.1(effect@4.2.1)':
     dependencies:
       '@cloudflare/workers-types': 5.20261129.1
-      effect: 4.1.7
+      effect: 4.2.1
 
   '@emnapi/runtime@1.11.3':
     dependencies:
@@ -4910,7 +4910,7 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  effect@4.1.7: {}
+  effect@4.2.1: {}
 
   elkjs@0.12.1: {}
 
