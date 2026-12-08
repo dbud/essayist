@@ -2,11 +2,10 @@ import { assert, assertEquals } from "@std/assert";
 import { Exit, Result, Schema } from "effect";
 import { test } from "vitest";
 
-import { ForwardConfig } from "#/flow/forward.ts";
+import type { Step } from "#/flow/step.ts";
 import { constant, local, upstream } from "#/reviews/pipeline/bindings.ts";
+import { reviewSteps } from "#/reviews/pipeline/steps.ts";
 import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
-import { marksCommitStep } from "#/reviews/pipeline/steps/marks.ts";
-import { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
 
 import { checkPass } from "./check.ts";
 import { compilePass } from "./compile.ts";
@@ -131,17 +130,12 @@ test("compilePass -- gives each node everything it needs in its config", () => {
   });
 });
 
-test("compilePass -- every config decodes with the config schema of its node kind", () => {
-  const configs: Readonly<Record<string, Schema.Codec<unknown, Schema.Json>>> = {
-    source: ReviewPin,
-    call: CallConfig,
-    "marks.commit": marksCommitStep.config,
-    forward: ForwardConfig,
-  };
+test("compilePass -- every node is of a registered step and its config decodes", () => {
+  const steps: Readonly<Record<string, Step<unknown, unknown, unknown>>> = reviewSteps;
 
   for (const { id, kind, config } of compile(PASS).graph.nodes) {
-    assert(Object.hasOwn(configs, kind), `no config schema for kind "${kind}"`);
-    assert(Exit.isSuccess(Schema.decodeUnknownExit(configs[kind])(config)), `node "${id}"`);
+    assert(Object.hasOwn(steps, kind), `no step of kind "${kind}"`);
+    assert(Exit.isSuccess(Schema.decodeUnknownExit(steps[kind].config)(config)), `node "${id}"`);
   }
 });
 

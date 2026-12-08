@@ -5,8 +5,9 @@ import type { ReviewStepKind } from "./steps.ts";
 /** Stored graphs can hold kinds that no longer exist; a missing kind falls back to `task`. */
 const SHAPES: Readonly<Record<string, string>> = {
   source: "input",
+  call: "task",
   "marks.commit": "action",
-  "mark.collect": "input",
+  forward: "input",
 } satisfies Record<ReviewStepKind, string>;
 
 /** Agentflow node ids accept word characters only; real ids go to labels. */
