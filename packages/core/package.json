@@ -22,7 +22,8 @@
     "@effect/sql-d1": "catalog:",
     "@std/assert": "catalog:",
     "@std/collections": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
