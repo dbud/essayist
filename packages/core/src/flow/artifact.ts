@@ -5,7 +5,7 @@ import { asMessage } from "#/errors.ts";
 export const Artifact = Schema.Struct({
   type: Schema.String,
   data: Schema.Json,
-  /** Forwarding keeps the original producer. */
+  /** Set by the runner to the node that output the artifact, a forwarding node included. */
   producedBy: Schema.String,
 });
 export type Artifact = typeof Artifact.Type;

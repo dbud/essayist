@@ -207,7 +207,13 @@ export class FlowRunner<E, R = never> {
       const exit = yield* Effect.exit(step.run(config, context));
       const completedAt = yield* Clock.currentTimeMillis;
       const run: FinishedNodeRun = Exit.isSuccess(exit)
-        ? { nodeId: node.id, status: "completed", startedAt, completedAt, artifacts: exit.value }
+        ? {
+            nodeId: node.id,
+            status: "completed",
+            startedAt,
+            completedAt,
+            artifacts: exit.value.map((artifact) => ({ ...artifact, producedBy: node.id })),
+          }
         : {
             nodeId: node.id,
             status: "failed",

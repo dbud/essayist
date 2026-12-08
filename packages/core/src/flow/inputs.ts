@@ -26,12 +26,15 @@ export class InputCountError extends Schema.TaggedError<InputCountError>()("Inpu
 /** In `dependsOn` order. */
 export interface Inputs {
   readonly all: readonly Artifact[];
+  /** Inputs output by the dependency `nodeId`. */
+  from(nodeId: string): readonly Artifact[];
   of<D>(artifactType: ArtifactType<D>): Effect.Effect<D[], InputError>;
   /** Fails on none or several. */
   one<D>(artifactType: ArtifactType<D>): Effect.Effect<D, InputError | InputCountError>;
 }
 
 export function inputsOf(artifacts: readonly Artifact[]): Inputs {
+  const from = (nodeId: string) => artifacts.filter((artifact) => artifact.producedBy === nodeId);
   const of = <D>({ type, schema }: ArtifactType<D>) =>
     Effect.forEach(
       artifacts.filter((artifact) => artifact.type === type),
@@ -46,5 +49,5 @@ export function inputsOf(artifacts: readonly Artifact[]): Inputs {
         ? Effect.succeed(data[0])
         : Effect.fail(new InputCountError({ type: artifactType.type, count: data.length })),
     );
-  return { all: artifacts, of, one };
+  return { all: artifacts, from, of, one };
 }

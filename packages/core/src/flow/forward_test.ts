@@ -16,7 +16,7 @@ const source = step()({
     Effect.all([artifact(text, value), artifact(token, value.toUpperCase())]),
 });
 
-test("forward -- passes on the inputs of its types, keeping their producer", async () => {
+test("forward -- passes on the inputs of its types as its own output", async () => {
   const flow = new FlowRunner({ steps: { source, forward: forwardStep } });
 
   const result = await Effect.runPromise(
@@ -32,6 +32,6 @@ test("forward -- passes on the inputs of its types, keeping their producer", asy
   assertEquals(result.artifacts, [
     { type: "text", data: "hi", producedBy: "a" },
     { type: "token", data: "HI", producedBy: "a" },
-    { type: "text", data: "hi", producedBy: "a" },
+    { type: "text", data: "hi", producedBy: "f" },
   ]);
 });

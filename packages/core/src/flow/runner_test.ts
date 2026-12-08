@@ -2,7 +2,8 @@ import { assert, assertEquals, assertRejects } from "@std/assert";
 import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import { artifactType } from "./artifact.ts";
+import { type Artifact, artifactType } from "./artifact.ts";
+import { forwardStep } from "./forward.ts";
 import type { FlowGraph } from "./graph.ts";
 import { type FlowEvent, type FlowRunOptions, type FlowRunResult, FlowRunner } from "./runner.ts";
 import { step } from "./step.ts";
@@ -107,6 +108,42 @@ test("FlowRunner -- commits artifacts along a chain", async () => {
       ["node_start", "b"],
       ["custom", "b"],
       ["node_end", "b"],
+    ],
+  );
+});
+
+test("FlowRunner -- inputs.from gives the inputs output by a dependency", async () => {
+  let seen: readonly Artifact[] = [];
+  const flow = new FlowRunner({
+    steps: {
+      ...steps,
+      forward: forwardStep,
+      sink: testStep({
+        config: Schema.Null,
+        run: (_, { inputs }) => {
+          seen = inputs.from("f");
+          return Effect.succeed([]);
+        },
+      }),
+    },
+  });
+
+  const result = await runFlow(flow, {
+    nodes: [
+      { id: "a", kind: "source", dependsOn: [], config: { text: "alpha" } },
+      { id: "p1", kind: "produce", dependsOn: ["a"], config: { token: "one" } },
+      { id: "p2", kind: "produce", dependsOn: ["a"], config: { token: "two" } },
+      { id: "f", kind: "forward", dependsOn: ["p1", "p2"], config: { types: ["token"] } },
+      { id: "s", kind: "sink", dependsOn: ["a", "f"], config: null },
+    ],
+  });
+
+  assertEquals(result.status, "completed");
+  assertEquals(
+    seen.map(({ data, producedBy }) => [data, producedBy]),
+    [
+      ["one", "f"],
+      ["two", "f"],
     ],
   );
 });

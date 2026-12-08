@@ -5,7 +5,7 @@ import { step } from "./step.ts";
 export const ForwardConfig = Schema.Struct({ types: Schema.Array(Schema.String) });
 export type ForwardConfig = typeof ForwardConfig.Type;
 
-/** Passes on its inputs of `types`, which keep their original producer. */
+/** Passes on its inputs of `types`. */
 export const forwardStep = step()({
   config: ForwardConfig,
   run: ({ types }, { inputs }) =>
