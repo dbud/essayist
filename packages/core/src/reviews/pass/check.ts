@@ -4,9 +4,15 @@ import { describeCause } from "#/errors.ts";
 import { artifactTypeFromJsonSchema } from "#/flow/artifact.ts";
 import { templateRefs } from "#/text/template.ts";
 
-import { type PassDocument, PassInvalidError, type PassStep, StepFields } from "./document.ts";
+import {
+  type PassDocument,
+  PassInvalidError,
+  type PassStep,
+  promptBlocks,
+  StepFields,
+} from "./document.ts";
 import { builtInOutputs, type OutputType } from "./outputs.ts";
-import { RUN_SCOPE, type Scope, upstream } from "./scope.ts";
+import { REPAIR_SCOPE, RUN_SCOPE, type Scope, upstream } from "./scope.ts";
 
 export interface CheckedStep {
   readonly id: string;
@@ -16,11 +22,18 @@ export interface CheckedStep {
   readonly scope: Scope;
   /** Nodes of the referenced inputs, in order of first reference. */
   readonly inputs: readonly string[];
+  /** Nodes of the inputs of the repair prompt. */
+  readonly repairInputs: readonly string[];
 }
 
 export interface CheckedPass {
   readonly document: PassDocument;
   readonly steps: readonly CheckedStep[];
+}
+
+interface TypedStep {
+  readonly output: OutputType;
+  readonly fields: unknown;
 }
 
 /** Letters, digits, `_` and `-`, without dots, so `{{id.field}}` reads one way only. */
@@ -77,6 +90,9 @@ function checkStep(
   const typed = typeStep(step, types);
   if (Result.isFailure(typed)) problems.push(...typed.failure);
   else problems.push(...(typed.success.output.check?.(typed.success.fields, document) ?? []));
+  if (step.repair !== undefined && Result.isSuccess(typed) && !typed.success.output.commits) {
+    problems.push(`repair: output type "${step.output}" has no commit`);
+  }
 
   const typeScope = Result.isSuccess(typed)
     ? (typed.success.output.scope?.(typed.success.fields, document) ?? {})
@@ -84,20 +100,36 @@ function checkStep(
   const base = baseScope(earlier);
   problems.push(...clashes(base, typeScope));
   const scope: Scope = { ...base, ...typeScope };
-  const inputs = checkRefs(id, step, document, scope);
-  if (Result.isFailure(inputs)) problems.push(...inputs.failure);
+  const systemInputs = checkRefs(id, [step.system ?? document.system ?? ""], document, scope);
+  const promptInputs = checkRefs(id, promptBlocks(step.prompt), document, scope);
+  const repairPromptInputs =
+    step.repair === undefined
+      ? Result.succeed([])
+      : checkRefs(id, promptBlocks(step.repair.prompt), document, { ...scope, ...REPAIR_SCOPE });
+  for (const checked of [systemInputs, promptInputs, repairPromptInputs]) {
+    if (Result.isFailure(checked)) problems.push(...checked.failure);
+  }
 
-  if (Result.isFailure(typed) || Result.isFailure(inputs) || problems.length > 0) {
+  if (problems.length > 0) {
     return Result.fail(problems.map((problem) => `step "${id}": ${problem}`));
   }
-  return Result.succeed({ id, step, ...typed.success, scope, inputs: inputs.success });
+  return Result.all({ typed, systemInputs, promptInputs, repairPromptInputs }).pipe(
+    Result.map((checked) => ({
+      id,
+      step,
+      ...checked.typed,
+      scope,
+      inputs: union(checked.systemInputs, checked.promptInputs),
+      repairInputs: union(checked.systemInputs, checked.repairPromptInputs),
+    })),
+  );
 }
 
-/** The output type of the step, with the fields beyond the core ones decoded by it. */
+/** Output type of the step and its decoded extra fields. */
 function typeStep(
   step: PassStep,
   types: Readonly<Record<string, OutputType>>,
-): Result.Result<{ readonly output: OutputType; readonly fields: unknown }, readonly string[]> {
+): Result.Result<TypedStep, readonly string[]> {
   if (!Object.hasOwn(types, step.output)) {
     return Result.fail([`unknown output type "${step.output}"`]);
   }
@@ -128,14 +160,13 @@ function clashes(base: Scope, typeScope: Scope): readonly string[] {
 /** Nodes of the referenced inputs, or problems with the references. */
 function checkRefs(
   id: string,
-  step: PassStep,
+  templates: readonly string[],
   document: PassDocument,
   scope: Scope,
 ): Result.Result<readonly string[], readonly string[]> {
   const inputs = new Set<string>();
   const problems: string[] = [];
-  const blocks = typeof step.prompt === "string" ? [step.prompt] : step.prompt;
-  for (const template of [step.system ?? document.system ?? "", ...blocks]) {
+  for (const template of templates) {
     const { refs, errors } = templateRefs(template);
     problems.push(...errors.map(({ message }) => message));
     for (const { name } of refs) {
@@ -145,6 +176,10 @@ function checkRefs(
     }
   }
   return problems.length > 0 ? Result.fail(problems) : Result.succeed([...inputs]);
+}
+
+function union(first: readonly string[], second: readonly string[]): readonly string[] {
+  return [...new Set([...first, ...second])];
 }
 
 function unresolved(name: string, id: string, document: PassDocument): string {

@@ -15,8 +15,8 @@ export interface OutputType<F = unknown> {
   check?(fields: F, pass: PassDocument): readonly string[];
   /** Bindings of the type for the templates of its steps. */
   scope?(fields: F, pass: PassDocument): Scope;
-  /** Commit node settings; `rounds` is the number of repair rounds for rejections. */
-  readonly commit?: { rounds(fields: F): number };
+  /** Commit node after the model call; its rejections go to repair rounds. */
+  readonly commits?: boolean;
 }
 
 function outputType<F>(type: OutputType<F>): OutputType<F> {
@@ -29,7 +29,6 @@ export const marks = outputType({
   schema: ProposedMarks,
   fields: Schema.Struct({
     labels: Schema.NonEmptyArray(Schema.String),
-    repair: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   }),
   check: ({ labels }, pass) => {
     const unknown = labels.filter((label) => !Object.hasOwn(pass.labels ?? {}, label));
@@ -38,7 +37,7 @@ export const marks = outputType({
   scope: ({ labels }, pass) => ({
     labels: constant(labels.map((label) => `- ${label}: ${pass.labels?.[label] ?? ""}`).join("\n")),
   }),
-  commit: { rounds: ({ repair }) => repair ?? 1 },
+  commits: true,
 });
 
 export const summary = outputType({ schema: Summary, fields: NoFields });

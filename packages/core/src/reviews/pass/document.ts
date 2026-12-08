@@ -8,12 +8,26 @@ export const ESSAY = "essay";
 
 const Models = Schema.NonEmptyArray(Schema.NonEmptyString);
 
+/** Blocks are joined with blank lines. */
+export const Prompt = Schema.Union([Schema.String, Schema.NonEmptyArray(Schema.String)]);
+export type Prompt = typeof Prompt.Type;
+
+export function promptBlocks(prompt: Prompt): readonly string[] {
+  return typeof prompt === "string" ? [prompt] : prompt;
+}
+
 export const StepFields = Schema.Struct({
-  /** Blocks are joined with blank lines. */
-  prompt: Schema.Union([Schema.String, Schema.NonEmptyArray(Schema.String)]),
+  prompt: Prompt,
   output: Schema.NonEmptyString,
   models: Schema.optionalKey(Models),
   system: Schema.optionalKey(Schema.String),
+  /** Repair rounds for rejected items; one round by default. */
+  repair: Schema.optionalKey(
+    Schema.Struct({
+      rounds: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+      prompt: Prompt,
+    }),
+  ),
 });
 
 /** Other fields belong to the output type of the step. */
