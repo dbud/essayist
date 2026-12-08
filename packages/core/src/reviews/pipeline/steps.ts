@@ -1,8 +1,8 @@
 import { forwardStep } from "#/flow/forward.ts";
 import type { ServicesOf } from "#/flow/step.ts";
+import { marksCommitStep } from "#/reviews/outputs/marks.ts";
 
 import { callStep } from "./steps/call.ts";
-import { marksCommitStep } from "./steps/marks.ts";
 import { sourceStep } from "./steps/source.ts";
 
 export const reviewSteps = {

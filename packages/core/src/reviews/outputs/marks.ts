@@ -5,9 +5,12 @@ import type { FileMissingError } from "#/files/types.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { skip, step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
+import { constant } from "#/reviews/pipeline/bindings.ts";
 import { ReviewPin } from "#/reviews/pipeline/pin.ts";
 import { numberLines } from "#/text/lines.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
+
+import { outputType } from "./types.ts";
 
 export const MarkProposal = Schema.Struct({
   selectedText: Schema.String.annotate({
@@ -148,4 +151,17 @@ export const marksCommitStep = step<CommitEvent>()({
         yield* artifact(markArtifacts.rejected, rejected),
       ];
     }),
+});
+
+export const marksOutput = outputType({
+  schema: MarkProposals,
+  fields: MarksFields,
+  check: ({ labels }, pass) => {
+    const unknown = labels.filter((label) => !Object.hasOwn(pass.labels ?? {}, label));
+    return unknown.length > 0 ? [`unknown labels: ${unknown.join(", ")}`] : [];
+  },
+  bindings: ({ labels }, pass) => ({
+    labels: constant(labels.map((label) => `- ${label}: ${pass.labels?.[label] ?? ""}`).join("\n")),
+  }),
+  commits: true,
 });

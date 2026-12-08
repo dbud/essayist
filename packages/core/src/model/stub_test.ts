@@ -2,8 +2,8 @@ import { assert, assertEquals } from "@std/assert";
 import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import { MarkProposals } from "#/reviews/pipeline/steps/marks.ts";
-import { Summary } from "#/reviews/pipeline/summary.ts";
+import { MarkProposals } from "#/reviews/outputs/marks.ts";
+import { Summary } from "#/reviews/outputs/summary.ts";
 
 import { type ModelCallRecord } from "./service.ts";
 import { createStubModelClient } from "./stub.ts";

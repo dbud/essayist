@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertInstanceOf, assertObjectMatch } from "@std/assert";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Exit, Result, Schema } from "effect";
 import { test } from "vitest";
 
 import { Files } from "#/files/service.ts";
@@ -8,6 +8,8 @@ import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { inputsOf } from "#/flow/inputs.ts";
 import { isSkipped, skip } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
+import type { PassDocument } from "#/reviews/pass/document.ts";
+import { constant } from "#/reviews/pipeline/bindings.ts";
 import { ReviewPin } from "#/reviews/pipeline/pin.ts";
 import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
 
@@ -16,6 +18,7 @@ import {
   type MarkProposal,
   MarkProposals,
   marksCommitStep,
+  marksOutput,
   placeMarks,
 } from "./marks.ts";
 
@@ -219,4 +222,32 @@ test("marksCommitStep -- skips when the node before it wrote no proposals", asyn
       assertEquals(events, []);
     }),
   );
+});
+
+const pass: PassDocument = {
+  name: "Pass",
+  models: ["m/a"],
+  result: "summary",
+  labels: { grammar: "Grammar, mechanics, usage", tone: "Voice and register" },
+  steps: {},
+};
+
+const decodeFields = Schema.decodeUnknownExit(marksOutput.fields);
+
+test("marksOutput -- takes a non-empty list of labels", () => {
+  assert(Exit.isSuccess(decodeFields({ labels: ["grammar"] })));
+  assert(Exit.isFailure(decodeFields({ labels: [] })));
+});
+
+test("marksOutput -- reports labels missing from the pass", () => {
+  assertEquals(marksOutput.check?.({ labels: ["grammar", "style", "voice"] }, pass), [
+    "unknown labels: style, voice",
+  ]);
+  assertEquals(marksOutput.check?.({ labels: ["tone"] }, pass), []);
+});
+
+test("marksOutput -- gives the prompt its labels with their descriptions", () => {
+  assertEquals(marksOutput.bindings?.({ labels: ["tone", "grammar"] }, pass), {
+    labels: constant("- tone: Voice and register\n- grammar: Grammar, mechanics, usage"),
+  });
 });

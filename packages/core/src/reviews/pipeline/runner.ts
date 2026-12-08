@@ -19,6 +19,7 @@ import { type FlowEvent, FlowRunner } from "#/flow/runner.ts";
 import { Ids } from "#/idsRef.ts";
 import type { Marks } from "#/marks/service.ts";
 import type { ModelClient } from "#/model/service.ts";
+import { summaryArtifact } from "#/reviews/outputs/summary.ts";
 import { type ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
 import { foldCompleted } from "#/reviews/trace/fold.ts";
 import { logTraceEvent } from "#/reviews/trace/log.ts";
@@ -33,7 +34,6 @@ import type { ReviewObserver } from "./observer/types.ts";
 import { ReviewPacing } from "./pacing.ts";
 import { ReviewPin } from "./pin.ts";
 import { type ReviewServices, reviewSteps } from "./steps.ts";
-import { summary } from "./summary.ts";
 
 /** Services the review pass runs on: the steps pull them from context. */
 type RunnerServices =
@@ -205,7 +205,7 @@ function execute(
 
     const tail = yield* Effect.result(
       Effect.gen(function* () {
-        const written = yield* inputsOf(result.artifacts).one(summary);
+        const written = yield* inputsOf(result.artifacts).one(summaryArtifact);
         return yield* runs.completeRun(run.id, written.summary);
       }),
     );

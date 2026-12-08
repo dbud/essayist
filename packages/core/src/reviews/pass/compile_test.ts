@@ -3,6 +3,8 @@ import { Exit, Result, Schema } from "effect";
 import { test } from "vitest";
 
 import type { Step } from "#/flow/step.ts";
+import { marksOutput } from "#/reviews/outputs/marks.ts";
+import { summaryOutput } from "#/reviews/outputs/summary.ts";
 import { constant, local, upstream } from "#/reviews/pipeline/bindings.ts";
 import { reviewSteps } from "#/reviews/pipeline/steps.ts";
 import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
@@ -10,7 +12,6 @@ import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 import { checkPass } from "./check.ts";
 import { compilePass } from "./compile.ts";
 import { parsePass } from "./document.ts";
-import { marks, summary } from "./outputs.ts";
 
 const compile = (yaml: string) => {
   const parsed = parsePass(yaml);
@@ -111,7 +112,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     prompt: ["Repair these.", "{{rejected}}"],
     models: ["m/a"],
     writes: "marks.proposed",
-    schema: marks.jsonSchema,
+    schema: marksOutput.jsonSchema,
     bindings: { rejected: local("marks.rejected") },
   });
   assertEquals(config("mechanics"), { types: ["marks"] });
@@ -120,7 +121,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     prompt: ["Summarize {{mechanics}}."],
     models: ["m/b"],
     writes: "summary",
-    schema: summary.jsonSchema,
+    schema: summaryOutput.jsonSchema,
     bindings: { mechanics: upstream("mechanics") },
   });
 });
