@@ -53,7 +53,6 @@ export interface RetryFailure {
 /** Callbacks for watching a structured call as it runs; each delivers the
  * event where it happens. */
 export interface StructuredCallOptions {
-  includeExample?: boolean;
   onPrompt?: (text: string) => Effect.Effect<void>;
   onModelCall?: (call: ModelCallRecord) => Effect.Effect<void>;
   onReasoning?: (text: string) => Effect.Effect<void>;
@@ -142,7 +141,7 @@ function buildImpl(client: Service) {
     options?: StructuredCallOptions,
   ): Effect.Effect<T["Type"], StructuredParseError | ModelCallError> =>
     Effect.gen(function* () {
-      const prompt = `${input}\n\n${generateInstructions(schema, options)}`;
+      const prompt = `${input}\n\n${generateInstructions(schema)}`;
 
       const post = (requestText: string): Effect.Effect<Settled, AiError | Cause.TimeoutError> =>
         Effect.gen(function* () {

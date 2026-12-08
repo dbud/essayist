@@ -1,6 +1,8 @@
-import { assertEquals } from "@std/assert";
-import { Schema } from "effect";
+import { assert, assertEquals } from "@std/assert";
+import { Result, Schema } from "effect";
 import { test } from "vitest";
+
+import { fromJsonSchema } from "#/json_schema.ts";
 
 import { generateInstructions, stripMarkdownFences } from "./instructions.ts";
 
@@ -30,7 +32,7 @@ test("generateInstructions produces correct output for modelResponseSchema", () 
   );
 });
 
-test("generateInstructions includes example when includeExample is true", () => {
+test("generateInstructions includes the example built from annotated fields", () => {
   const schema = Schema.Struct({
     success: Schema.Boolean.annotate({
       description: "ok",
@@ -47,7 +49,7 @@ test("generateInstructions includes example when includeExample is true", () => 
   });
 
   assertEquals(
-    generateInstructions(schema, { includeExample: true }),
+    generateInstructions(schema),
     `${HEADER}
 
 - success: boolean -- ok
@@ -287,7 +289,7 @@ test("generateInstructions prefers a whole-value example over per-field ones", (
   });
 
   assertEquals(
-    generateInstructions(schema, { includeExample: true }),
+    generateInstructions(schema),
     `${HEADER}
 
 - outline: object array
@@ -388,4 +390,26 @@ test("stripMarkdownFences handles text without fences", () => {
 
 test("stripMarkdownFences trims whitespace around fences", () => {
   assertEquals(stripMarkdownFences('  ```json\n{"key": "value"}\n```  '), '{"key": "value"}');
+});
+
+test("generateInstructions includes the example of a translated JSON Schema", () => {
+  const schema = fromJsonSchema({
+    type: "object",
+    properties: { thesis: { type: "string", description: "the main claim" } },
+    required: ["thesis"],
+    examples: [{ thesis: "Cities need more trees." }],
+  });
+  assert(Result.isSuccess(schema));
+
+  assertEquals(
+    generateInstructions(schema.success),
+    `${HEADER}
+
+- thesis: string -- the main claim
+
+Example:
+{
+  "thesis": "Cities need more trees."
+}`,
+  );
 });

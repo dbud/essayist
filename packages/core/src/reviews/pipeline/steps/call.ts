@@ -43,7 +43,6 @@ export interface CallStructuredOptions<T extends Schema.Codec<unknown, Schema.Js
   input: string;
   models: readonly string[];
   schema: T;
-  includeExample?: boolean;
 }
 
 /** Call the model for a structured output, delivering the events to
@@ -58,7 +57,6 @@ export function callStructured<T extends Schema.Codec<unknown, Schema.Json>>(
       options.schema,
       options.models,
       {
-        includeExample: options.includeExample,
         onPrompt: (text) => options.onEvent({ type: "prompt", text }),
         onModelCall: (call) => options.onEvent({ type: "model_call", call }),
         onReasoning: (text) => options.onEvent({ type: "reasoning", text }),

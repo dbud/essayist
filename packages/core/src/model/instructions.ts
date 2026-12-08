@@ -1,7 +1,7 @@
 /**
  * The structured-output instructions the models read: a schema's shape rendered as pseudocode, plus
- * an optional example, and fence stripping for replies. The walker reads the schema's AST directly,
- * so the prompt text changes only when a schema's shape changes.
+ * its example when it has one, and fence stripping for replies. The walker reads the schema's AST
+ * directly, so the prompt text changes only when a schema's shape changes.
  */
 
 import { Schema, SchemaAST } from "effect";
@@ -162,10 +162,7 @@ function buildExample(object: SchemaAST.Objects): Schema.JsonObject | undefined 
   return Object.keys(example).length > 0 ? example : undefined;
 }
 
-export function generateInstructions(
-  schema: Schema.Constraint,
-  options?: { includeExample?: boolean },
-): string {
+export function generateInstructions(schema: Schema.Constraint): string {
   const ast = schema.ast;
   if (ast._tag !== "Objects") {
     return "Respond with valid JSON.";
@@ -177,12 +174,8 @@ export function generateInstructions(
     ...describeProperties(ast),
   ];
 
-  if (options?.includeExample) {
-    const example = buildExample(ast);
-    if (example) {
-      lines.push("", "Example:", JSON.stringify(example, null, 2));
-    }
-  }
+  const example = buildExample(ast);
+  if (example) lines.push("", "Example:", JSON.stringify(example, null, 2));
 
   return lines.join("\n");
 }
