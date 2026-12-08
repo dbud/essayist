@@ -15,19 +15,20 @@ import { outputType } from "./types.ts";
 export const MarkProposal = Schema.Struct({
   selectedText: Schema.String.annotate({
     description: "The exact text span to mark, copied verbatim from the source text.",
-    stub: "quote",
+    "x-stub": "quote",
   }),
   comment: Schema.String.annotate({
     description: "Concise, actionable comment attached to the mark.",
+    "x-stub": "comment",
   }),
   label: Schema.String.annotate({
     description: "Which aspect this mark is about. Use the allowed labels.",
-    stub: "label",
+    "x-stub": "label",
   }),
   lineHint: Schema.optionalKey(
     Schema.Int.annotate({
       description: "Line number of the span, when the text appears more than once.",
-      stub: "line",
+      "x-stub": "line",
     }),
   ),
 });

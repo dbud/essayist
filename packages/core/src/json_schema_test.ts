@@ -32,3 +32,14 @@ test("toJsonSchema -- keeps descriptions and translates back to the same checks"
   assertEquals(Schema.decodeUnknownSync(translated.success)({ text: "a" }), { text: "a" });
   assertThrows(() => Schema.decodeUnknownSync(translated.success)({ text: 1 }));
 });
+
+test("toJsonSchema and fromJsonSchema -- carry extension keywords over as annotations", () => {
+  const Quote = Schema.Struct({ text: Schema.String.annotate({ "x-stub": "quote" }) });
+
+  const jsonSchema = toJsonSchema(Quote);
+  assertEquals(jsonSchema.properties, { text: { type: "string", "x-stub": "quote" } });
+
+  const translated = fromJsonSchema(jsonSchema);
+  assert(Result.isSuccess(translated));
+  assertEquals(toJsonSchema(translated.success).properties, jsonSchema.properties);
+});
