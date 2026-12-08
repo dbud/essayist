@@ -19,6 +19,7 @@ const UNIT_STATES = [
   "running",
   "completed",
   "failed",
+  "skipped",
   "blocked",
 ] as const satisfies readonly ("pending" | "running" | NodeRun["status"])[];
 
@@ -43,8 +44,8 @@ export function initialProgress(plan: ReviewPlan): ReviewProgress {
 
 /**
  * Returns the same object when the event doesn't change the progress, so callers can skip sending
- * an update. Any failed node fails its unit; the last node completing or being blocked ends the
- * unit with that status. A unit that has ended keeps its state.
+ * an update. Any failed node fails its unit; the last node completing, being skipped or being
+ * blocked ends the unit with that status. A unit that has ended keeps its state.
  */
 export function applyTraceEvent(
   plan: ReviewPlan,
@@ -78,7 +79,7 @@ function nextState(
   const { status } = event.run;
   if (status === "failed") return "failed";
   if (event.nodeId === lastNodeId) return status;
-  return status === "completed" ? "running" : state;
+  return status === "completed" || status === "skipped" ? "running" : state;
 }
 
 /** The progress of a run with the seq of the last trace event it includes. */

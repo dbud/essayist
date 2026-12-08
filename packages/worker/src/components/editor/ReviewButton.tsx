@@ -96,7 +96,7 @@ type UnitState = ReviewProgress["units"][number]["state"];
 
 function segment(state: UnitState): RingSegment {
   if (state === "running") return "active";
-  if (state === "completed") return "done";
+  if (state === "completed" || state === "skipped") return "done";
   return state;
 }
 

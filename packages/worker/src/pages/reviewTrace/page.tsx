@@ -256,7 +256,7 @@ function NodeSection({ node }: { node: TraceNodeView }) {
     outputTokens += event.call.usage.outputTokens;
     cost += event.call.usage.cost ?? 0;
   }
-  const done = node.status === "completed" || node.status === "failed";
+  const done = node.status === "completed" || node.status === "failed" || node.status === "skipped";
   // A node that made no model call (source, gate, collect, an idle repair) has no work to show, so
   // it reads as a muted stripe.
   const idle = node.events.every((event) => event.type !== "model_call");
@@ -283,6 +283,11 @@ function NodeSection({ node }: { node: TraceNodeView }) {
                 <span class="badge badge--warning self-start">blocked</span>
               </div>
             )}
+            {node.status === "skipped" && (
+              <div class={metaCell}>
+                <span class="badge badge--surface self-start">skipped</span>
+              </div>
+            )}
             {done && node.startedAt !== undefined && node.completedAt !== undefined && (
               <div class={metaCell}>{duration(node.completedAt - node.startedAt)}</div>
             )}
@@ -298,7 +303,7 @@ function NodeSection({ node }: { node: TraceNodeView }) {
       {node.status === "failed" && node.error && (
         <div class="swiss-cell--data col-span-3 min-w-0 break-words">{node.error}</div>
       )}
-      {node.status === "blocked" && node.reason && (
+      {(node.status === "blocked" || node.status === "skipped") && node.reason && (
         <div class="swiss-cell--data col-span-3 min-w-0 break-words">{node.reason}</div>
       )}
       {node.events.map((event, i) => (

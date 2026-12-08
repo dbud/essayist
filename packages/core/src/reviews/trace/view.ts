@@ -120,4 +120,5 @@ function applyRun(view: TraceNodeView, run: NodeRun): void {
   view.startedAt = run.startedAt;
   view.completedAt = run.completedAt;
   if (run.status === "failed") view.error = run.error;
+  if (run.status === "skipped") view.reason = run.reason;
 }

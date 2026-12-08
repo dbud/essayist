@@ -24,6 +24,12 @@ export function logTraceEvent(event: TraceEvent): Effect.Effect<void> {
           node: event.nodeId,
           reason: event.run.reason,
         });
+      } else if (event.run.status === "skipped") {
+        return Effect.logInfo("node_end", {
+          node: event.nodeId,
+          durationMs: event.run.completedAt - event.run.startedAt,
+          reason: event.run.reason,
+        });
       } else {
         return Effect.logInfo("node_end", {
           node: event.nodeId,

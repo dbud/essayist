@@ -50,6 +50,24 @@ test("foldCompleted -- treats a node that committed nothing as completed", () =>
   assertEquals(folded.get("repair"), []);
 });
 
+test("foldCompleted -- keeps a skipped node with no artifacts", () => {
+  const folded = foldCompleted([
+    event(0, {
+      type: "node_end",
+      nodeId: "repair2",
+      run: {
+        nodeId: "repair2",
+        status: "skipped",
+        startedAt: 0,
+        completedAt: 1,
+        reason: "nothing rejected",
+      },
+    }),
+  ]);
+
+  assertEquals(folded, new Map([["repair2", []]]));
+});
+
 test("foldCompleted -- leaves out failed and blocked nodes", () => {
   const folded = foldCompleted([
     event(0, {

@@ -6,23 +6,22 @@ import { asMessage, describeCause } from "#/errors.ts";
 import { Artifact, encodeArtifact } from "./artifact.ts";
 import { type FlowGraph, FlowGraphError, type FlowNode } from "./graph.ts";
 import { inputsOf } from "./inputs.ts";
-import type { Step, StepContext } from "./step.ts";
+import { isSkipped, type Skipped, type Step, type StepContext } from "./step.ts";
+
+const FinishedRunFields = {
+  nodeId: Schema.String,
+  startedAt: Schema.Number,
+  completedAt: Schema.Number,
+};
 
 export const NodeRun = Schema.Union([
   Schema.Struct({
-    nodeId: Schema.String,
+    ...FinishedRunFields,
     status: Schema.Literal("completed"),
-    startedAt: Schema.Number,
-    completedAt: Schema.Number,
     artifacts: Schema.Array(Artifact),
   }),
-  Schema.Struct({
-    nodeId: Schema.String,
-    status: Schema.Literal("failed"),
-    startedAt: Schema.Number,
-    completedAt: Schema.Number,
-    error: Schema.String,
-  }),
+  Schema.Struct({ ...FinishedRunFields, status: Schema.Literal("failed"), error: Schema.String }),
+  Schema.Struct({ ...FinishedRunFields, status: Schema.Literal("skipped"), reason: Schema.String }),
   Schema.Struct({
     nodeId: Schema.String,
     status: Schema.Literal("blocked"),
@@ -148,11 +147,9 @@ export class FlowRunner<E, R = never> {
             Effect.gen({ self: this }, function* () {
               const run = yield* this.#execute(entry, inputs);
               nodeRuns.push(run);
-              if (run.status === "completed") {
-                commit(entry, run.artifacts);
-              } else {
-                errors.set(entry.node.id, run.error);
-              }
+              if (run.status === "completed") commit(entry, run.artifacts);
+              else if (run.status === "skipped") commit(entry, []);
+              else errors.set(entry.node.id, run.error);
               yield* Deferred.succeed(waker, entry.node.id);
             }),
           );
@@ -206,21 +203,7 @@ export class FlowRunner<E, R = never> {
       };
       const exit = yield* Effect.exit(step.run(config, context));
       const completedAt = yield* Clock.currentTimeMillis;
-      const run: FinishedNodeRun = Exit.isSuccess(exit)
-        ? {
-            nodeId: node.id,
-            status: "completed",
-            startedAt,
-            completedAt,
-            artifacts: exit.value.map((artifact) => ({ ...artifact, producedBy: node.id })),
-          }
-        : {
-            nodeId: node.id,
-            status: "failed",
-            startedAt,
-            completedAt,
-            error: describeCause(exit.cause),
-          };
+      const run = finishedRun(node.id, startedAt, completedAt, exit);
       yield* this.#emit({ type: "node_end", nodeId: node.id, run });
       return run;
     });
@@ -333,4 +316,24 @@ function blockReason<E, R>(
     }
   }
   return `upstream failure: ${[...errors.values()].join("; ")}`;
+}
+
+function finishedRun(
+  nodeId: string,
+  startedAt: number,
+  completedAt: number,
+  exit: Exit.Exit<readonly Artifact[] | Skipped, Error>,
+): FinishedNodeRun {
+  const finished = { nodeId, startedAt, completedAt };
+  if (Exit.isFailure(exit)) {
+    return { ...finished, status: "failed", error: describeCause(exit.cause) };
+  }
+  if (isSkipped(exit.value)) {
+    return { ...finished, status: "skipped", reason: exit.value.reason };
+  }
+  return {
+    ...finished,
+    status: "completed",
+    artifacts: exit.value.map((artifact) => ({ ...artifact, producedBy: nodeId })),
+  };
 }

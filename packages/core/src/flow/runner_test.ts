@@ -6,7 +6,7 @@ import { type Artifact, artifactType } from "./artifact.ts";
 import { forwardStep } from "./forward.ts";
 import type { FlowGraph } from "./graph.ts";
 import { type FlowEvent, type FlowRunOptions, type FlowRunResult, FlowRunner } from "./runner.ts";
-import { step } from "./step.ts";
+import { skip, step } from "./step.ts";
 
 interface Produced {
   readonly kind: "produced";
@@ -401,6 +401,40 @@ test("FlowRunner -- blocks nodes downstream of a failure", async () => {
     result.nodeRuns.find((run) => run.nodeId === "c"),
     { nodeId: "c", status: "blocked", reason: 'dependency "b" failed: boom' },
   );
+});
+
+test("FlowRunner -- records a skipped node and runs its dependents without its output", async () => {
+  let seen: readonly string[] = [];
+  const flow = new FlowRunner({
+    steps: {
+      ...steps,
+      produce: testStep({ config: Token, run: () => Effect.succeed(skip("nothing to do")) }),
+      sink: testStep({
+        config: Schema.Null,
+        run: (_, { inputs }) =>
+          Effect.gen(function* () {
+            seen = yield* inputs.of(content);
+            return [];
+          }),
+      }),
+    },
+  });
+
+  const result = await runFlow(flow, {
+    nodes: [
+      { id: "a", kind: "source", dependsOn: [], config: { text: "alpha" } },
+      { id: "p", kind: "produce", dependsOn: ["a"], config: { token: "one" } },
+      { id: "s", kind: "sink", dependsOn: ["a", "p"], config: null },
+    ],
+  });
+
+  assertEquals(result.status, "completed");
+  const skipped = result.nodeRuns.find((run) => run.nodeId === "p");
+  assert(skipped?.status === "skipped");
+  assertEquals(skipped.reason, "nothing to do");
+  assert(skipped.completedAt >= skipped.startedAt);
+  assertEquals(result.nodeRuns.find((run) => run.nodeId === "s")?.status, "completed");
+  assertEquals(seen, ["alpha"]);
 });
 
 test("FlowRunner -- keeps independent branches running after a failure", async () => {
