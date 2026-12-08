@@ -1,9 +1,11 @@
 import { Array as Arr, Effect, Result, Schema } from "effect";
 
+import { Files } from "#/files/service.ts";
 import type { FileMissingError } from "#/files/types.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { skip, step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
+import { numberLines } from "#/text/lines.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { commitConfig } from "./commit.ts";
@@ -30,7 +32,12 @@ export type MarkProposal = typeof MarkProposal.Type;
 export const PlacedMark = Schema.Struct({ ...MarkProposal.fields, markId: Schema.String });
 export type PlacedMark = typeof PlacedMark.Type;
 
-export const RejectedMark = Schema.Struct({ ...MarkProposal.fields, reason: Schema.String });
+export const RejectedMark = Schema.Struct({
+  ...MarkProposal.fields,
+  reason: Schema.String,
+  /** Numbered lines of the version around `lineHint`, when the text was not found. */
+  context: Schema.optionalKey(Schema.String),
+});
 export type RejectedMark = typeof RejectedMark.Type;
 
 export const MarkProposals = Schema.Struct({
@@ -62,37 +69,66 @@ export const CommitEvent = Schema.Struct({
 });
 export type CommitEvent = typeof CommitEvent.Type;
 
+/** Lines on each side of the hint in the context of a rejected mark. */
+const CONTEXT_LINES = 5;
+
+interface MarkOutcomes {
+  readonly placed: PlacedMark[];
+  readonly rejected: RejectedMark[];
+}
+
+type Outcome = Result.Result<PlacedMark, RejectedMark>;
+
 /** The proposals in order, each placed or rejected with the reason for the repair round. */
 export function placeMarks(
   proposals: readonly MarkProposal[],
   { pin, labels }: { readonly pin: ReviewPin; readonly labels: readonly string[] },
-): Effect.Effect<
-  { readonly placed: PlacedMark[]; readonly rejected: RejectedMark[] },
-  FileMissingError,
-  Marks | WorkspaceId
-> {
-  const reject = (proposal: MarkProposal, reason: string) =>
-    Result.fail<RejectedMark>({ ...proposal, reason });
+): Effect.Effect<MarkOutcomes, FileMissingError, Files | Marks | WorkspaceId> {
   return Effect.gen(function* () {
     const marks = yield* Marks;
+    const readVersion = yield* Effect.cached(
+      Files.use((files) => files.read(pin.fileId, pin.versionId)),
+    );
+
+    const place = (proposal: MarkProposal) =>
+      marks.mark({ ...pin, ...proposal }).pipe(
+        Effect.map((mark): Outcome => Result.succeed({ ...proposal, markId: mark.id })),
+        Effect.catchTag("MarkTextNotFoundError", (error) => {
+          const rejected: RejectedMark = { ...proposal, reason: error.message };
+          if (proposal.lineHint === undefined) {
+            return Effect.succeed<Outcome>(Result.fail(rejected));
+          }
+          return contextAround(readVersion, proposal.lineHint).pipe(
+            Effect.map((context): Outcome => Result.fail({ ...rejected, context })),
+          );
+        }),
+      );
+
     const outcomes = yield* Effect.forEach(proposals, (proposal) =>
       labels.includes(proposal.label)
-        ? marks.mark({ ...pin, ...proposal }).pipe(
-            Effect.map((mark) => Result.succeed<PlacedMark>({ ...proposal, markId: mark.id })),
-            Effect.catchTag("MarkTextNotFoundError", (error) =>
-              Effect.succeed(reject(proposal, error.message)),
-            ),
-          )
-        : Effect.succeed(
-            reject(
-              proposal,
-              `label "${proposal.label}" is not allowed; use one of: ${labels.join(", ")}`,
-            ),
-          ),
+        ? place(proposal)
+        : Effect.succeed<Outcome>(Result.fail(labelNotAllowed(proposal, labels))),
     );
     const [placed, rejected] = Arr.partition(outcomes, (outcome) => outcome);
     return { placed, rejected };
   });
+}
+
+function labelNotAllowed(proposal: MarkProposal, labels: readonly string[]): RejectedMark {
+  const reason = `label "${proposal.label}" is not allowed; use one of: ${labels.join(", ")}`;
+  return { ...proposal, reason };
+}
+
+/** Numbered lines of the version around `line`. */
+function contextAround<E, R>(
+  readVersion: Effect.Effect<{ readonly content: string }, E, R>,
+  line: number,
+): Effect.Effect<string, E, R> {
+  return readVersion.pipe(
+    Effect.map(({ content }) =>
+      numberLines(content, { from: line - CONTEXT_LINES, to: line + CONTEXT_LINES }),
+    ),
+  );
 }
 
 /** Places the proposed marks of its input and writes the placed and the rejected ones, even when

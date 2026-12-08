@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { Files } from "#/files/service.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { step } from "#/flow/step.ts";
+import { numberLines } from "#/text/lines.ts";
 
 export const content = artifactType("content", Schema.String);
 
@@ -20,10 +21,6 @@ export const sourceStep = step()({
     Effect.gen(function* () {
       const files = yield* Files;
       const snapshot = yield* files.read(fileId, versionId);
-      const numbered = snapshot.content
-        .split("\n")
-        .map((line, i) => `${String(i + 1).padStart(6)}: ${line}`)
-        .join("\n");
-      return [yield* artifact(content, numbered)];
+      return [yield* artifact(content, numberLines(snapshot.content))];
     }),
 });

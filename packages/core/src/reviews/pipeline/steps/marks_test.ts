@@ -67,6 +67,32 @@ test("placeMarks -- text that is not found keeps its reason", async () => {
   );
 });
 
+test("placeMarks -- text not found near a hint gets the numbered lines around it", async () => {
+  await runInWorkspace(() =>
+    Effect.gen(function* () {
+      const lines = Array.from({ length: 20 }, (_, index) => `line ${index + 1}`);
+      const pin = yield* pinOn(lines.join("\n"));
+
+      const { rejected } = yield* placeMarks(
+        [
+          { selectedText: "lime 10", comment: "near", label: "grammar", lineHint: 10 },
+          { selectedText: "lime", comment: "no hint", label: "grammar" },
+        ],
+        { pin, labels: LABELS },
+      );
+
+      assertEquals(
+        rejected[0].context,
+        lines
+          .slice(4, 15)
+          .map((line, index) => `${String(index + 5).padStart(6)}: ${line}`)
+          .join("\n"),
+      );
+      assertEquals("context" in rejected[1], false);
+    }),
+  );
+});
+
 test("placeMarks -- rejects labels outside those of the step", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
