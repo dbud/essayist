@@ -1,6 +1,6 @@
 import type { ForwardConfig } from "#/flow/forward.ts";
 import type { FlowGraph, FlowNode } from "#/flow/graph.ts";
-import { upstreamNodes } from "#/reviews/pipeline/bindings.ts";
+import { upstreamNodes } from "#/reviews/bindings.ts";
 import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 import type { ReviewPlan } from "#/reviews/progress.ts";
 

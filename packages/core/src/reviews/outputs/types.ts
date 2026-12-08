@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 import type { Step } from "#/flow/step.ts";
 import { toJsonSchema } from "#/json_schema.ts";
-import type { Bindings } from "#/reviews/pipeline/bindings.ts";
+import type { Bindings } from "#/reviews/bindings.ts";
 
 /** Settings of the pass for its output types. */
 export interface PassContext {

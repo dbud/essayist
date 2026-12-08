@@ -6,7 +6,7 @@ import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { inputsOf } from "#/flow/inputs.ts";
 import { skip } from "#/flow/step.ts";
 import { ModelClient } from "#/model/service.ts";
-import { constant, local, upstream } from "#/reviews/pipeline/bindings.ts";
+import { constant, local, upstream } from "#/reviews/bindings.ts";
 
 import { type CallConfig, type CallEvent, callStep, PromptRenderError } from "./call.ts";
 

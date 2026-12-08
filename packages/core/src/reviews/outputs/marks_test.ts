@@ -8,8 +8,8 @@ import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { inputsOf } from "#/flow/inputs.ts";
 import { isSkipped, skip } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
-import { constant } from "#/reviews/pipeline/bindings.ts";
-import { ReviewPin } from "#/reviews/pipeline/pin.ts";
+import { constant } from "#/reviews/bindings.ts";
+import { ReviewPin } from "#/reviews/pin.ts";
 import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
 
 import {

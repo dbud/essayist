@@ -3,9 +3,9 @@ import { Exit, Result, Schema } from "effect";
 import { test } from "vitest";
 
 import type { Step } from "#/flow/step.ts";
+import { constant, local, upstream } from "#/reviews/bindings.ts";
 import { marksOutput } from "#/reviews/outputs/marks.ts";
 import { summaryOutput } from "#/reviews/outputs/summary.ts";
-import { constant, local, upstream } from "#/reviews/pipeline/bindings.ts";
 import { reviewSteps } from "#/reviews/pipeline/steps.ts";
 import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 

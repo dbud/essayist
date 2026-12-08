@@ -2,9 +2,9 @@ import { Array as Arr, Exit, Result, Schema } from "effect";
 
 import { describeCause } from "#/errors.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
+import { type Binding, type Bindings, local, upstream } from "#/reviews/bindings.ts";
 import { builtInOutputs } from "#/reviews/outputs/builtins.ts";
 import { fieldsOf, type OutputType, type PassContext } from "#/reviews/outputs/types.ts";
-import { type Binding, type Bindings, local, upstream } from "#/reviews/pipeline/bindings.ts";
 import { templateRefs } from "#/text/template.ts";
 
 import {

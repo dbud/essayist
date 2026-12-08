@@ -9,7 +9,7 @@ import {
   ModelClient,
   type StructuredParseError,
 } from "#/model/service.ts";
-import { Bindings, type Lookup, resolveBindings } from "#/reviews/pipeline/bindings.ts";
+import { Bindings, type Lookup, resolveBindings } from "#/reviews/bindings.ts";
 import { renderTemplate, TemplateError } from "#/text/template.ts";
 
 /** `callStructured` delivers them in order and ends with `output`. */
