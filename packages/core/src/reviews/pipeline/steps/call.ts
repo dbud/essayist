@@ -24,7 +24,8 @@ export const CallConfig = Schema.Struct({
   /** Unrendered templates, a block each. */
   prompt: Schema.Array(Schema.String),
   models: Schema.NonEmptyArray(Schema.NonEmptyString),
-  output: Schema.String,
+  /** Artifact type of the output. */
+  writes: Schema.String,
   /** JSON Schema of the output. */
   schema: Schema.JsonObject,
   /** Values for the template names beyond the inputs. */

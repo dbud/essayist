@@ -4,13 +4,7 @@ import { describeCause } from "#/errors.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
 import { templateRefs } from "#/text/template.ts";
 
-import {
-  type PassDocument,
-  PassInvalidError,
-  type PassStep,
-  promptBlocks,
-  extraFields,
-} from "./document.ts";
+import { type PassDocument, PassInvalidError, type PassStep, extraFields } from "./document.ts";
 import { builtInOutputs, type OutputType } from "./outputs.ts";
 import { REPAIR_SCOPE, RUN_SCOPE, type Scope, upstream } from "./scope.ts";
 
@@ -98,11 +92,11 @@ function checkStep(
   problems.push(...clashes(base, typeScope));
   const scope: Scope = { ...base, ...typeScope };
   const systemInputs = checkRefs(id, [step.system ?? document.system ?? ""], document, scope);
-  const promptInputs = checkRefs(id, promptBlocks(step.prompt), document, scope);
+  const promptInputs = checkRefs(id, step.prompt, document, scope);
   const repairPromptInputs =
     step.repair === undefined
       ? Result.succeed([])
-      : checkRefs(id, promptBlocks(step.repair.prompt), document, { ...scope, ...REPAIR_SCOPE });
+      : checkRefs(id, step.repair.prompt, document, { ...scope, ...REPAIR_SCOPE });
   for (const checked of [systemInputs, promptInputs, repairPromptInputs]) {
     if (Result.isFailure(checked)) problems.push(...checked.failure);
   }

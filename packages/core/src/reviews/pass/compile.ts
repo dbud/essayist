@@ -6,7 +6,7 @@ import type { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
 import type { ReviewPlan } from "#/reviews/progress.ts";
 
 import type { CheckedPass, CheckedStep } from "./check.ts";
-import { ESSAY, extraFields, type PassDocument, promptBlocks } from "./document.ts";
+import { ESSAY, extraFields, type PassDocument } from "./document.ts";
 
 export interface CompiledPass {
   readonly graph: FlowGraph;
@@ -33,17 +33,43 @@ export function compilePass({ document, steps }: CheckedPass, pin: ReviewPin): C
  * every commit. */
 function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPin): FlowNode[] {
   const { id, step, output, inputs, repairInputs } = checked;
-  const call = callConfig(checked, document, promptBlocks(step.prompt));
-  if (!output.commits) return [{ id, kind: "call", dependsOn: inputs, config: call }];
+  if (!output.commits) {
+    return [
+      {
+        id,
+        kind: "call",
+        dependsOn: inputs,
+        config: {
+          ...callConfigBase(checked, document),
+          prompt: step.prompt,
+          writes: step.output,
+        } satisfies CallConfig,
+      },
+    ];
+  }
 
+  const proposed = `${step.output}.proposed`;
   const commit: CommitConfig = { output: step.output, pin, fields: extraFields(step) };
   const nodes: FlowNode[] = [
-    { id: `${id}.call`, kind: "call", dependsOn: inputs, config: call },
+    {
+      id: `${id}.call`,
+      kind: "call",
+      dependsOn: inputs,
+      config: {
+        ...callConfigBase(checked, document),
+        prompt: step.prompt,
+        writes: proposed,
+      } satisfies CallConfig,
+    },
     { id: `${id}.commit`, kind: "commit", dependsOn: [`${id}.call`], config: commit },
   ];
   const commits = [`${id}.commit`];
   if (step.repair !== undefined) {
-    const repair = callConfig(checked, document, promptBlocks(step.repair.prompt));
+    const repair: CallConfig = {
+      ...callConfigBase(checked, document),
+      prompt: step.repair.prompt,
+      writes: proposed,
+    };
     for (let round = 1; round <= (step.repair.rounds ?? 1); round++) {
       const before = commits[commits.length - 1];
       nodes.push(
@@ -68,16 +94,13 @@ function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPi
   return nodes;
 }
 
-function callConfig(
+function callConfigBase(
   { step, output, scope }: CheckedStep,
   document: PassDocument,
-  prompt: readonly string[],
-): CallConfig {
+): Omit<CallConfig, "prompt" | "writes"> {
   return {
     system: step.system ?? document.system ?? "",
-    prompt,
     models: step.models ?? document.models,
-    output: step.output,
     schema: output.jsonSchema,
     constants: Object.fromEntries(
       Object.entries(scope).flatMap(([name, binding]) =>

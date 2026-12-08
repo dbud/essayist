@@ -98,7 +98,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     system: "You are an editor.",
     prompt: ["Read it. {{essay}}"],
     models: ["m/a"],
-    output: "analysis",
+    writes: "analysis",
     schema: { type: "object", properties: { thesis: { type: "string" } } },
     constants: {},
   });
@@ -111,7 +111,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     system: "You are an editor.",
     prompt: ["Repair these.", "{{rejected}}"],
     models: ["m/a"],
-    output: "marks",
+    writes: "marks.proposed",
     schema: marks.jsonSchema,
     constants: { labels: "- grammar: Grammar, mechanics, usage" },
   });
@@ -120,7 +120,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     system: "You are an editor.",
     prompt: ["Summarize {{mechanics}}."],
     models: ["m/b"],
-    output: "summary",
+    writes: "summary",
     schema: summary.jsonSchema,
     constants: {},
   });

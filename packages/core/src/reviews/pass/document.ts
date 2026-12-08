@@ -1,4 +1,4 @@
-import { Exit, Result, Schema } from "effect";
+import { Exit, Result, Schema, SchemaTransformation } from "effect";
 import { parseDocument } from "yaml";
 
 import { describeCause } from "#/errors.ts";
@@ -8,13 +8,19 @@ export const ESSAY = "essay";
 
 const Models = Schema.NonEmptyArray(Schema.NonEmptyString);
 
-/** Blocks are joined with blank lines. */
-export const Prompt = Schema.Union([Schema.String, Schema.NonEmptyArray(Schema.String)]);
-export type Prompt = typeof Prompt.Type;
+const Blocks = Schema.NonEmptyArray(Schema.String);
 
-export function promptBlocks(prompt: Prompt): readonly string[] {
-  return typeof prompt === "string" ? [prompt] : prompt;
-}
+/** A single block or a list of blocks, decoded as a list. Blocks are joined with blank lines. */
+export const Prompt = Schema.Union([Schema.String, Blocks]).pipe(
+  Schema.decodeTo(
+    Blocks,
+    SchemaTransformation.transform<typeof Blocks.Type, string | typeof Blocks.Type>({
+      decode: (prompt) => (typeof prompt === "string" ? [prompt] : prompt),
+      encode: (blocks) => (blocks.length === 1 ? blocks[0] : blocks),
+    }),
+  ),
+);
+export type Prompt = typeof Prompt.Type;
 
 export const StepFields = Schema.Struct({
   prompt: Prompt,

@@ -1,8 +1,8 @@
 import { assert, assertEquals } from "@std/assert";
-import { Result } from "effect";
+import { Result, Schema } from "effect";
 import { test } from "vitest";
 
-import { parsePass } from "./document.ts";
+import { parsePass, Prompt } from "./document.ts";
 
 const problems = (text: string) => {
   const parsed = parsePass(text);
@@ -34,6 +34,19 @@ steps:
   assertEquals(Object.keys(steps), ["mechanics", "synthesize"]);
   assertEquals(steps.synthesize.prompt, ["Summarize.", "Quote exact spans."]);
   assertEquals(steps.mechanics.labels, ["grammar"]);
+});
+
+test("Prompt -- decodes a single block as a list and encodes it back as a string", () => {
+  assertEquals(Schema.decodeUnknownSync(Prompt)("Read it."), ["Read it."]);
+  assertEquals(Schema.decodeUnknownSync(Prompt)(["Read it.", "Then mark it."]), [
+    "Read it.",
+    "Then mark it.",
+  ]);
+  assertEquals(Schema.encodeSync(Prompt)(["Read it."]), "Read it.");
+  assertEquals(Schema.encodeSync(Prompt)(["Read it.", "Then mark it."]), [
+    "Read it.",
+    "Then mark it.",
+  ]);
 });
 
 test("parsePass -- fails with the YAML syntax errors", () => {
