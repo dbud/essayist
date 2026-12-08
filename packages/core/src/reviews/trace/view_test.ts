@@ -1,14 +1,14 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import type { FlowEvent, NodeKind } from "#/flow/types.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/registry.ts";
+import type { FlowEvent } from "#/flow/runner.ts";
+import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
 
 import type { TraceEvent } from "./types.ts";
 import { groupTraceNodes } from "./view.ts";
 
 /** Stamps seq and a wall clock so folds see realistic trace entries. */
-function trace(events: FlowEvent<ReviewTypes>[]): TraceEvent[] {
+function trace(events: FlowEvent<ReviewNodeEvent>[]): TraceEvent[] {
   return events.map((event, seq) => ({ ...event, seq, at: 100 + seq }));
 }
 
@@ -123,7 +123,7 @@ function modelCall(
     cost?: number;
   },
   nodeId = "n",
-): FlowEvent<ReviewTypes> {
+): FlowEvent<ReviewNodeEvent> {
   return {
     type: "custom",
     nodeId,
@@ -238,7 +238,7 @@ test("groupTraceNodes -- a skipped node opens its own section", () => {
 });
 
 test("groupTraceNodes -- attaches kind when a map is supplied", () => {
-  const kindOf = new Map<string, NodeKind<ReviewTypes>>([["analyze", "model.call"]]);
+  const kindOf = new Map([["analyze", "call"]]);
   const { nodes } = groupTraceNodes(
     trace([
       { type: "node_start", nodeId: "analyze" },
@@ -246,7 +246,7 @@ test("groupTraceNodes -- attaches kind when a map is supplied", () => {
     ]),
     kindOf,
   );
-  assertEquals(nodes[0].kind, "model.call");
+  assertEquals(nodes[0].kind, "call");
   assertEquals(nodes[1].kind, undefined);
 });
 
