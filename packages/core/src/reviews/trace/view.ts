@@ -1,23 +1,22 @@
-import type { NodeKind } from "#/flow/types.ts";
+import type { NodeRun } from "#/flow/runner.ts";
 import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
-import type { ReviewTypes } from "#/reviews/pipeline/registry.ts";
 
 import type { TraceEvent } from "./types.ts";
 
 /** The events and lifecycle of a single node. */
 export interface TraceNodeView {
   nodeId: string;
-  kind?: NodeKind<ReviewTypes>;
+  kind?: string;
   /** Absent on a node that never started, which only ever skips. */
   startedAt?: number;
   completedAt?: number;
-  status?: "completed" | "failed" | "skipped";
+  status?: NodeRun["status"];
   error?: string;
   reason?: string;
   events: ReviewNodeEvent[];
 }
 
-/** Summed across every model call's usage, attached or orphaned. */
+/** Summed over the usage of every model call, attached or orphaned. */
 export interface TraceTotals {
   inputTokens: number;
   outputTokens: number;
@@ -44,7 +43,7 @@ export interface TraceView {
  */
 export function groupTraceNodes(
   trace: readonly TraceEvent[],
-  kindOf?: Map<string, NodeKind<ReviewTypes>>,
+  kindOf?: ReadonlyMap<string, string>,
 ): TraceView {
   const nodes: TraceNodeView[] = [];
   const orphans: TraceEvent[] = [];
@@ -110,22 +109,15 @@ export function groupTraceNodes(
   }
 }
 
-function applyRun(
-  view: TraceNodeView,
-  run: Extract<TraceEvent, { type: "node_end" }>["run"],
-): void {
+function applyRun(view: TraceNodeView, run: NodeRun): void {
   view.status = run.status;
-  switch (run.status) {
-    case "completed":
-    case "failed":
-      view.completedAt = run.completedAt;
-      view.startedAt = run.startedAt;
-      break;
-    case "skipped":
-      // A skipped node never ran, so it has no start time of its own.
-      view.startedAt = undefined;
-      view.reason = run.reason;
-      break;
+  if (run.status === "skipped") {
+    // A skipped node never ran, so it has no start time of its own.
+    view.startedAt = undefined;
+    view.reason = run.reason;
+    return;
   }
+  view.startedAt = run.startedAt;
+  view.completedAt = run.completedAt;
   if (run.status === "failed") view.error = run.error;
 }
