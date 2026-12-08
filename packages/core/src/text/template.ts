@@ -20,10 +20,11 @@ export class TemplateError extends Schema.TaggedError<TemplateError>()("Template
 const REFERENCE = /(?<indent>^[ \t]*)?\{\{(?<ref>.*?)\}\}/gm;
 const NAME_AND_PATH = /^[A-Za-z_][\w-]*(?:\.[\w-]+)*$/;
 
-/** In order of first appearance, without repeats. Fails with every malformed reference. */
-export function templateRefs(
-  template: string,
-): Result.Result<TemplateRef[], readonly TemplateError[]> {
+/** `refs` in order of first appearance, without repeats; `errors` for the malformed ones. */
+export function templateRefs(template: string): {
+  readonly refs: readonly TemplateRef[];
+  readonly errors: readonly TemplateError[];
+} {
   const refs = new Map<string, TemplateRef>();
   const errors: TemplateError[] = [];
   for (const match of template.matchAll(REFERENCE)) {
@@ -32,7 +33,7 @@ export function templateRefs(
     if (Result.isFailure(ref)) errors.push(new TemplateError({ ref: text, reason: ref.failure }));
     else if (!refs.has(text)) refs.set(text, ref.success);
   }
-  return errors.length > 0 ? Result.fail(errors) : Result.succeed([...refs.values()]);
+  return { refs: [...refs.values()], errors };
 }
 
 /** A string as it is; any other value as YAML. */

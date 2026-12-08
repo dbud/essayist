@@ -17,20 +17,23 @@ const messages = <A>(result: Result.Result<A, readonly Error[]>) =>
 
 test("templateRefs -- in order of first appearance, without repeats", () => {
   assertEquals(
-    templateRefs("{{ analyze.thesis }} then {{essay}}, again {{analyze.thesis}} and {{analyze}}"),
-    Result.succeed([
+    templateRefs("{{ analyze.thesis }} then {{essay}}, again {{analyze.thesis}} and {{analyze}}")
+      .refs,
+    [
       { name: "analyze", path: ["thesis"] },
       { name: "essay", path: [] },
       { name: "analyze", path: [] },
-    ]),
+    ],
   );
 });
 
-test("templateRefs -- fails with every malformed reference", () => {
-  assertEquals(messages(templateRefs("{{ analyze thesis }} and {{}} and {{essay}}")), [
-    "{{analyze thesis}}: not a name or a dotted path",
-    "{{}}: not a name or a dotted path",
-  ]);
+test("templateRefs -- reports every malformed reference beside the well-formed ones", () => {
+  const { refs, errors } = templateRefs("{{ analyze thesis }} and {{}} and {{essay}}");
+  assertEquals(refs, [{ name: "essay", path: [] }]);
+  assertEquals(
+    errors.map(({ message }) => message),
+    ["{{analyze thesis}}: not a name or a dotted path", "{{}}: not a name or a dotted path"],
+  );
 });
 
 test("renderTemplate -- inserts strings as they are and other values as YAML", () => {

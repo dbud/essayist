@@ -3,26 +3,30 @@ import { parseDocument } from "yaml";
 
 import { describeCause } from "#/errors.ts";
 
+/** Run input for every template: the essay with numbered lines. */
+export const ESSAY = "essay";
+
 const Models = Schema.NonEmptyArray(Schema.NonEmptyString);
 
+export const StepFields = Schema.Struct({
+  /** Blocks are joined with blank lines. */
+  prompt: Schema.Union([Schema.String, Schema.NonEmptyArray(Schema.String)]),
+  output: Schema.NonEmptyString,
+  models: Schema.optionalKey(Models),
+  system: Schema.optionalKey(Schema.String),
+});
+
 /** Other fields belong to the output type of the step. */
-export const PassStep = Schema.StructWithRest(
-  Schema.Struct({
-    /** Blocks are joined with blank lines. */
-    prompt: Schema.Union([Schema.String, Schema.NonEmptyArray(Schema.String)]),
-    output: Schema.NonEmptyString,
-    models: Schema.optionalKey(Models),
-    system: Schema.optionalKey(Schema.String),
-  }),
-  [Schema.Record(Schema.String, Schema.Json)],
-);
+export const PassStep = Schema.StructWithRest(StepFields, [
+  Schema.Record(Schema.String, Schema.Json),
+]);
 export type PassStep = typeof PassStep.Type;
 
 export const PassDocument = Schema.Struct({
   name: Schema.NonEmptyString,
   models: Models,
   system: Schema.optionalKey(Schema.String),
-  /** The step whose output finishes the run. */
+  /** Id of the step with the run result. */
   result: Schema.NonEmptyString,
   /** Descriptions by label. */
   labels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
