@@ -1,10 +1,9 @@
 import {
   Category,
   randomId,
-  readPass,
   ReviewConfig,
-  ReviewPass,
   ReviewRuns,
+  savePass,
   WorkspaceId,
   Workspaces,
 } from "@essayist/core";
@@ -25,15 +24,9 @@ export const adminHandlers = HttpApiBuilder.group(
     const runs = yield* ReviewRuns;
     const workspacesStore = yield* Workspaces;
     const OK = { ok: true as const };
-    const savePass = (id: string, document: string) =>
-      Effect.gen(function* () {
-        const checked = yield* Effect.fromResult(readPass(document)).pipe(
-          Effect.mapError((error) => new ApiBadRequest({ message: error.message })),
-        );
-        const pass = new ReviewPass({ id, name: checked.document.name, document });
-        yield* config.saveReviewPass(pass);
-        return pass;
-      });
+    const asBadRequest = Effect.mapError(
+      (error: { readonly message: string }) => new ApiBadRequest({ message: error.message }),
+    );
     const requireAccess = (wsId: string) =>
       Effect.gen(function* () {
         const { user } = yield* UserSession;
@@ -54,8 +47,16 @@ export const adminHandlers = HttpApiBuilder.group(
         return config.saveCategory(category).pipe(Effect.as(category));
       },
       deleteCategory: (req) => config.deleteCategory(req.params.id).pipe(Effect.as(OK)),
-      createReviewPass: (req) => savePass(randomId(), req.payload.document),
-      updateReviewPass: (req) => savePass(req.params.id, req.payload.document),
+      createReviewPass: (req) =>
+        savePass(randomId(), req.payload.document).pipe(
+          asBadRequest,
+          Effect.provideService(ReviewConfig, config),
+        ),
+      updateReviewPass: (req) =>
+        savePass(req.params.id, req.payload.document).pipe(
+          asBadRequest,
+          Effect.provideService(ReviewConfig, config),
+        ),
       deleteReviewPass: (req) => config.deleteReviewPass(req.params.id).pipe(Effect.as(OK)),
       setActiveReviewPass: (req) =>
         Effect.gen(function* () {
