@@ -8,22 +8,33 @@ import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { inputsOf } from "#/flow/inputs.ts";
 import { isSkipped, skip } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
+import { ReviewPin } from "#/reviews/pipeline/pin.ts";
 import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
 
-import { type CommitEvent, placeMarks, marksCommitStep, MarkProposals } from "./marks.ts";
-import type { ReviewPin } from "./source.ts";
+import {
+  type CommitEvent,
+  type MarkProposal,
+  MarkProposals,
+  marksCommitStep,
+  placeMarks,
+} from "./marks.ts";
 
 /** The pin of a file under review. */
 const pinOn = (content: string) =>
   reviewedFile(content).pipe(
-    Effect.map(({ file, version, run }): ReviewPin => ({
+    Effect.map(({ file, version, run }): Pin => ({
       fileId: file.id,
       versionId: version.id,
       runId: run.id,
     })),
   );
 
+type Pin = typeof ReviewPin.Service;
+
 const LABELS = ["grammar"];
+
+const place = (pin: Pin, proposals: readonly MarkProposal[]) =>
+  placeMarks(proposals, LABELS).pipe(Effect.provideService(ReviewPin, pin));
 
 test("placeMarks -- places marks on the reviewed version, with their label", async () => {
   await runInWorkspace(() =>
@@ -31,10 +42,9 @@ test("placeMarks -- places marks on the reviewed version, with their label", asy
       const pin = yield* pinOn("hello brave world");
       yield* Files.use((files) => files.writeAt("essay.md", "a newer version"));
 
-      const outcome = yield* placeMarks(
-        [{ selectedText: "brave", comment: "Adjective earns its place.", label: "grammar" }],
-        { pin, labels: LABELS },
-      );
+      const outcome = yield* place(pin, [
+        { selectedText: "brave", comment: "Adjective earns its place.", label: "grammar" },
+      ]);
 
       const [mark] = yield* Marks.use((marks) => marks.ofRun(pin.runId));
       assertEquals(outcome, {
@@ -57,10 +67,9 @@ test("placeMarks -- text that is not found keeps its reason", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
-      const { placed, rejected } = yield* placeMarks(
-        [{ selectedText: "brave", comment: "ghost span", label: "grammar" }],
-        { pin, labels: LABELS },
-      );
+      const { placed, rejected } = yield* place(pin, [
+        { selectedText: "brave", comment: "ghost span", label: "grammar" },
+      ]);
       assertEquals(placed, []);
       assertObjectMatch(rejected[0], { reason: "selected text not found" });
     }),
@@ -73,13 +82,10 @@ test("placeMarks -- text not found near a hint gets the numbered lines around it
       const lines = Array.from({ length: 20 }, (_, index) => `line ${index + 1}`);
       const pin = yield* pinOn(lines.join("\n"));
 
-      const { rejected } = yield* placeMarks(
-        [
-          { selectedText: "lime 10", comment: "near", label: "grammar", lineHint: 10 },
-          { selectedText: "lime", comment: "no hint", label: "grammar" },
-        ],
-        { pin, labels: LABELS },
-      );
+      const { rejected } = yield* place(pin, [
+        { selectedText: "lime 10", comment: "near", label: "grammar", lineHint: 10 },
+        { selectedText: "lime", comment: "no hint", label: "grammar" },
+      ]);
 
       assertEquals(
         rejected[0].context,
@@ -97,10 +103,9 @@ test("placeMarks -- rejects labels outside those of the step", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
-      const { rejected } = yield* placeMarks(
-        [{ selectedText: "hello", comment: "wrong label", label: "tone" }],
-        { pin, labels: LABELS },
-      );
+      const { rejected } = yield* place(pin, [
+        { selectedText: "hello", comment: "wrong label", label: "tone" },
+      ]);
       assertObjectMatch(rejected[0], {
         reason: 'label "tone" is not allowed; use one of: grammar',
       });
@@ -114,10 +119,9 @@ test("placeMarks -- a missing version fails the step", async () => {
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const error = yield* Effect.flip(
-        placeMarks([{ selectedText: "hello", comment: "a note", label: "grammar" }], {
-          pin: { ...pin, versionId: "nope" },
-          labels: LABELS,
-        }),
+        place({ ...pin, versionId: "nope" }, [
+          { selectedText: "hello", comment: "a note", label: "grammar" },
+        ]),
       );
       assertInstanceOf(error, FileMissingError);
     }),
@@ -133,17 +137,19 @@ test("placeMarks -- every mark carries a label", () => {
   assertEquals(Result.isFailure(parsed), true);
 });
 
-const runCommit = (pin: ReviewPin, inputs: readonly Artifact[]) =>
+const runCommit = (pin: Pin, inputs: readonly Artifact[]) =>
   Effect.gen(function* () {
     const events: CommitEvent[] = [];
-    const output = yield* marksCommitStep.run(
-      { pin, fields: { labels: ["grammar"] } },
-      {
-        inputs: inputsOf(inputs),
-        emit: (event) => Effect.sync(() => void events.push(event)),
-        artifact: (artifactType, data) => encodeArtifact(artifactType, data, "mechanics.commit"),
-      },
-    );
+    const output = yield* marksCommitStep
+      .run(
+        { labels: ["grammar"] },
+        {
+          inputs: inputsOf(inputs),
+          emit: (event) => Effect.sync(() => void events.push(event)),
+          artifact: (artifactType, data) => encodeArtifact(artifactType, data, "mechanics.commit"),
+        },
+      )
+      .pipe(Effect.provideService(ReviewPin, pin));
     return { output, events };
   });
 

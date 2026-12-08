@@ -2,8 +2,6 @@ import type { ForwardConfig } from "#/flow/forward.ts";
 import type { FlowGraph, FlowNode } from "#/flow/graph.ts";
 import { upstreamNodes } from "#/reviews/pipeline/bindings.ts";
 import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
-import type { CommitConfig } from "#/reviews/pipeline/steps/commit.ts";
-import type { ReviewPin } from "#/reviews/pipeline/steps/source.ts";
 import type { ReviewPlan } from "#/reviews/progress.ts";
 
 import type { CheckedPass, CheckedStep } from "./check.ts";
@@ -15,11 +13,11 @@ export interface CompiledPass {
 }
 
 /** The last node of every step has the id of the step, so a reference to a step depends on it. */
-export function compilePass({ document, steps }: CheckedPass, pin: ReviewPin): CompiledPass {
-  const nodes: FlowNode[] = [{ id: ESSAY, kind: "source", dependsOn: [], config: pin }];
+export function compilePass({ document, steps }: CheckedPass): CompiledPass {
+  const nodes: FlowNode[] = [{ id: ESSAY, kind: "source", dependsOn: [], config: {} }];
   const plan = new Map<string, readonly string[]>();
   for (const checked of steps) {
-    const stepNodes = compileStep(checked, document, pin);
+    const stepNodes = compileStep(checked, document);
     nodes.push(...stepNodes);
     plan.set(
       checked.id,
@@ -32,7 +30,7 @@ export function compilePass({ document, steps }: CheckedPass, pin: ReviewPin): C
 /** A single `call` node for a stored-only type. For a type that commits: a `call`, a commit node
  * of kind `<output>.commit`, then a repair `call` and a commit node per repair round, then a
  * `forward` with the accepted items of every commit. */
-function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPin): FlowNode[] {
+function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
   const { id, step, output, bindings, repair } = checked;
   const inputs = upstreamNodes(bindings);
   if (!output.commits) {
@@ -53,7 +51,7 @@ function compileStep(checked: CheckedStep, document: PassDocument, pin: ReviewPi
 
   const proposedType = `${step.output}.proposed`;
   const commitKind = `${step.output}.commit`;
-  const commitConfig: CommitConfig = { pin, fields: extraFields(step) };
+  const commitConfig = extraFields(step);
   const commitId = (round: number) => (round === 0 ? `${id}.commit` : `${id}.commit${round}`);
   const nodes: FlowNode[] = [
     {

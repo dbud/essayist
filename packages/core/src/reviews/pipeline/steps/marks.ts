@@ -5,11 +5,9 @@ import type { FileMissingError } from "#/files/types.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { skip, step } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
+import { ReviewPin } from "#/reviews/pipeline/pin.ts";
 import { numberLines } from "#/text/lines.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
-
-import { commitConfig } from "./commit.ts";
-import type { ReviewPin } from "./source.ts";
 
 export const MarkProposal = Schema.Struct({
   selectedText: Schema.String.annotate({
@@ -82,10 +80,11 @@ type Outcome = Result.Result<PlacedMark, RejectedMark>;
 /** The proposals in order, each placed or rejected with the reason for the repair round. */
 export function placeMarks(
   proposals: readonly MarkProposal[],
-  { pin, labels }: { readonly pin: ReviewPin; readonly labels: readonly string[] },
-): Effect.Effect<MarkOutcomes, FileMissingError, Files | Marks | WorkspaceId> {
+  labels: readonly string[],
+): Effect.Effect<MarkOutcomes, FileMissingError, Files | Marks | ReviewPin | WorkspaceId> {
   return Effect.gen(function* () {
     const marks = yield* Marks;
+    const pin = yield* ReviewPin;
     const readVersion = yield* Effect.cached(
       Files.use((files) => files.read(pin.fileId, pin.versionId)),
     );
@@ -134,14 +133,14 @@ function contextAround<E, R>(
 /** Places the proposed marks of its input and writes the placed and the rejected ones, even when
  * there are none. Skips when the node before it proposed nothing. */
 export const marksCommitStep = step<CommitEvent>()({
-  config: commitConfig(MarksFields),
-  run: ({ pin, fields }, { inputs, artifact, emit }) =>
+  config: MarksFields,
+  run: ({ labels }, { inputs, artifact, emit }) =>
     Effect.gen(function* () {
       const proposed = yield* inputs.of(markArtifacts.proposed);
       if (proposed.length === 0) return skip("nothing proposed");
       const { placed, rejected } = yield* placeMarks(
         proposed.flatMap(({ marks }) => marks),
-        { pin, labels: fields.labels },
+        labels,
       );
       yield* emit({ type: "commit", placed, rejected });
       return [

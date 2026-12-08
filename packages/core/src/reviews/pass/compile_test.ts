@@ -12,14 +12,12 @@ import { compilePass } from "./compile.ts";
 import { parsePass } from "./document.ts";
 import { marks, summary } from "./outputs.ts";
 
-const PIN = { runId: "r", fileId: "f", versionId: "v" };
-
 const compile = (yaml: string) => {
   const parsed = parsePass(yaml);
   assert(Result.isSuccess(parsed), Result.isFailure(parsed) ? parsed.failure.message : "");
   const checked = checkPass(parsed.success);
   assert(Result.isSuccess(checked), Result.isFailure(checked) ? checked.failure.message : "");
-  return compilePass(checked.success, PIN);
+  return compilePass(checked.success);
 };
 
 const PASS = `
@@ -93,7 +91,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
   const { graph } = compile(PASS);
   const config = (id: string) => graph.nodes.find((node) => node.id === id)?.config;
 
-  assertEquals(config("essay"), PIN);
+  assertEquals(config("essay"), {});
   assertEquals(config("analyze"), {
     system: "You are an editor.",
     prompt: ["Read it. {{essay}}"],
@@ -107,10 +105,7 @@ test("compilePass -- gives each node everything it needs in its config", () => {
     analyze: upstream("analyze"),
     essay: upstream("essay"),
   });
-  assertEquals(config("mechanics.commit"), {
-    pin: PIN,
-    fields: { labels: ["grammar"] },
-  });
+  assertEquals(config("mechanics.commit"), { labels: ["grammar"] });
   assertEquals(config("mechanics.repair1"), {
     system: "You are an editor.",
     prompt: ["Repair these.", "{{rejected}}"],

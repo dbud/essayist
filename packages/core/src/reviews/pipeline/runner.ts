@@ -31,6 +31,7 @@ import type { ReviewNodeEvent } from "./events.ts";
 import { tolerate } from "./observer/tolerate.ts";
 import type { ReviewObserver } from "./observer/types.ts";
 import { ReviewPacing } from "./pacing.ts";
+import { ReviewPin } from "./pin.ts";
 import { type ReviewServices, reviewSteps } from "./steps.ts";
 import { summary } from "./summary.ts";
 
@@ -177,9 +178,14 @@ function execute(
     });
 
     // A graph the runner rejects fails the run.
-    const flowRun = flow
-      .run(graph, { completed: foldCompleted(priorTrace) })
-      .pipe(Effect.provideService(WorkspaceId, { wsId }));
+    const flowRun = flow.run(graph, { completed: foldCompleted(priorTrace) }).pipe(
+      Effect.provideService(WorkspaceId, { wsId }),
+      Effect.provideService(ReviewPin, {
+        runId: run.id,
+        fileId: run.fileId,
+        versionId: run.versionId,
+      }),
+    );
     const flowOutcome = yield* Effect.result(flowRun);
     // The heartbeat stops before the terminal write. No more events arrive, so the writer drains
     // the queue and finishes; joining it stores the whole trace before the run settles, and re-

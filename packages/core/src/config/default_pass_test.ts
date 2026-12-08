@@ -16,7 +16,7 @@ test("default_pass.yaml -- parses, checks and compiles", () => {
   const checked = checkPass(parsed.success);
   assert(Result.isSuccess(checked), Result.isFailure(checked) ? checked.failure.message : "");
 
-  const { plan } = compilePass(checked.success, { runId: "r", fileId: "f", versionId: "v" });
+  const { plan } = compilePass(checked.success);
 
   assertEquals([...plan.keys()], ["analyze", "mechanics", "structure", "argument", "synthesize"]);
   assertEquals(plan.get("mechanics"), [
