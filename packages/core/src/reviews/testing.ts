@@ -7,8 +7,8 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import { ReviewConfig } from "#/config/service.ts";
 import { Category } from "#/config/types.ts";
 import { type CoreServices, layerCoreD1 } from "#/d1/layer.ts";
-import { d1SqliteShim } from "#/d1/sqlite.ts";
-import { migratedDatabase, testLayerD1 } from "#/d1/testing.ts";
+import { d1SqliteShim, openSqlite } from "#/d1/sqlite.ts";
+import { testLayerD1 } from "#/d1/testing.ts";
 import { Files } from "#/files/service.ts";
 import { Workspaces } from "#/workspace/service.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
@@ -16,7 +16,7 @@ import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 import { ReviewRuns } from "./service.ts";
 import { NOTHING_TO_RUN, type RunResult } from "./types.ts";
 
-/** Every test database has this category, for the marks that name one. */
+/** Seeded in every test database, for marks with a category. */
 export const GRAMMAR = new Category({
   id: "grammar",
   label: "grammar",
@@ -59,7 +59,6 @@ export function runInWorkspace<A, E>(
   );
 }
 
-/** A run result of a summary. */
 export const summaryOf = (summary: string): RunResult => ({ type: "summary", data: { summary } });
 
 /** A file with a running review of its first version. */
@@ -86,7 +85,7 @@ export const reviewedFile = (content = "hello world", path = "essay.md") =>
  * reads and writes the same database each time it is provided.
  */
 export async function openReviewDatabase() {
-  const db = migratedDatabase();
+  const db = openSqlite(":memory:");
   const client = await Effect.runPromise(
     D1Client.make({ db: d1SqliteShim(db) }).pipe(Effect.scoped, Effect.provide(Reactivity.layer)),
   );

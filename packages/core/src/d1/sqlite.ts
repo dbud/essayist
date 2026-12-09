@@ -1,23 +1,21 @@
-/**
- * A `D1Database`-shaped adapter over `node:sqlite`, for the tests of the D1 layers. Batches run
- * in a transaction and stop on the first failing statement, mirroring D1's all-or-nothing batch. A
- * batch runs synchronously from start to end, so concurrent batches never interleave, as in D1.
- */
+/** SQLite in place of D1, for tests and local tools. */
 
-import type { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import type { D1Database } from "@cloudflare/workers-types";
+import { migrations } from "@essayist/core/migrations";
 
 type MaybeResult<T> = {
   results?: T[];
   error?: unknown;
 };
 
-/** Node's SQLInputValue; our statements only carry typed text and numbers. */
-type SqlParam = string | number | bigint | Uint8Array | null;
-
+/**
+ * A `D1Database` over `db`. Batches run in a transaction and stop at the first failing statement,
+ * as in D1. A batch runs synchronously, so concurrent batches do not interleave.
+ */
 export function d1SqliteShim(db: DatabaseSync): D1Database {
-  const statement = (sql: string, values: ReadonlyArray<SqlParam> = []) => {
+  const statement = (sql: string, values: ReadonlyArray<SQLInputValue> = []) => {
     const run = <T>(): MaybeResult<T> => {
       try {
         return { results: db.prepare(sql).all(...values) as T[] };
@@ -26,7 +24,7 @@ export function d1SqliteShim(db: DatabaseSync): D1Database {
       }
     };
     return {
-      bind: (...next: ReadonlyArray<SqlParam>) => statement(sql, next),
+      bind: (...next: ReadonlyArray<SQLInputValue>) => statement(sql, next),
       run,
       all: async <T = Record<string, unknown>>(): Promise<MaybeResult<T>> => run<T>(),
       raw: async (): Promise<unknown[][]> => {
@@ -56,4 +54,36 @@ export function d1SqliteShim(db: DatabaseSync): D1Database {
       return responses;
     },
   } as unknown as D1Database;
+}
+
+/**
+ * Opens the database at `path`, a file or `":memory:"`, and applies its missing migrations. Each
+ * runs in a transaction and is recorded in `d1_migrations`, in the same layout as wrangler.
+ */
+export function openSqlite(path: string): DatabaseSync {
+  const db = new DatabaseSync(path);
+  db.exec(`CREATE TABLE IF NOT EXISTS d1_migrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT UNIQUE,
+    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+  )`);
+  const applied = new Set(
+    db
+      .prepare("SELECT name FROM d1_migrations")
+      .all()
+      .map((row) => row.name),
+  );
+  for (const { name, sql } of migrations) {
+    if (applied.has(name)) continue;
+    db.exec("BEGIN");
+    try {
+      db.exec(sql);
+      db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(name);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  return db;
 }

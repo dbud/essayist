@@ -1,7 +1,4 @@
-/**
- * The AuthStore D1 layer over the `node:sqlite` shim in place of the worker's `D1Database` binding,
- * with a fake Clock for deterministic expiry and TTL.
- */
+/** AuthStore on an in-memory database, with a fake Clock so expiry and TTL are deterministic. */
 
 import type { DatabaseSync } from "node:sqlite";
 
@@ -10,8 +7,7 @@ import { Clock, DateTime, Effect, Option } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import { expect, test } from "vitest";
 
-import { d1SqliteShim } from "#/d1/sqlite.ts";
-import { migratedDatabase } from "#/d1/testing.ts";
+import { d1SqliteShim, openSqlite } from "#/d1/sqlite.ts";
 
 import { layerAuthD1 } from "./auth_d1.ts";
 import { AuthStore, type Interface } from "./service.ts";
@@ -43,8 +39,8 @@ const makeHarness = () => {
     monotonicTimeNanos: Effect.sync(() => BigInt(now)),
     sleep: () => Effect.void,
   };
-  const db = migratedDatabase();
-  // the user the sessions and the refresh token belong to
+  const db = openSqlite(":memory:");
+  // owner of the sessions and the refresh token
   db.prepare("INSERT INTO users (id, email, createdAt) VALUES (?, ?, ?)").run(
     "user-1",
     "user-1@example.com",
