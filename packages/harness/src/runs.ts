@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  compilePass,
   type FileMissingError,
   type FilePathError,
   Files,
@@ -11,7 +10,9 @@ import {
   readPass,
   type ReviewRun,
   type ReviewRunActiveError,
-  ReviewRuns,
+  type ReviewRuns,
+  type RunDrivers,
+  startRun,
   type WorkspaceId,
 } from "@essayist/core";
 import { Data, Effect } from "effect";
@@ -21,7 +22,7 @@ export class SourceFileError extends Data.TaggedError("SourceFileError")<{
   readonly message: string;
 }> {}
 
-export type StartRunError =
+export type ReviewEssayError =
   | FileMissingError
   | FilePathError
   | FileTooLargeError
@@ -30,21 +31,19 @@ export type StartRunError =
   | SourceFileError;
 
 /**
- * Starts a run of `passes/<pass>.yaml` on `essays/<essay>.md`. The essay is stored per pass, so
- * different passes can review it at the same time.
+ * Starts a review of `essays/<essay>.md` with `passes/<pass>.yaml`. The essay is stored per pass,
+ * so different passes can review it at the same time.
  */
-export function startRun(
+export function reviewEssay(
   root: string,
   { pass, essay }: { readonly pass: string; readonly essay: string },
-): Effect.Effect<ReviewRun, StartRunError, Files | ReviewRuns | WorkspaceId> {
+): Effect.Effect<ReviewRun, ReviewEssayError, Files | ReviewRuns | RunDrivers | WorkspaceId> {
   return Effect.gen(function* () {
     const document = yield* readText(join(root, "passes", `${pass}.yaml`));
-    const compiled = compilePass(yield* Effect.fromResult(readPass(document)));
+    const checked = yield* Effect.fromResult(readPass(document));
     const content = yield* readText(join(root, "essays", `${essay}.md`));
     const version = yield* saveIfChanged(`${pass}/${essay}.md`, content);
-    return yield* ReviewRuns.use((runs) =>
-      runs.createRun({ ...version, reviewPassId: pass, compiled }),
-    );
+    return yield* startRun({ ...version, reviewPassId: pass, pass: checked });
   });
 }
 
