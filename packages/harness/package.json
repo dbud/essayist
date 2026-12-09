@@ -1,0 +1,23 @@
+{
+  "name": "@essayist/harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "fmt": "oxfmt . && pnpm -w fmt:comments",
+    "harness": "node run.ts",
+    "lint": "oxlint ."
+  },
+  "dependencies": {
+    "@essayist/core": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite": "catalog:"
+  }
+}

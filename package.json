@@ -8,6 +8,7 @@
     "check": "oxfmt --check . && oxlint --deny-warnings . && pnpm -r run check",
     "fmt": "oxfmt . && pnpm fmt:comments",
     "fmt:comments": "scripts/fmt-comments.sh",
+    "harness": "pnpm -C packages/harness harness",
     "lint": "oxlint .",
     "quill": "uv run --project packages/quill quill",
     "prepare": "husky && git config blame.ignoreRevsFile .git-blame-ignore-revs",
