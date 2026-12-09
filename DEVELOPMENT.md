@@ -111,10 +111,10 @@ pushes run checks only. Manual workflow dispatches deploy prod from any ref.
 ## Harness
 
 `packages/harness` runs review passes on the engine of core outside the app, for working on passes.
-It works on a lab folder of pass files and essays, given as an argument:
+It works on a folder of pass files and essays, given as an argument:
 
 ```
-pnpm harness <lab folder>
+pnpm harness <folder>
 ```
 
 Like dbctl, it starts through a Vite module runner (`run.ts`), since core imports raw files.
