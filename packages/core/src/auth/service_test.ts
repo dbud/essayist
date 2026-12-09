@@ -5,8 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { Clock, DateTime, Effect, Layer, Option } from "effect";
 import { expect, test } from "vitest";
 
-import { layerD1 } from "#/d1/layer.ts";
-import { d1SqliteShim, openSqlite } from "#/d1/sqlite.ts";
+import { layerSqlite, openSqlite } from "#/d1/sqlite.ts";
 
 import { layerAuthD1 } from "./auth_d1.ts";
 import { AuthStore, type Interface } from "./service.ts";
@@ -58,7 +57,7 @@ const makeHarness = () => {
         yield* body({ auth: auth, tick: tick, db: db });
       }).pipe(
         Effect.provideService(Clock.Clock, clock),
-        Effect.provide(Layer.provide(layerAuthD1, layerD1(d1SqliteShim(db)))),
+        Effect.provide(Layer.provide(layerAuthD1, layerSqlite(db))),
       ),
     ).finally(() => {
       db.close();

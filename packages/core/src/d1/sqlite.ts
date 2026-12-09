@@ -3,7 +3,12 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import type { D1Database } from "@cloudflare/workers-types";
+import type * as D1Client from "@effect/sql-d1/D1Client";
 import { migrations } from "@essayist/core/migrations";
+import type { Layer } from "effect";
+import type { SqlClient } from "effect/sql/SqlClient";
+
+import { layerD1 } from "./layer.ts";
 
 type MaybeResult<T> = {
   results?: T[];
@@ -14,7 +19,7 @@ type MaybeResult<T> = {
  * A `D1Database` over `db`. Batches run in a transaction and stop at the first failing statement,
  * as in D1. A batch runs synchronously, so concurrent batches do not interleave.
  */
-export function d1SqliteShim(db: DatabaseSync): D1Database {
+function d1SqliteShim(db: DatabaseSync): D1Database {
   const statement = (sql: string, values: ReadonlyArray<SQLInputValue> = []) => {
     const run = <T>(): MaybeResult<T> => {
       try {
@@ -54,6 +59,11 @@ export function d1SqliteShim(db: DatabaseSync): D1Database {
       return responses;
     },
   } as unknown as D1Database;
+}
+
+/** `layerD1` over a SQLite database. */
+export function layerSqlite(db: DatabaseSync): Layer.Layer<D1Client.D1Client | SqlClient> {
+  return layerD1(d1SqliteShim(db));
 }
 
 /**

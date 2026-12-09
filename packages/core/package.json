@@ -9,7 +9,8 @@
   },
   "exports": {
     ".": "./mod.ts",
-    "./migrations": "./migrations/mod.ts"
+    "./migrations": "./migrations/mod.ts",
+    "./sqlite": "./src/d1/sqlite.ts"
   },
   "scripts": {
     "check": "tsc --noEmit",

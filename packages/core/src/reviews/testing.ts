@@ -4,8 +4,8 @@ import { Effect, Layer, Option } from "effect";
 
 import { ReviewConfig } from "#/config/service.ts";
 import { Category } from "#/config/types.ts";
-import { type CoreServices, layerCoreD1, layerD1 } from "#/d1/layer.ts";
-import { d1SqliteShim, openSqlite } from "#/d1/sqlite.ts";
+import { type CoreServices, layerCoreD1 } from "#/d1/layer.ts";
+import { layerSqlite, openSqlite } from "#/d1/sqlite.ts";
 import { testLayerD1 } from "#/d1/testing.ts";
 import { Files } from "#/files/service.ts";
 import { Workspaces } from "#/workspace/service.ts";
@@ -84,7 +84,7 @@ export const reviewedFile = (content = "hello world", path = "essay.md") =>
  */
 export async function openReviewDatabase() {
   const db = openSqlite(":memory:");
-  const d1 = layerD1(d1SqliteShim(db));
+  const d1 = layerSqlite(db);
   const env = Layer.provide(layerCoreD1, d1);
   const wsId = await Effect.runPromise(
     Effect.provide(Effect.andThen(seedCategory, newWorkspace()), env),
