@@ -48,8 +48,8 @@ configures git to read that file after every pnpm install; to set it up by hand,
 blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 Type checking is `tsc --noEmit` (TypeScript 7) in each package; the workspace root's binaries are on
-PATH for member scripts. core's tsconfig maps `@/` to `src`, includes the `dom` lib for the portable
-web APIs core uses, and excludes the two dormant wasm diff files.
+PATH for member scripts. Each package extends the options in `tsconfig.base.json`. The tsconfig of
+core adds the `dom` lib for portable web APIs and excludes the two dormant wasm diff files.
 
 ## Code layout (core)
 
