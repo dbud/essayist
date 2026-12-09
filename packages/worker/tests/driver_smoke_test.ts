@@ -8,7 +8,7 @@ import {
 } from "@essayist/core";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { env as makeEnv } from "#/env.ts";
@@ -21,7 +21,7 @@ beforeEach(async () => {
   await applyD1Migrations(env.DB, TEST_MIGRATIONS);
 });
 
-/** A workspace with a file, and a running review of its first version on a pass that is gone. */
+/** A workspace with a file, and a running review with nothing to run. */
 const startRun = (path: string) =>
   runtime(makeEnv(env)).runPromise(
     Effect.gen(function* () {
@@ -73,7 +73,7 @@ test("a woken run settles and clears its alarm", async () => {
   );
 });
 
-test("a woken run whose pass is gone fails and clears its alarm", async () => {
+test("a woken run completes and clears its alarm", async () => {
   const { wsId, run } = await startRun("driver-smoke.md");
 
   const driver = env.RUN_DRIVER.getByName(run.id);
@@ -89,8 +89,7 @@ test("a woken run whose pass is gone fails and clears its alarm", async () => {
     wsId,
     ReviewRuns.use((runs) => runs.getRun(run.id)),
   );
-  expect(stored.status).toBe("failed");
-  expect(Option.getOrUndefined(stored.error)).toBe('Config missing: review pass "none"');
+  expect(stored.status).toBe("completed");
 });
 
 test("the janitor resumes a run that never got a driver", async () => {
@@ -102,14 +101,13 @@ test("the janitor resumes a run that never got a driver", async () => {
 
   await runtime(e).runPromise(janitorJob);
 
-  // Its pass is gone, so the resumed drive settles it as failed.
   await vi.waitFor(
     async () => {
       const stored = await inWorkspace(
         wsId,
         ReviewRuns.use((runs) => runs.getRun(run.id)),
       );
-      expect(stored.status).toBe("failed");
+      expect(stored.status).toBe("completed");
     },
     { timeout: 5_000 },
   );
@@ -213,7 +211,7 @@ test("a progress stream sends a snapshot of the stored trace and none of its tex
   const frames = await readFrames(reader, 1);
   expect(frames).not.toContain("event: trace");
   expect(frames).not.toContain("thinking out loud");
-  // The pass "none" doesn't exist, so the plan has no units; placed marks still count.
+  // a run with nothing to run has no units; placed marks still count
   expect(frames).toContain("event: progress");
   expect(frames).toContain('"units":[]');
   expect(frames).toContain('"marksPlaced":2');
