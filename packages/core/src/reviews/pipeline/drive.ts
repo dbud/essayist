@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 
 import type { Files } from "#/files/service.ts";
 import type { Marks } from "#/marks/service.ts";
@@ -14,7 +14,10 @@ import { resumeReviewRun } from "./runner.ts";
 
 export type DriveServices = Files | Marks | ModelClient | ReviewPacing | ReviewRuns | TraceEvents;
 
-/** True when the run settled or is gone, false when another driver holds it. */
+/**
+ * True when the run settled or is gone. False when another driver holds it or the drive crashed, so
+ * the caller can try again later.
+ */
 export function driveReviewRun(
   { runId, wsId }: RunRef,
   observer: ReviewObserver,
@@ -28,6 +31,10 @@ export function driveReviewRun(
   }).pipe(
     Effect.catchTag("ReviewLeaseTakenError", () => Effect.succeed(false)),
     Effect.catchTag("ReviewRunMissingError", () => Effect.succeed(true)),
+    Effect.catchDefect((defect) =>
+      Effect.as(Effect.logError("review drive crashed", Cause.die(defect)), false),
+    ),
+    Effect.annotateLogs({ runId }),
     Effect.provideService(WorkspaceId, { wsId }),
   );
 }

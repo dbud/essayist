@@ -68,10 +68,7 @@ export class ReviewRunDriver extends DurableObject {
         // Arm before driving: a killed handler is re-driven by its pending alarm, and while a
         // handler runs, arm is a no-op, so drives stay single.
         yield* arm(storage, Date.now() + retryMs);
-        const settled = yield* driveReviewRun(ref, this.#hub.observer()).pipe(
-          Effect.tapCause((cause) => Effect.logError("review driver drive failed", cause)),
-          Effect.catchCause(() => Effect.succeed(false)),
-        );
+        const settled = yield* driveReviewRun(ref, this.#hub.observer());
         if (settled) yield* storageEffect(() => storage.deleteAlarm());
       }).pipe(Effect.tapCause((cause) => Effect.logError("review driver alarm failed", cause))),
     );
