@@ -38,6 +38,9 @@ export type {
 export { resolveMarks } from "#/marks/resolver.ts";
 export type { ModelCallRecord } from "#/model/service.ts";
 export { ModelClient, StructuredParseError } from "#/model/service.ts";
+export { layerOpenRouter } from "#/model/openrouter.ts";
+export type { ModelReply, ModelRequest } from "#/model/provider.ts";
+export { ModelProvider, ModelProviderError } from "#/model/provider.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
 export { readPass } from "#/reviews/pass/check.ts";
 export { compilePass } from "#/reviews/pass/compile.ts";

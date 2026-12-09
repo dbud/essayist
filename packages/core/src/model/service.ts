@@ -1,57 +1,36 @@
-/**
- * The model client as an Effect service: schema-validated structured calls (a repair round,
- * transient retries) over an OpenRouter chat completion client.
- */
+/** Structured calls to a model provider, with schema validation, a repair round and retries. */
 
-import type { Generated } from "@effect/ai-openrouter";
-import {
-  OpenRouterClient,
-  layer as openRouterClientLayer,
-  type Service,
-} from "@effect/ai-openrouter/OpenRouterClient";
-import { Cause, Clock, Context, Effect, Layer, Redacted, Result, Schema } from "effect";
-import { AiError, InvalidOutputError } from "effect/ai/AiError";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { Clock, Context, Effect, Layer, Result, Schema } from "effect";
 
+import { asMessage } from "#/errors.ts";
 import { joinBlocks } from "#/text/markdown.ts";
 
 import { generateInstructions, stripMarkdownFences } from "./instructions.ts";
-
-export const ModelCallUsage = Schema.Struct({
-  inputTokens: Schema.Int,
-  outputTokens: Schema.Int,
-  cachedTokens: Schema.optionalKey(Schema.Int),
-  reasoningTokens: Schema.optionalKey(Schema.Int),
-  cost: Schema.optionalKey(Schema.Number),
-});
-export type ModelCallUsage = Schema.Schema.Type<typeof ModelCallUsage>;
+import { ModelCallUsage, ModelProvider, type ModelProviderError } from "./provider.ts";
 
 /** A settled model call, for the trace. */
 export const ModelCallRecord = Schema.Struct({
-  /** The model that actually served the reply. */
+  /** The model that answered. */
   model: Schema.String,
   durationMs: Schema.Number,
   usage: Schema.optionalKey(ModelCallUsage),
 });
 export type ModelCallRecord = Schema.Schema.Type<typeof ModelCallRecord>;
 
-/** A re-ask: what the model replied, and why it did not fit the schema. */
+/** A reply rejected by the schema. */
 export interface RepairAttempt {
-  /** The reply that was rejected. */
   raw: string;
-  /** The validation error, included in the re-ask prompt. */
+  /** Validation error, included in the repair prompt. */
   error: string;
 }
 
-/** A failed attempt at a round, and the attempt it was. */
 export interface RetryFailure {
-  /** Which attempt failed, counting the first. */
+  /** Counted from 1. */
   attempt: number;
   error: string;
 }
 
-/** Callbacks for watching a structured call as it runs; each delivers the
- * event where it happens. */
+/** Callbacks for the events of a structured call, run as the events happen. */
 export interface StructuredCallOptions {
   onPrompt?: (text: string) => Effect.Effect<void>;
   onModelCall?: (call: ModelCallRecord) => Effect.Effect<void>;
@@ -60,7 +39,7 @@ export interface StructuredCallOptions {
   onRetry?: (failure: RetryFailure) => Effect.Effect<void>;
 }
 
-/** The reply failed the schema twice. */
+/** The reply and its repair both failed the schema. */
 export class StructuredParseError extends Schema.TaggedError<StructuredParseError>()(
   "StructuredParseError",
   { raw: Schema.String, detail: Schema.String },
@@ -70,7 +49,7 @@ export class StructuredParseError extends Schema.TaggedError<StructuredParseErro
   }
 }
 
-/** A call's round retries ran out, or the provider faulted. */
+/** The provider failed with an error that is not retryable, or on every attempt. */
 export class ModelCallError extends Schema.TaggedError<ModelCallError>()("ModelCallError", {
   cause: Schema.Defect(),
 }) {
@@ -81,9 +60,8 @@ export class ModelCallError extends Schema.TaggedError<ModelCallError>()("ModelC
 
 export interface Interface {
   /**
-   * Ask for schema-validated JSON: the parsed output directly, with the prompt, model calls,
-   * reasoning, repairs, and retries delivered through the callbacks. Invalid output triggers a re-
-   * ask; a second failure fails with {@linkcode StructuredParseError}.
+   * Asks for JSON matching `schema` and returns it decoded. An invalid reply is sent back once for
+   * repair; a second invalid reply fails with {@linkcode StructuredParseError}.
    */
   callModelStructured<T extends Schema.ConstraintDecoder<unknown>>(
     input: string,
@@ -96,34 +74,13 @@ export interface Interface {
 export class ModelClient extends Context.Service<ModelClient, Interface>()(
   "@essayist/core/model/ModelClient",
 ) {
-  /** Build the service over an explicit client: tests pass a fake. */
-  static layerOf(client: Service): Layer.Layer<ModelClient> {
-    return Layer.effect(ModelClient, Effect.succeed(buildImpl(client)));
-  }
-
-  /** OpenRouter over the platform fetch client, configured by the
-   * composition root. */
-  static layerOpenRouter(apiKey: string): Layer.Layer<ModelClient> {
-    return Layer.provide(
-      Layer.effect(
-        ModelClient,
-        Effect.gen(function* () {
-          return buildImpl(yield* OpenRouterClient);
-        }),
-      ),
-      Layer.provide(
-        openRouterClientLayer({ apiKey: Redacted.make(apiKey) }),
-        FetchHttpClient.layer,
-      ),
-    );
-  }
+  static readonly layer: Layer.Layer<ModelClient, never, ModelProvider> = Layer.effect(
+    ModelClient,
+    Effect.map(ModelProvider, (provider) => buildImpl(provider)),
+  );
 }
 
-/** Total attempts at a round, counting the first. */
 const MAX_ROUND_ATTEMPTS = 3;
-
-/** The time a single provider request may run before it is failed. */
-const ROUND_TIMEOUT_MS = 5 * 60_000;
 
 export const ROUND_RETRY_DELAY_MS = 1_000;
 
@@ -133,7 +90,7 @@ interface Settled {
   call: ModelCallRecord;
 }
 
-function buildImpl(client: Service) {
+function buildImpl(provider: typeof ModelProvider.Service) {
   const callModelStructured = <T extends Schema.ConstraintDecoder<unknown>>(
     input: string,
     schema: T,
@@ -143,44 +100,22 @@ function buildImpl(client: Service) {
     Effect.gen(function* () {
       const prompt = `${input}\n\n${generateInstructions(schema)}`;
 
-      const post = (requestText: string): Effect.Effect<Settled, AiError | Cause.TimeoutError> =>
+      const post = (requestText: string): Effect.Effect<Settled, ModelProviderError> =>
         Effect.gen(function* () {
           const startedAt = yield* Clock.currentTimeMillis;
-          const [body] = yield* client
-            .createChatCompletion({
-              models,
-              messages: [{ role: "user", content: requestText }],
-            })
-            .pipe(Effect.timeout(ROUND_TIMEOUT_MS));
-          const finishedAt = yield* Clock.currentTimeMillis;
-
-          const choice = body.choices[0];
-          const text = contentOf(choice?.message);
-          if (text === undefined) {
-            return yield* Effect.fail(
-              new AiError({
-                module: "@essayist/core",
-                method: "createChatCompletion",
-                reason: new InvalidOutputError({
-                  description: "the reply carried no message content",
-                }),
-              }),
-            );
-          }
-
-          const usage = usageOf(body.usage);
+          const { text, reasoning, model, usage } = yield* provider.complete({
+            models,
+            prompt: requestText,
+          });
+          const durationMs = (yield* Clock.currentTimeMillis) - startedAt;
           return {
             text,
-            reasoning: choice?.message?.reasoning ?? undefined,
-            call: {
-              model: body.model,
-              durationMs: finishedAt - startedAt,
-              ...(usage !== undefined ? { usage } : {}),
-            },
+            reasoning,
+            call: { model, durationMs, ...(usage !== undefined ? { usage } : {}) },
           };
         });
 
-      /** Re-issues the round while a later attempt could clear the failure. */
+      /** Retries while the error is retryable, waiting longer after each attempt. */
       const attempted = (requestText: string): Effect.Effect<Settled, ModelCallError> =>
         Effect.gen(function* () {
           for (let attempt = 1; ; attempt++) {
@@ -193,10 +128,10 @@ function buildImpl(client: Service) {
               yield* Effect.logInfo("structured call settled", { models });
               return outcome.success;
             }
-            if (!isTransient(outcome.failure) || attempt >= MAX_ROUND_ATTEMPTS) {
+            if (!outcome.failure.retryable || attempt >= MAX_ROUND_ATTEMPTS) {
               return yield* Effect.fail(new ModelCallError({ cause: outcome.failure }));
             }
-            const error = describeError(outcome.failure);
+            const error = asMessage(outcome.failure);
             if (options?.onRetry) {
               yield* options.onRetry({ attempt, error });
             }
@@ -218,7 +153,7 @@ function buildImpl(client: Service) {
       const firstParse = parseStructured(first.text, schema);
       if (Result.isSuccess(firstParse)) return firstParse.success;
 
-      const message = describeError(firstParse.failure);
+      const message = asMessage(firstParse.failure);
       const repair: RepairAttempt = { raw: first.text, error: message };
       if (options?.onRepair) yield* options.onRepair(repair);
       const repairPrompt = repairInput(prompt, first.text, message);
@@ -231,7 +166,7 @@ function buildImpl(client: Service) {
 
       const retryParse = parseStructured(retry.text, schema);
       if (Result.isFailure(retryParse)) {
-        const retryMessage = describeError(retryParse.failure);
+        const retryMessage = asMessage(retryParse.failure);
         if (options?.onRepair) {
           yield* options.onRepair({ raw: retry.text, error: retryMessage });
         }
@@ -243,17 +178,6 @@ function buildImpl(client: Service) {
     });
 
   return ModelClient.of({ callModelStructured });
-}
-
-/** True for a failure a later attempt could clear: the provider errors that
- * say so themselves, and a timed-out request. */
-function isTransient(err: unknown): boolean {
-  if (err instanceof AiError) return err.isRetryable;
-  return Cause.isTimeoutError(err);
-}
-
-function describeError(value: unknown): string {
-  return value instanceof Error ? value.message : String(value);
 }
 
 function parseStructured<T extends Schema.ConstraintDecoder<unknown>>(
@@ -278,37 +202,4 @@ function repairInput(prompt: string, raw: string, error: string): string {
     `Validation error: ${error}`,
     "Return only one corrected JSON object matching the schema, with no extra text.",
   ]);
-}
-
-type ChatReply = typeof Generated.SendChatCompletionRequest200.Type;
-
-// Generated reply message content: a plain string, content parts, or null.
-function contentOf(
-  message: ChatReply["choices"][number]["message"] | undefined,
-): string | undefined {
-  const content = message?.content;
-  if (typeof content === "string") {
-    return content === "" ? undefined : content;
-  }
-  if (Array.isArray(content)) {
-    const text = content
-      .filter((part) => part.type === "text")
-      .map((part) => part.text)
-      .join("");
-    return text === "" ? undefined : text;
-  }
-  return undefined;
-}
-
-function usageOf(usage: ChatReply["usage"]): ModelCallUsage | undefined {
-  if (usage === undefined) return undefined;
-  const cachedTokens = usage.prompt_tokens_details?.cached_tokens;
-  const reasoningTokens = usage.completion_tokens_details?.reasoning_tokens;
-  return {
-    inputTokens: usage.prompt_tokens,
-    outputTokens: usage.completion_tokens,
-    ...(typeof cachedTokens === "number" ? { cachedTokens } : {}),
-    ...(typeof reasoningTokens === "number" ? { reasoningTokens } : {}),
-    ...(typeof usage.cost === "number" ? { cost: usage.cost } : {}),
-  };
 }

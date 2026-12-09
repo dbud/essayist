@@ -10,8 +10,8 @@ import { type CoreServices, layerCoreD1 } from "#/d1/layer.ts";
 import { Files } from "#/files/service.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 import { Marks } from "#/marks/service.ts";
-import { createFakeClient } from "#/model/fake_client.ts";
-import { ModelClient } from "#/model/service.ts";
+import type { ModelClient } from "#/model/service.ts";
+import { createFakeModel } from "#/model/testing.ts";
 import { readPass } from "#/reviews/pass/check.ts";
 import { compilePass } from "#/reviews/pass/compile.ts";
 import { layerReviewRunsD1 } from "#/reviews/runs_d1.ts";
@@ -209,12 +209,12 @@ const marksOf = (fixture: Setup, env: Env, runId: string) =>
 
 test("resumeReviewRun -- completes a pass with marks, a result, and a per-node trace", async () => {
   const fixture = await setup("hello brave world");
-  const { client, inputs } = createFakeClient([
+  const { model, prompts } = createFakeModel([
     { text: TEXT, reasoning: "reading closely" },
     { text: BRAVE },
     { text: SUMMARY },
   ]);
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
+  const env = Layer.merge(fixture.env, model);
 
   const run = await startRun(fixture, env, FULL);
 
@@ -239,20 +239,20 @@ test("resumeReviewRun -- completes a pass with marks, a result, and a per-node t
   });
   assertEquals(nodeEnd(trace, "mechanics.repair1")?.status, "skipped");
   assertEquals(nodeEnd(trace, "mechanics.commit1")?.status, "skipped");
-  assertEquals(inputs.length, 3);
-  assert(inputs[1].includes("Thesis: Drafts are raw material."));
-  assert(inputs[2].includes("selectedText: brave"));
+  assertEquals(prompts.length, 3);
+  assert(prompts[1].includes("Thesis: Drafts are raw material."));
+  assert(prompts[2].includes("selectedText: brave"));
 });
 
 test("resumeReviewRun -- a repair round shows the rejected mark and places its correction", async () => {
   const fixture = await setup("hello world");
   const repaired = '{"marks":[{"selectedText":"hello","comment":"found it","label":"grammar"}]}';
-  const { client, inputs } = createFakeClient([
+  const { model, prompts } = createFakeModel([
     { text: GHOST },
     { text: repaired },
     { text: SUMMARY },
   ]);
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
+  const env = Layer.merge(fixture.env, model);
 
   const run = await startRun(fixture, env, marksPass(true));
 
@@ -265,8 +265,8 @@ test("resumeReviewRun -- a repair round shows the rejected mark and places its c
       [1, 0],
     ],
   );
-  assert(inputs[1].startsWith("Repair these."));
-  assert(inputs[1].includes("selectedText: ghost span"));
+  assert(prompts[1].startsWith("Repair these."));
+  assert(prompts[1].includes("selectedText: ghost span"));
   const marks = await marksOf(fixture, env, run.id);
   assertEquals(
     marks.map(({ selectedText }) => selectedText),
@@ -276,8 +276,8 @@ test("resumeReviewRun -- a repair round shows the rejected mark and places its c
 
 test("resumeReviewRun -- a step without a repair prompt keeps its rejections", async () => {
   const fixture = await setup("hello world");
-  const { client } = createFakeClient([{ text: GHOST }, { text: SUMMARY }]);
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
+  const { model } = createFakeModel([{ text: GHOST }, { text: SUMMARY }]);
+  const env = Layer.merge(fixture.env, model);
 
   const run = await startRun(fixture, env, marksPass(false));
 
@@ -299,8 +299,8 @@ test("resumeReviewRun -- a step without a repair prompt keeps its rejections", a
 
 test("resumeReviewRun -- a pass without a result step completes with no result", async () => {
   const fixture = await setup("hello world");
-  const { client } = createFakeClient([{ text: TEXT }, { text: SUMMARY }]);
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
+  const { model } = createFakeModel([{ text: TEXT }, { text: SUMMARY }]);
+  const env = Layer.merge(fixture.env, model);
   const { result: _, ...withoutResult } = SHORT;
 
   const run = await startRun(fixture, env, withoutResult);
@@ -311,7 +311,7 @@ test("resumeReviewRun -- a pass without a result step completes with no result",
 
 test("resumeReviewRun -- resuming a run that does not exist is an error", async () => {
   const fixture = await setup("hello world");
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(createFakeClient([]).client));
+  const env = Layer.merge(fixture.env, createFakeModel([]).model);
 
   await assertRejects(
     () => resumeRun(fixture, env, "no-such-run"),
@@ -323,8 +323,8 @@ test("resumeReviewRun -- resuming a run that does not exist is an error", async 
 test("resumeReviewRun -- a resumed run skips completed nodes and shows each once", async () => {
   const fixture = await setup("hello brave world");
   // First attempt: analyze succeeds, then the marks call fails on bad JSON.
-  const first = createFakeClient([{ text: TEXT }, { text: "not json" }]);
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(first.client));
+  const first = createFakeModel([{ text: TEXT }, { text: "not json" }]);
+  const env = Layer.merge(fixture.env, first.model);
 
   const run = await startRun(fixture, env, FULL);
 
@@ -338,13 +338,13 @@ test("resumeReviewRun -- a resumed run skips completed nodes and shows each once
     .run(run.id);
 
   // Second attempt: the stored trace supplies the output of analyze, so it runs only what failed.
-  const second = createFakeClient([{ text: BRAVE }, { text: SUMMARY }]);
-  const resumeEnv = Layer.merge(fixture.env, ModelClient.layerOf(second.client));
+  const second = createFakeModel([{ text: BRAVE }, { text: SUMMARY }]);
+  const resumeEnv = Layer.merge(fixture.env, second.model);
   const resumed = await resumeRun(fixture, resumeEnv, run.id);
 
   assertEquals(resumed.status, "completed");
-  assertEquals(second.inputs.length, 2);
-  assert(second.inputs[0].includes("Thesis: Drafts are raw material."));
+  assertEquals(second.prompts.length, 2);
+  assert(second.prompts[0].includes("Thesis: Drafts are raw material."));
   const analyzeEvents = byNode(await traceOf(fixture, env, run.id)).analyze;
   assertEquals(analyzeEvents.filter((type) => type === "node_start").length, 1);
   assertEquals(analyzeEvents.filter((type) => type === "node_end").length, 1);
@@ -357,8 +357,8 @@ test("resumeReviewRun -- a resumed run skips completed nodes and shows each once
 
 test("resumeReviewRun -- a node error fails the run and blocks its dependents", async () => {
   const fixture = await setup("hello world");
-  const { client } = createFakeClient([{ text: "not json" }]);
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
+  const { model } = createFakeModel([{ text: "not json" }]);
+  const env = Layer.merge(fixture.env, model);
 
   const run = await startRun(fixture, env, FULL);
 
@@ -397,8 +397,8 @@ test("resumeReviewRun -- a node error fails the run and blocks its dependents", 
 test("resumeReviewRun -- heartbeats the lease while running, then releases it", async () => {
   const fixture = await setup("hello brave world");
   const count = { renewed: 0, refused: 0 };
-  const { client } = createFakeClient([{ text: TEXT }, { text: SUMMARY }]);
-  const env = Layer.merge(countingReviews(fixture.d1, count), ModelClient.layerOf(client));
+  const { model } = createFakeModel([{ text: TEXT }, { text: SUMMARY }]);
+  const env = Layer.merge(countingReviews(fixture.d1, count), model);
 
   const run = await startRun(fixture, env, SHORT);
 
@@ -413,8 +413,8 @@ test("resumeReviewRun -- heartbeats the lease while running, then releases it", 
 
 test("resumeReviewRun -- an observer sees the trace and the settled run", async () => {
   const fixture = await setup("hello brave world");
-  const { client } = createFakeClient([{ text: TEXT }, { text: SUMMARY }]);
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
+  const { model } = createFakeModel([{ text: TEXT }, { text: SUMMARY }]);
+  const env = Layer.merge(fixture.env, model);
   const traced: number[] = [];
   const settled: ReviewRun[] = [];
   const observer: ReviewObserver = {
@@ -441,7 +441,7 @@ test("resumeReviewRun -- an observer sees the trace and the settled run", async 
 
 test("resumeReviewRun -- refuses to resume a run another driver holds", async () => {
   const fixture = await setup("hello world");
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(createFakeClient([]).client));
+  const env = Layer.merge(fixture.env, createFakeModel([]).model);
   const run = await inWorkspace(fixture, env, createRun(fixture, SHORT));
   await viaRuns(fixture, env, (deps) =>
     deps.runs.claimRun(run.id, { owner: "driver-x", staleMs: 60_000 }),
@@ -456,8 +456,8 @@ test("resumeReviewRun -- refuses to resume a run another driver holds", async ()
 
 test("resumeReviewRun -- resumes a run whose lease went stale", async () => {
   const fixture = await setup("hello brave world");
-  const { client } = createFakeClient([{ text: TEXT }, { text: SUMMARY }]);
-  const env = Layer.merge(fixture.env, ModelClient.layerOf(client));
+  const { model } = createFakeModel([{ text: TEXT }, { text: SUMMARY }]);
+  const env = Layer.merge(fixture.env, model);
   const run = await inWorkspace(fixture, env, createRun(fixture, SHORT));
   // A dead owner, its heartbeat far in the past.
   fixture.db

@@ -1,10 +1,8 @@
-import type { Service } from "@effect/ai-openrouter/OpenRouterClient";
 import { assert, assertEquals } from "@std/assert";
-import { Duration, Effect, Fiber, Result, Schema } from "effect";
+import { Duration, Effect, Fiber, type Layer, Result, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { test } from "vitest";
 
-import { authAiError, createFakeClient, type FakeRound, networkAiError } from "./fake_client.ts";
 import {
   ModelCallError,
   type ModelCallRecord,
@@ -15,43 +13,43 @@ import {
   type StructuredCallOptions,
   StructuredParseError,
 } from "./service.ts";
+import { createFakeModel, type FakeRound, providerError } from "./testing.ts";
+
+const HUNG_UP = providerError("socket hang up", { retryable: true });
 
 const provideWith = <A, E>(
   program: Effect.Effect<A, E, ModelClient>,
-  client: Service,
-): Effect.Effect<A, E> => Effect.provide(program, ModelClient.layerOf(client));
+  model: Layer.Layer<ModelClient>,
+): Effect.Effect<A, E> => Effect.provide(program, model);
 
 function structured<T extends Schema.ConstraintDecoder<unknown>>(
   schema: T,
   options?: StructuredCallOptions,
 ) {
   return Effect.gen(function* () {
-    const model = yield* ModelClient;
-    return yield* model.callModelStructured("ping", schema, ["m/a"], options);
+    const client = yield* ModelClient;
+    return yield* client.callModelStructured("ping", schema, ["m/a"], options);
   });
 }
 
-/**
- * Run a retrying program on the test clock: fork it, advance time through the sleeps, and join,
- * handing back the replayed prompts.
- */
+/** Runs a retrying program on the test clock, advancing it by each step of `advance`. */
 const runClock = <A, E>(
   program: Effect.Effect<A, E, ModelClient>,
   rounds: FakeRound[],
   advance: Duration.Input[],
-): Effect.Effect<{ result: A; inputs: string[] }, E> =>
+): Effect.Effect<{ result: A; prompts: string[] }, E> =>
   Effect.gen(function* () {
-    const { client, inputs } = createFakeClient(rounds);
-    const fiber = yield* Effect.forkChild(provideWith(program, client));
+    const { model, prompts } = createFakeModel(rounds);
+    const fiber = yield* Effect.forkChild(provideWith(program, model));
     for (const step of advance) {
       yield* TestClock.adjust(step);
       yield* Effect.yieldNow;
     }
-    return { result: yield* Fiber.join(fiber), inputs };
+    return { result: yield* Fiber.join(fiber), prompts };
   }).pipe(Effect.provide(TestClock.layer()));
 
 test("ModelClient.callModelStructured -- parses the first reply", async () => {
-  const { client } = createFakeClient([
+  const { model } = createFakeModel([
     {
       text: '{"ok":true}',
       reasoning: "because",
@@ -67,7 +65,7 @@ test("ModelClient.callModelStructured -- parses the first reply", async () => {
         onReasoning: (text) => Effect.sync(() => reasoning.push(text)),
         onModelCall: (call) => Effect.sync(() => modelCalls.push(call)),
       }),
-      client,
+      model,
     ),
   );
 
@@ -82,7 +80,7 @@ test("ModelClient.callModelStructured -- parses the first reply", async () => {
 });
 
 test("ModelClient.callModelStructured -- an invalid reply triggers the re-ask", async () => {
-  const { client, inputs } = createFakeClient([
+  const { model, prompts } = createFakeModel([
     { text: "not json at all" },
     { text: '{"ok":true}' },
   ]);
@@ -95,22 +93,22 @@ test("ModelClient.callModelStructured -- an invalid reply triggers the re-ask", 
         onRepair: (repair) => Effect.sync(() => repairs.push(repair)),
         onModelCall: (call) => Effect.sync(() => modelCalls.push(call)),
       }),
-      client,
+      model,
     ),
   );
 
-  assertEquals(inputs.length, 2);
-  assertEquals(inputs[1].includes("not json at all"), true);
+  assertEquals(prompts.length, 2);
+  assertEquals(prompts[1].includes("not json at all"), true);
   assertEquals(result, { ok: true });
   assertEquals(repairs.length, 1);
   assertEquals(modelCalls.length, 2);
 });
 
 test("ModelClient.callModelStructured -- a second parse failure fails typed", async () => {
-  const { client } = createFakeClient([{ text: "wrong once" }, { text: "wrong twice" }]);
+  const { model } = createFakeModel([{ text: "wrong once" }, { text: "wrong twice" }]);
 
   const outcome = await Effect.runPromise(
-    provideWith(Effect.result(structured(Schema.Struct({ ok: Schema.Boolean }))), client),
+    provideWith(Effect.result(structured(Schema.Struct({ ok: Schema.Boolean }))), model),
   );
 
   assert(Result.isFailure(outcome), "the double parse failure must fail");
@@ -120,11 +118,11 @@ test("ModelClient.callModelStructured -- a second parse failure fails typed", as
 });
 
 test("ModelClient.callModelStructured -- a transient failure is re-issued one second later", async () => {
-  const { result, inputs } = await Effect.runPromise(
+  const { result, prompts } = await Effect.runPromise(
     runClock(
       structured(Schema.Struct({ ok: Schema.Boolean })),
       [
-        { text: '{"ok":true}', failWith: networkAiError("socket hang up") },
+        HUNG_UP,
         {
           text: '{"ok":true}',
         },
@@ -133,9 +131,9 @@ test("ModelClient.callModelStructured -- a transient failure is re-issued one se
     ),
   );
 
-  assertEquals(inputs.length, 2);
+  assertEquals(prompts.length, 2);
   // The retry is the same prompt, not a repair.
-  assertEquals(inputs[0], inputs[1]);
+  assertEquals(prompts[0], prompts[1]);
   assertEquals(result, { ok: true });
 });
 
@@ -148,7 +146,7 @@ test("ModelClient.callModelStructured -- a transient failure reports the retry",
         onRetry: (failure) => Effect.sync(() => retries.push(failure)),
       }),
       [
-        { text: '{"ok":true}', failWith: networkAiError("socket hang up") },
+        HUNG_UP,
         {
           text: '{"ok":true}',
         },
@@ -163,32 +161,30 @@ test("ModelClient.callModelStructured -- a transient failure reports the retry",
 });
 
 test("ModelClient.callModelStructured -- a transient failure gives up after three attempts, spaced linearly", async () => {
-  const { client, inputs } = createFakeClient([
-    { text: '{"ok":true}', failWith: networkAiError("socket hang up") },
-  ]);
+  const { model, prompts } = createFakeModel([HUNG_UP]);
 
   const outcome = await Effect.runPromise(
     Effect.gen(function* () {
       const fiber = yield* Effect.forkChild(
-        provideWith(Effect.result(structured(Schema.Struct({ ok: Schema.Boolean }))), client),
+        provideWith(Effect.result(structured(Schema.Struct({ ok: Schema.Boolean }))), model),
       );
       yield* Effect.yieldNow;
       // The first attempt has dispatched and failed; the retry sleeps one full second.
-      assertEquals(inputs.length, 1);
+      assertEquals(prompts.length, 1);
       yield* TestClock.adjust(Duration.millis(ROUND_RETRY_DELAY_MS - 1));
       yield* Effect.yieldNow;
-      assertEquals(inputs.length, 1);
+      assertEquals(prompts.length, 1);
       // One more millisecond fires the second attempt, which sleeps two seconds.
       yield* TestClock.adjust(Duration.millis(1));
       yield* Effect.yieldNow;
-      assertEquals(inputs.length, 2);
+      assertEquals(prompts.length, 2);
       yield* TestClock.adjust(Duration.millis(2 * ROUND_RETRY_DELAY_MS - 1));
       yield* Effect.yieldNow;
-      assertEquals(inputs.length, 2);
+      assertEquals(prompts.length, 2);
       yield* TestClock.adjust(Duration.millis(1));
       yield* Effect.yieldNow;
       // The third attempt fails and the retries are exhausted.
-      assertEquals(inputs.length, 3);
+      assertEquals(prompts.length, 3);
       return yield* Fiber.join(fiber);
     }).pipe(Effect.provide(TestClock.layer())),
   );
@@ -200,37 +196,31 @@ test("ModelClient.callModelStructured -- a transient failure gives up after thre
 });
 
 test("ModelClient.callModelStructured -- a deterministic failure is not retried", async () => {
-  const { client, inputs } = createFakeClient([
-    { text: '{"ok":true}', failWith: authAiError("invalid key") },
-  ]);
+  const { model, prompts } = createFakeModel([providerError("invalid key", { retryable: false })]);
 
   await Effect.runPromise(
-    provideWith(Effect.result(structured(Schema.Struct({ ok: Schema.Boolean }))), client),
+    provideWith(Effect.result(structured(Schema.Struct({ ok: Schema.Boolean }))), model),
   );
 
-  assertEquals(inputs.length, 1);
+  assertEquals(prompts.length, 1);
 });
 
 test("ModelClient.callModelStructured -- a re-ask that fails transiently is retried", async () => {
   const repairs: RepairAttempt[] = [];
-  const { result, inputs } = await Effect.runPromise(
+  const { result, prompts } = await Effect.runPromise(
     runClock(
       structured(Schema.Struct({ ok: Schema.Boolean }), {
         onRepair: (repair) => Effect.sync(() => repairs.push(repair)),
       }),
-      [
-        { text: "not json at all" },
-        { text: '{"ok":true}', failWith: networkAiError("socket hang up") },
-        { text: '{"ok":true}' },
-      ],
+      [{ text: "not json at all" }, HUNG_UP, { text: '{"ok":true}' }],
       [ROUND_RETRY_DELAY_MS],
     ),
   );
 
   // One repair prompt, then two attempts at the same re-ask.
-  assertEquals(inputs.length, 3);
-  assertEquals(inputs[1], inputs[2]);
-  assertEquals(inputs[1].includes("not json at all"), true);
+  assertEquals(prompts.length, 3);
+  assertEquals(prompts[1], prompts[2]);
+  assertEquals(prompts[1].includes("not json at all"), true);
   assertEquals(result, { ok: true });
   assertEquals(repairs.length, 1);
 });
