@@ -40,6 +40,7 @@ export type { ModelCallRecord } from "#/model/service.ts";
 export { ModelClient, StructuredParseError } from "#/model/service.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
 export { readPass } from "#/reviews/pass/check.ts";
+export { compilePass } from "#/reviews/pass/compile.ts";
 export { savePass } from "#/reviews/pass/save.ts";
 export { startReview } from "#/reviews/start.ts";
 export { PassInvalidError } from "#/reviews/pass/document.ts";
