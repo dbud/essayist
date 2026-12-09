@@ -1,12 +1,10 @@
 /** Fixtures for tests of the review layers: a database, a workspace, and files under review. */
 
-import * as D1Client from "@effect/sql-d1/D1Client";
-import { Effect, Option } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
+import { Effect, Layer, Option } from "effect";
 
 import { ReviewConfig } from "#/config/service.ts";
 import { Category } from "#/config/types.ts";
-import { type CoreServices, layerCoreD1 } from "#/d1/layer.ts";
+import { type CoreServices, layerCoreD1, layerD1 } from "#/d1/layer.ts";
 import { d1SqliteShim, openSqlite } from "#/d1/sqlite.ts";
 import { testLayerD1 } from "#/d1/testing.ts";
 import { Files } from "#/files/service.ts";
@@ -81,17 +79,15 @@ export const reviewedFile = (content = "hello world", path = "essay.md") =>
   });
 
 /**
- * A database with a workspace, for a test that runs several programs against it. The `env` layer
- * reads and writes the same database each time it is provided.
+ * A database with a workspace, for a test that runs several programs against it. The `d1` and `env`
+ * layers read and write the same database each time they are provided.
  */
 export async function openReviewDatabase() {
   const db = openSqlite(":memory:");
-  const client = await Effect.runPromise(
-    D1Client.make({ db: d1SqliteShim(db) }).pipe(Effect.scoped, Effect.provide(Reactivity.layer)),
-  );
-  const env = layerCoreD1(client);
+  const d1 = layerD1(d1SqliteShim(db));
+  const env = Layer.provide(layerCoreD1, d1);
   const wsId = await Effect.runPromise(
     Effect.provide(Effect.andThen(seedCategory, newWorkspace()), env),
   );
-  return { db, client, env, wsId };
+  return { db, d1, env, wsId };
 }

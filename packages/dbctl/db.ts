@@ -4,10 +4,8 @@
 import { fileURLToPath } from "node:url";
 
 import type { D1Database } from "@cloudflare/workers-types";
-import * as D1 from "@effect/sql-d1/D1Client";
-import { type CoreServices, layerCoreD1 } from "@essayist/core";
+import { type CoreServices, layerCoreD1, layerD1 } from "@essayist/core";
 import { Console, Data, Effect, Layer } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
 import { getPlatformProxy } from "wrangler";
 
 /** Options shared by all dbctl commands, declared on the root command. */
@@ -59,11 +57,7 @@ export function runStore<E extends { readonly message: string }>(
           }),
         ),
       ),
-      Effect.provide(
-        Layer.unwrap(Effect.map(D1.make({ db }), layerCoreD1)).pipe(
-          Layer.provide(Reactivity.layer),
-        ),
-      ),
+      Effect.provide(Layer.provide(layerCoreD1, layerD1(db))),
       Effect.runPromise,
     ),
   );

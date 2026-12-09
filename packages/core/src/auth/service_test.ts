@@ -2,11 +2,10 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-import * as D1Client from "@effect/sql-d1/D1Client";
-import { Clock, DateTime, Effect, Option } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
+import { Clock, DateTime, Effect, Layer, Option } from "effect";
 import { expect, test } from "vitest";
 
+import { layerD1 } from "#/d1/layer.ts";
 import { d1SqliteShim, openSqlite } from "#/d1/sqlite.ts";
 
 import { layerAuthD1 } from "./auth_d1.ts";
@@ -55,19 +54,12 @@ const makeHarness = () => {
   ) =>
     Effect.runPromise(
       Effect.gen(function* () {
-        const client = yield* D1Client.make({ db: d1SqliteShim(db) });
-        yield* Effect.provide(
-          Effect.provideService(
-            Effect.gen(function* () {
-              const auth = yield* AuthStore;
-              yield* body({ auth: auth, tick: tick, db: db });
-            }),
-            Clock.Clock,
-            clock,
-          ),
-          layerAuthD1(client),
-        );
-      }).pipe(Effect.scoped, Effect.provide(Reactivity.layer)),
+        const auth = yield* AuthStore;
+        yield* body({ auth: auth, tick: tick, db: db });
+      }).pipe(
+        Effect.provideService(Clock.Clock, clock),
+        Effect.provide(Layer.provide(layerAuthD1, layerD1(d1SqliteShim(db)))),
+      ),
     ).finally(() => {
       db.close();
     });

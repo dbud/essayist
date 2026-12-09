@@ -5,7 +5,7 @@ export { DEFAULT_REVIEW_PASS_ID, seedDefaultConfig } from "#/config/defaults.ts"
 export { ReviewConfig } from "#/config/service.ts";
 export { layerReviewConfigD1 } from "#/config/config_d1.ts";
 export { Category, ConfigMissingError, ReviewPass } from "#/config/types.ts";
-export { type CoreServices, layerCoreD1 } from "#/d1/layer.ts";
+export { type CoreServices, layerCoreD1, layerD1 } from "#/d1/layer.ts";
 export { demoFiles, seedDemoFiles } from "#/demo.ts";
 export { layerFilesD1 } from "#/files/files_d1.ts";
 export { Files } from "#/files/service.ts";

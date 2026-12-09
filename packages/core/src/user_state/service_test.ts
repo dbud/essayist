@@ -13,9 +13,7 @@ import { layerWorkspacesD1 } from "#/workspace/workspaces_d1.ts";
 import { UserState } from "./service.ts";
 import { layerUserStateD1 } from "./user_state_d1.ts";
 
-const layer = testLayerD1((client) =>
-  Layer.mergeAll(layerUserStateD1(client), layerWorkspacesD1(client), layerFilesD1(client)),
-);
+const layer = testLayerD1(Layer.mergeAll(layerUserStateD1, layerWorkspacesD1, layerFilesD1));
 
 const run = <A, E>(program: Effect.Effect<A, E, UserState | Workspaces | Files>) =>
   Effect.runPromise(program.pipe(Effect.provide(TestClock.layer()), Effect.provide(layer)));

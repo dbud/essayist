@@ -18,9 +18,7 @@ import {
   MAX_DOCUMENT_BYTES,
 } from "./types.ts";
 
-const layer = testLayerD1((client) =>
-  Layer.mergeAll(layerFilesD1(client), layerWorkspacesD1(client)),
-);
+const layer = testLayerD1(Layer.mergeAll(layerFilesD1, layerWorkspacesD1));
 
 /**
  * Run a test program in a fresh workspace; `other` runs a program in a second one, and `ownerId` is

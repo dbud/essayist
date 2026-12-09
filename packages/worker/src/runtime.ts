@@ -1,13 +1,12 @@
-import * as D1Client from "@effect/sql-d1/D1Client";
 import {
   type CoreServices,
   createStubModelClient,
   layerCoreD1,
+  layerD1,
   ModelClient,
   ReviewPacing,
 } from "@essayist/core";
-import { Effect, Layer, LogLevel, ManagedRuntime, References } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
+import { Layer, LogLevel, ManagedRuntime, References } from "effect";
 
 import { type GoogleConfig, googleConfigLayer, type WorkerEnv } from "./env.ts";
 import { logLayer } from "./log.ts";
@@ -36,30 +35,25 @@ const cells = new Map<WorkerEnv, RuntimeCell>();
 // isolate: its layer, its runtime, and the D1 client inside the layer.
 function cell(env: WorkerEnv): RuntimeCell {
   return cells.getOrInsertComputed(env, (e) => {
-    const layer: RuntimeLayer = Layer.unwrap(
-      Effect.gen(function* () {
-        const client = yield* D1Client.make({ db: e.db });
-        return Layer.mergeAll(
-          layerCoreD1(client),
-          Layer.succeed(
-            ModelClient,
-            createStubModelClient({
-              delayMs: e.stubModelDelayMs,
-              faultyProposals: e.stubModelFaults,
-            }),
-          ),
-          RunDrivers.layerOf(e.runDriver),
-          Layer.succeed(ReviewPacing, {
-            heartbeatMs: e.driverHeartbeatMs,
-            staleMs: e.driverStaleMs,
-            retryMs: e.driverRetryMs,
-          }),
-          googleConfigLayer(e),
-          logLayer,
-          Layer.succeed(References.MinimumLogLevel, parseLogLevel(e.logLevel)),
-        );
+    const layer: RuntimeLayer = Layer.mergeAll(
+      layerCoreD1,
+      Layer.succeed(
+        ModelClient,
+        createStubModelClient({
+          delayMs: e.stubModelDelayMs,
+          faultyProposals: e.stubModelFaults,
+        }),
+      ),
+      RunDrivers.layerOf(e.runDriver),
+      Layer.succeed(ReviewPacing, {
+        heartbeatMs: e.driverHeartbeatMs,
+        staleMs: e.driverStaleMs,
+        retryMs: e.driverRetryMs,
       }),
-    ).pipe(Layer.provide(Reactivity.layer));
+      googleConfigLayer(e),
+      logLayer,
+      Layer.succeed(References.MinimumLogLevel, parseLogLevel(e.logLevel)),
+    ).pipe(Layer.provide(layerD1(e.db)));
     return { layer, runtime: ManagedRuntime.make(layer) };
   });
 }

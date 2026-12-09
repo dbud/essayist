@@ -11,3 +11,6 @@ f167fd879b4477f44499180f7d4f2e0086b4e3f8
 
 # style: reflow comments
 31e8afc2a74c315cca4d9b2cedb26005ee79b60e
+
+# refactor(core): read the D1 client of each layer from context (mostly reindented bodies)
+2070ac5c65d7ecfe8bf356e54ded799d364cc22d

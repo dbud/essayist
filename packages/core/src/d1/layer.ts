@@ -1,4 +1,5 @@
-import type * as D1Client from "@effect/sql-d1/D1Client";
+import type { D1Database } from "@cloudflare/workers-types";
+import * as D1Client from "@effect/sql-d1/D1Client";
 import { Layer } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
 
@@ -30,16 +31,19 @@ export type CoreServices =
   | Workspaces;
 
 /** Every core service over a single D1 database. */
-export function layerCoreD1(client: D1Client.D1Client & SqlClient): Layer.Layer<CoreServices> {
-  const files = layerFilesD1(client);
-  return Layer.mergeAll(
-    layerAuthD1(client),
-    files,
-    Layer.provide(layerMarksD1(client), files),
-    layerReviewConfigD1(client),
-    layerReviewRunsD1(client),
-    layerTraceEventsD1(client),
-    layerUserStateD1(client),
-    layerWorkspacesD1(client),
+export const layerCoreD1: Layer.Layer<CoreServices, never, D1Client.D1Client | SqlClient> =
+  Layer.mergeAll(
+    layerAuthD1,
+    layerFilesD1,
+    Layer.provide(layerMarksD1, layerFilesD1),
+    layerReviewConfigD1,
+    layerReviewRunsD1,
+    layerTraceEventsD1,
+    layerUserStateD1,
+    layerWorkspacesD1,
   );
+
+/** The client over `db`, as both `D1Client` and `SqlClient`. */
+export function layerD1(db: D1Database): Layer.Layer<D1Client.D1Client | SqlClient> {
+  return Layer.orDie(D1Client.layer({ db }));
 }

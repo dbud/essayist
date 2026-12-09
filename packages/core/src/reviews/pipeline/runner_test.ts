@@ -98,7 +98,7 @@ type Env = Layer.Layer<ModelClient | CoreServices>;
 /** A database for a single test, with a file at its first version. */
 interface Setup {
   db: DatabaseSync;
-  client: D1Client.D1Client & SqlClient;
+  d1: Layer.Layer<D1Client.D1Client | SqlClient>;
   env: Layer.Layer<CoreServices>;
   wsId: string;
   fileId: string;
@@ -106,14 +106,14 @@ interface Setup {
 }
 
 async function setup(content: string): Promise<Setup> {
-  const { db, client, env, wsId } = await openReviewDatabase();
+  const { db, d1, env, wsId } = await openReviewDatabase();
   const { file, version } = await Effect.runPromise(
     Files.use((files) => files.createAt("essay.md", content)).pipe(
       Effect.provideService(WorkspaceId, { wsId }),
       Effect.provide(env),
     ),
   );
-  return { db, client, env, wsId, fileId: file.id, versionId: version.id };
+  return { db, d1, env, wsId, fileId: file.id, versionId: version.id };
 }
 
 const PACING = { heartbeatMs: 50, staleMs: 500, retryMs: 500 };
@@ -398,7 +398,7 @@ test("resumeReviewRun -- heartbeats the lease while running, then releases it", 
   const fixture = await setup("hello brave world");
   const count = { renewed: 0, refused: 0 };
   const { client } = createFakeClient([{ text: TEXT }, { text: SUMMARY }]);
-  const env = Layer.merge(countingReviews(fixture.client, count), ModelClient.layerOf(client));
+  const env = Layer.merge(countingReviews(fixture.d1, count), ModelClient.layerOf(client));
 
   const run = await startRun(fixture, env, SHORT);
 
@@ -474,7 +474,7 @@ test("resumeReviewRun -- resumes a run whose lease went stale", async () => {
 
 /** The review services, counting the heartbeats of ReviewRuns. */
 function countingReviews(
-  client: D1Client.D1Client & SqlClient,
+  d1: Layer.Layer<D1Client.D1Client | SqlClient>,
   count: { renewed: number; refused: number },
 ): Layer.Layer<CoreServices> {
   const heartbeats = Layer.effect(
@@ -493,5 +493,7 @@ function countingReviews(
       });
     }),
   );
-  return Layer.merge(layerCoreD1(client), Layer.provide(heartbeats, layerReviewRunsD1(client)));
+  return Layer.merge(layerCoreD1, Layer.provide(heartbeats, layerReviewRunsD1)).pipe(
+    Layer.provide(d1),
+  );
 }
