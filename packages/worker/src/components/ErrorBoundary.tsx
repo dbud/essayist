@@ -1,3 +1,4 @@
+import { asMessage } from "@essayist/core";
 import { RotateCcw, TriangleAlert } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useErrorBoundary } from "preact/hooks";
@@ -28,7 +29,7 @@ export default function ErrorBoundary({ children }: ErrorBoundaryProps) {
               <span>Something went wrong</span>
             </div>
             <pre class="font-mono text-xs opacity-70 whitespace-pre-wrap break-all max-h-48 overflow-y-auto">
-              {error instanceof Error ? error.message : String(error)}
+              {asMessage(error)}
             </pre>
           </div>
           <div class="flex gap-4">

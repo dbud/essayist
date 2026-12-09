@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  asMessage,
   type FileMissingError,
   type FilePathError,
   Files,
@@ -66,7 +67,7 @@ function readText(path: string) {
     try: () => readFileSync(path, "utf8"),
     catch: (cause) =>
       new SourceFileError({
-        message: `cannot read ${path}: ${cause instanceof Error ? cause.message : String(cause)}`,
+        message: `cannot read ${path}: ${asMessage(cause)}`,
       }),
   });
 }

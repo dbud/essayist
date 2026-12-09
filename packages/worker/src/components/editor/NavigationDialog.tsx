@@ -1,3 +1,4 @@
+import { asMessage } from "@essayist/core";
 import { useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -51,7 +52,7 @@ export default function NavigationDialog({
       close();
       onDone?.();
     } catch (err) {
-      error.value = err instanceof Error ? err.message : String(err);
+      error.value = asMessage(err);
     } finally {
       submitting.value = false;
     }

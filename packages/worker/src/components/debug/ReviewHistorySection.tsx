@@ -1,4 +1,4 @@
-import type { ReviewRunStatus } from "@essayist/core";
+import { asMessage, type ReviewRunStatus } from "@essayist/core";
 import { Trash2 } from "lucide-preact";
 
 import { useAppState } from "#/app/state.ts";
@@ -91,7 +91,7 @@ export default function ReviewHistorySection() {
       reviews.invalidate(selection);
       showToast(`Deleted ${formatCount(result.runs, "run")} with their marks`, "success");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : String(err), "error");
+      showToast(asMessage(err), "error");
     }
   };
 

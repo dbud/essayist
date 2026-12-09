@@ -1,5 +1,7 @@
 // Shared by the client batch flows: file uploads and the Google Docs import.
 
+import { asMessage } from "@essayist/core";
+
 import { formatCount, pluralize } from "#/utils/format.ts";
 
 export interface BatchResult {
@@ -70,7 +72,7 @@ export async function runBatch<T>(
           if (err instanceof BatchAuthError) {
             authFailed = true;
           } else {
-            batch.failed.push(err instanceof Error ? err.message : String(err));
+            batch.failed.push(asMessage(err));
           }
         } finally {
           done++;

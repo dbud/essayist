@@ -5,6 +5,7 @@
  * https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
  */
 
+import { asMessage } from "@essayist/core";
 import { createRemoteJWKSet, type JWTHeaderParameters, type JWTPayload, jwtVerify } from "jose";
 
 const JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
@@ -58,7 +59,7 @@ export async function verifyGoogleIdToken(
       requiredClaims: ["exp", "sub", "email"],
     }));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = asMessage(error);
     throw new GoogleIdTokenError(message, { cause: error });
   }
 

@@ -5,7 +5,7 @@
  * the session.
  */
 
-import { AuthStore, randomId, type SessionTokens } from "@essayist/core";
+import { asMessage, AuthStore, randomId, type SessionTokens } from "@essayist/core";
 import { googleAuth } from "@hono/oauth-providers/google";
 import { Clock, Effect, Option } from "effect";
 import { Hono } from "hono";
@@ -148,7 +148,7 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
         clientId: googleClientId,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = asMessage(error);
       return c.text(`Invalid Google credential: ${message}`, 401);
     }
 

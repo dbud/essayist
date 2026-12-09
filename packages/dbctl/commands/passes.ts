@@ -2,23 +2,21 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 
 import { Command } from "@cliffy/command";
-import { ReviewConfig, savePass } from "@essayist/core";
+import { asMessage, ReviewConfig, savePass } from "@essayist/core";
 import { Console, Effect, Option } from "effect";
 
 import { CommandError, type DbctlGlobals, runStore } from "#/db.ts";
 
-const reasonOf = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
-
 const readFile = (file: string) =>
   Effect.try({
     try: () => readFileSync(file, "utf8"),
-    catch: (cause) => new CommandError({ message: `cannot read ${file}: ${reasonOf(cause)}` }),
+    catch: (cause) => new CommandError({ message: `cannot read ${file}: ${asMessage(cause)}` }),
   });
 
 const writeFile = (file: string, text: string) =>
   Effect.try({
     try: () => writeFileSync(file, text),
-    catch: (cause) => new CommandError({ message: `cannot write ${file}: ${reasonOf(cause)}` }),
+    catch: (cause) => new CommandError({ message: `cannot write ${file}: ${asMessage(cause)}` }),
   });
 
 export const importPass = new Command<DbctlGlobals>()

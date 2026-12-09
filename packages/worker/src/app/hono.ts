@@ -1,3 +1,4 @@
+import { asMessage } from "@essayist/core";
 import { captureException } from "@sentry/cloudflare";
 import { Effect } from "effect";
 import { Hono } from "hono";
@@ -13,7 +14,7 @@ export const webApp = new Hono<{ Bindings: Cloudflare.Env }>()
   .onError((error, c) => {
     Effect.runFork(
       Effect.logError("page handler failed", {
-        message: error instanceof Error ? error.message : String(error),
+        message: asMessage(error),
       }).pipe(Effect.provide(logLayer)),
     );
     captureException(error);

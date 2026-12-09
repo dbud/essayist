@@ -1,3 +1,4 @@
+import { asMessage } from "@essayist/core";
 import { type Signal, signal } from "@preact/signals";
 
 export default function createAsyncState(initialLoading = false): [
@@ -24,7 +25,7 @@ export default function createAsyncState(initialLoading = false): [
     try {
       return await task();
     } catch (err) {
-      error.value = err instanceof Error ? err.message : String(err);
+      error.value = asMessage(err);
     } finally {
       running.value = false;
       loading.value = false;
