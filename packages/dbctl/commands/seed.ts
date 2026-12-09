@@ -1,13 +1,15 @@
 import { Command } from "@cliffy/command";
 import {
   demoFiles,
+  ensureUser,
+  ensureWorkspace,
   Files,
   seedDefaultConfig,
   seedDemoFiles,
   WorkspaceId,
   Workspaces,
 } from "@essayist/core";
-import { Console, Effect, Option } from "effect";
+import { Console, Effect } from "effect";
 
 import { type DbctlGlobals, runStore } from "#/db.ts";
 
@@ -53,22 +55,14 @@ export const seed = new Command<DbctlGlobals>()
         const config = (yield* seedDefaultConfig) ? "the default review config" : null;
 
         // a new user is a site admin, so the demo can also show the admin pages
-        const workspaces = yield* Workspaces;
-        const found = yield* workspaces.getUserByEmail(email);
-        const user = Option.isSome(found)
-          ? found.value
-          : yield* Effect.flatMap(
-              workspaces.createUser({
-                email,
-                name: name ?? (email === DEMO_EMAIL ? "Demo User" : undefined),
-              }),
-              (created) => workspaces.setUserRole(created.id, "admin"),
-            );
-
-        const owned = yield* workspaces.listWorkspacesForUser(user.id);
-        const workspace =
-          owned.find((entry) => entry.workspace.name === wsName)?.workspace ??
-          (yield* workspaces.createWorkspace(wsName, user.id));
+        const { user, created } = yield* ensureUser({
+          email,
+          name: name ?? (email === DEMO_EMAIL ? "Demo User" : undefined),
+        });
+        if (created) {
+          yield* Workspaces.use((workspaces) => workspaces.setUserRole(user.id, "admin"));
+        }
+        const workspace = yield* ensureWorkspace(wsName, user.id);
 
         // files only for a workspace that lacks them, the essay with its review first
         const files = yield* Effect.gen(function* () {

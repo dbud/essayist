@@ -72,6 +72,7 @@ export { NOTHING_TO_RUN, ReviewRun, ReviewRunStatus, type RunRef } from "#/revie
 export type { PlacedMark, RejectedMark } from "#/reviews/outputs/marks.ts";
 export { UserState } from "#/user_state/service.ts";
 export { layerUserStateD1 } from "#/user_state/user_state_d1.ts";
+export { ensureUser, ensureWorkspace } from "#/workspace/ensure.ts";
 export { Workspaces } from "#/workspace/service.ts";
 export { layerWorkspacesD1 } from "#/workspace/workspaces_d1.ts";
 export {
