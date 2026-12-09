@@ -1,9 +1,9 @@
 # Development Guide
 
 Essayist is a monorepo. `packages/core` (Effect services), `packages/worker` (Hono on Workers, Vite
-and TypeScript 7) and `packages/dbctl` form a pnpm workspace; shared dev tooling (oxlint, oxfmt,
-TypeScript, vitest) lives at the workspace root. `crates/wasm` holds the Rust diff core, built with
-wasm-pack by the pre-commit hook.
+and TypeScript 7), `packages/dbctl` and `packages/harness` form a pnpm workspace; shared dev tooling
+(oxlint, oxfmt, TypeScript, vitest) lives at the workspace root. `crates/wasm` holds the Rust diff
+core, built with wasm-pack by the pre-commit hook.
 
 ## Uniform pnpm loop (core and worker)
 
@@ -18,8 +18,9 @@ pnpm build          # vite build of the worker package
 ```
 
 Per-package form: `pnpm -C packages/core <script>` and `pnpm -C packages/worker <script>`. Scripts
-on core: check, fmt, lint, test. Scripts on dbctl: check, fmt, dbctl, lint. Scripts on worker:
-build, check, deploy, dev, favicon, favicon:check, preview, typegen, fmt, lint.
+on core: check, fmt, lint, test. Scripts on dbctl: check, fmt, dbctl, lint. Scripts on harness:
+check, fmt, harness, lint. Scripts on worker: build, check, deploy, dev, favicon, favicon:check,
+preview, typegen, fmt, lint.
 
 pnpm-workspace.yaml lists `packages/*`, carries the catalog (shared version ranges for effect,
 typescript, oxlint, oxfmt, vitest, vite) and the pnpm build-script allowances the worker package
@@ -106,6 +107,17 @@ refuses to serve without it, and CI's deploy job fails the same way before deplo
 
 CI gates every branch push. Pushes to main deploy the live worker once the checks pass; other branch
 pushes run checks only. Manual workflow dispatches deploy prod from any ref.
+
+## Harness
+
+`packages/harness` runs review passes on the engine of core outside the app, for working on passes.
+It works on a lab folder of pass files and essays, given as an argument:
+
+```
+pnpm harness <lab folder>
+```
+
+Like dbctl, it starts through a Vite module runner (`run.ts`), since core imports raw files.
 
 ## Favicon
 
