@@ -246,21 +246,28 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
         const fileRow = yield* Effect.orDie(Schema.encodeEffect(File)(candidate));
         const versionId = ids.next();
         // a single batch, so a new file never exists without its first version: the file row goes
-        // in only when no file holds the path, and the version goes to whichever file does
-        yield* Effect.orDie(
+        // in only when no file holds the path, and the version goes to whichever file does. The
+        // version is read in the same batch, before any later write.
+        const target = client`SELECT id FROM files WHERE ${existingAtPath(wsId, path)}`;
+        const rows = yield* Effect.orDie(
           client.batch([
             client`INSERT INTO files ${client.insert([fileRow])}
             ON CONFLICT (wsId, path) WHERE deletedAt IS NULL DO NOTHING`,
             client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
             SELECT ${versionId}, id, ${nextSeqOf(client`files.id`)}, ${fileRow.createdAt}, ${content}
-            FROM files WHERE ${existingAtPath(wsId, path)}`,
-            client`DELETE FROM file_drafts
-            WHERE fileId = (SELECT id FROM files WHERE ${existingAtPath(wsId, path)})`,
+            FROM files WHERE ${existingAtPath(wsId, path)}
+              AND ${content} IS NOT (SELECT content FROM file_versions
+                WHERE fileId = files.id ORDER BY seq DESC LIMIT 1)`,
+            client`DELETE FROM file_drafts WHERE fileId = (${target})`,
+            client`SELECT id, fileId, seq, createdAt FROM file_versions
+            WHERE fileId = (${target}) ORDER BY seq DESC LIMIT 1`,
           ]),
         );
-        // the batch wrote both rows, so a missing one is a defect
+        const [version] = yield* Effect.orDie(
+          Schema.decodeUnknownEffect(Schema.Tuple([FileVersion]))(rows.at(-1)),
+        );
+        // the batch wrote the file, so a missing one is a defect
         const file = yield* Effect.orDie(fileAt(path));
-        const version = yield* Effect.orDie(findVersion({ versionId }));
         return { file, version, created: file.id === candidate.id };
       });
 

@@ -199,6 +199,40 @@ test("Files -- writeAt adds numbered versions to an existing file", async () => 
   );
 });
 
+test("Files -- writeAt of the latest content adds no version but deletes the draft", async () => {
+  await run(() =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const { file, version: first } = yield* files.createAt("essay.md", "one");
+      yield* files.writeDraft(file.id, first.id, "one, edited");
+
+      const unchanged = yield* files.writeAt("essay.md", "one");
+      assertEquals(unchanged, { file, version: first, created: false });
+      assertEquals(yield* files.readDraft(file.id), Option.none());
+
+      // content of an older version counts as a change
+      yield* files.writeAt("essay.md", "two");
+      const restored = yield* files.writeAt("essay.md", "one");
+      assertEquals(restored.version.seq, 3);
+    }),
+  );
+});
+
+test("Files -- concurrent writeAt of the same content adds a single version", async () => {
+  await run(() =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const { file } = yield* files.createAt("essay.md", "one");
+      const written = yield* Effect.all(
+        ["two", "two", "two"].map((content) => files.writeAt("essay.md", content)),
+        { concurrency: "unbounded" },
+      );
+      assertEquals(new Set(written.map(({ version }) => version.id)).size, 1);
+      assertEquals((yield* files.versions(file.id)).length, 2);
+    }),
+  );
+});
+
 test("Files -- concurrent writeAt to an existing file gets consecutive versions", async () => {
   await run(() =>
     Effect.gen(function* () {

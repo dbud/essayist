@@ -37,21 +37,14 @@ export function reviewEssay(
     const document = yield* readText(join(root, "passes", `${pass}.yaml`));
     const checked = yield* Effect.fromResult(readPass(document));
     const content = yield* readText(join(root, "essays", `${essay}.md`));
-    const version = yield* saveIfChanged(`${pass}/${essay}.md`, content);
-    return yield* startRun({ ...version, reviewPassId: pass, pass: checked });
-  });
-}
-
-/** Returns the latest version when it already has this content. */
-function saveIfChanged(path: string, content: string) {
-  return Effect.gen(function* () {
-    const files = yield* Files;
-    const latest = yield* files.fileAt(path).pipe(
-      Effect.flatMap((file) => files.read(file.id)),
-      Effect.catchTag("FileMissingError", () => Effect.succeed(undefined)),
+    const { file, version } = yield* Files.use((files) =>
+      files.writeAt(`${pass}/${essay}.md`, content),
     );
-    if (latest?.content === content) return { fileId: latest.fileId, versionId: latest.id };
-    const { file, version } = yield* files.writeAt(path, content);
-    return { fileId: file.id, versionId: version.id };
+    return yield* startRun({
+      fileId: file.id,
+      versionId: version.id,
+      reviewPassId: pass,
+      pass: checked,
+    });
   });
 }

@@ -35,7 +35,10 @@ export interface Interface {
     FileExistsError | FilePathError | FileTooLargeError,
     WorkspaceId
   >;
-  /** Save a version of the file at a path, creating the file there when there is none. */
+  /**
+   * Save the content at a path as the latest version, creating the file when there is none. Content
+   * equal to the latest version adds no version. The draft of the file is deleted.
+   */
   writeAt(
     path: string,
     content: string,
