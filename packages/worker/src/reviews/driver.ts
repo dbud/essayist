@@ -42,7 +42,7 @@ export class ReviewRunDriver extends DurableObject {
     );
   }
 
-  /** A probe for the janitor and tests. */
+  /** For tests. */
   async alarmAt(): Promise<number | null> {
     return this.#rt.runPromise(storageEffect(() => this.ctx.storage.getAlarm()));
   }

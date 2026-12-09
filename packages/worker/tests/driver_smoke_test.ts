@@ -3,6 +3,7 @@ import {
   Files,
   ReviewRuns,
   TraceEvents,
+  wakeStaleRuns,
   WorkspaceId,
   Workspaces,
 } from "@essayist/core";
@@ -12,7 +13,6 @@ import { Effect } from "effect";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { env as makeEnv } from "#/env.ts";
-import { janitorJob } from "#/reviews/janitor.ts";
 import { runtime } from "#/runtime.ts";
 
 // Isolated test storage starts empty; vitest.do.config.ts reads the migrations into a binding.
@@ -92,14 +92,14 @@ test("a woken run completes and clears its alarm", async () => {
   expect(stored.status).toBe("completed");
 });
 
-test("the janitor resumes a run that never got a driver", async () => {
+test("wakeStaleRuns resumes a run without a driver", async () => {
   const e = makeEnv(env);
-  const { wsId, run } = await startRun("janitor-smoke.md");
+  const { wsId, run } = await startRun("stale-smoke.md");
 
   const driver = env.RUN_DRIVER.getByName(run.id);
   expect(await driver.alarmAt()).toBeNull();
 
-  await runtime(e).runPromise(janitorJob);
+  await runtime(e).runPromise(wakeStaleRuns);
 
   await vi.waitFor(
     async () => {

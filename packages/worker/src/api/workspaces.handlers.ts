@@ -11,6 +11,7 @@ import {
   ReviewConfig,
   ReviewPacing,
   ReviewRuns,
+  RunDrivers,
   startReview,
   TraceEvents,
   UserState,
@@ -28,7 +29,6 @@ import { fileTreeLoader } from "#/models/fileTree.loader.ts";
 import { fileVersionsLoader } from "#/models/fileVersions.loader.ts";
 import { reviewRunsLoader } from "#/models/reviewRuns.loader.ts";
 import { workspacesLoader } from "#/models/workspaces.loader.ts";
-import { RunDrivers } from "#/reviews/runDrivers.ts";
 
 import { api } from "./api.ts";
 import { ApiBadRequest, ApiConflict, ApiFailure, ApiTooLarge } from "./errors.ts";

@@ -1,0 +1,28 @@
+import { Context, Effect } from "effect";
+
+import { ReviewPacing } from "./pipeline/pacing.ts";
+import { ReviewRuns } from "./service.ts";
+import type { RunRef } from "./types.ts";
+
+export interface Interface {
+  /** Starts driving the run in the background. Waking a run twice drives it once. */
+  wake(ref: RunRef): Effect.Effect<void>;
+}
+
+export class RunDrivers extends Context.Service<RunDrivers, Interface>()(
+  "@essayist/core/reviews/RunDrivers",
+) {}
+
+/** Wakes every running run without a live driver. Meant to run on a schedule. */
+export const wakeStaleRuns: Effect.Effect<void, never, RunDrivers | ReviewPacing | ReviewRuns> =
+  Effect.gen(function* () {
+    const runs = yield* ReviewRuns;
+    const drivers = yield* RunDrivers;
+    const { staleMs } = yield* ReviewPacing;
+    for (const ref of yield* runs.staleRuns(staleMs)) {
+      yield* Effect.logWarning("waking a stale review run", ref);
+      yield* Effect.catchCause(drivers.wake(ref), (cause) =>
+        Effect.logError("waking a stale review run failed", { ref, cause }),
+      );
+    }
+  });

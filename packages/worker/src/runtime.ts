@@ -5,12 +5,13 @@ import {
   layerD1,
   ModelClient,
   ReviewPacing,
+  type RunDrivers,
 } from "@essayist/core";
 import { Layer, LogLevel, ManagedRuntime, References } from "effect";
 
 import { type GoogleConfig, googleConfigLayer, type WorkerEnv } from "./env.ts";
 import { logLayer } from "./log.ts";
-import { RunDrivers } from "./reviews/runDrivers.ts";
+import { layerRunDrivers } from "./reviews/runDrivers.ts";
 
 export type WorkerServices = CoreServices | ReviewPacing | ModelClient | RunDrivers | GoogleConfig;
 
@@ -44,7 +45,7 @@ function cell(env: WorkerEnv): RuntimeCell {
           faultyProposals: e.stubModelFaults,
         }),
       ),
-      RunDrivers.layerOf(e.runDriver),
+      layerRunDrivers(e.runDriver),
       Layer.succeed(ReviewPacing, {
         heartbeatMs: e.driverHeartbeatMs,
         staleMs: e.driverStaleMs,
