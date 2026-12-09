@@ -143,38 +143,33 @@ function buildImpl(provider: typeof ModelProvider.Service) {
           }
         });
 
-      if (options?.onPrompt) yield* options.onPrompt(prompt);
-      const first = yield* attempted(prompt);
-      if (options?.onModelCall) yield* options.onModelCall(first.call);
-      if (first.reasoning !== undefined && options?.onReasoning) {
-        yield* options.onReasoning(first.reasoning);
-      }
+      /** Sends a prompt and parses the reply, reporting each event. */
+      const ask = (
+        requestText: string,
+      ): Effect.Effect<Result.Result<T["Type"], RepairAttempt>, ModelCallError> =>
+        Effect.gen(function* () {
+          if (options?.onPrompt) yield* options.onPrompt(requestText);
+          const { text, reasoning, call } = yield* attempted(requestText);
+          if (options?.onModelCall) yield* options.onModelCall(call);
+          if (reasoning !== undefined && options?.onReasoning) {
+            yield* options.onReasoning(reasoning);
+          }
+          const parsed = Result.mapError(parseStructured(text, schema), (error): RepairAttempt => ({
+            raw: text,
+            error: asMessage(error),
+          }));
+          if (Result.isFailure(parsed) && options?.onRepair) {
+            yield* options.onRepair(parsed.failure);
+          }
+          return parsed;
+        });
 
-      const firstParse = parseStructured(first.text, schema);
-      if (Result.isSuccess(firstParse)) return firstParse.success;
-
-      const message = asMessage(firstParse.failure);
-      const repair: RepairAttempt = { raw: first.text, error: message };
-      if (options?.onRepair) yield* options.onRepair(repair);
-      const repairPrompt = repairInput(prompt, first.text, message);
-      if (options?.onPrompt) yield* options.onPrompt(repairPrompt);
-      const retry = yield* attempted(repairPrompt);
-      if (options?.onModelCall) yield* options.onModelCall(retry.call);
-      if (retry.reasoning !== undefined && options?.onReasoning) {
-        yield* options.onReasoning(retry.reasoning);
-      }
-
-      const retryParse = parseStructured(retry.text, schema);
-      if (Result.isFailure(retryParse)) {
-        const retryMessage = asMessage(retryParse.failure);
-        if (options?.onRepair) {
-          yield* options.onRepair({ raw: retry.text, error: retryMessage });
-        }
-        return yield* Effect.fail(
-          new StructuredParseError({ raw: retry.text, detail: retryMessage }),
-        );
-      }
-      return retryParse.success;
+      const first = yield* ask(prompt);
+      if (Result.isSuccess(first)) return first.success;
+      const repaired = yield* ask(repairInput(prompt, first.failure));
+      if (Result.isSuccess(repaired)) return repaired.success;
+      const { raw, error } = repaired.failure;
+      return yield* Effect.fail(new StructuredParseError({ raw, detail: error }));
     });
 
   return ModelClient.of({ callModelStructured });
@@ -193,7 +188,7 @@ function parseStructured<T extends Schema.ConstraintDecoder<unknown>>(
   return Schema.decodeUnknownResult(schema)(json);
 }
 
-function repairInput(prompt: string, raw: string, error: string): string {
+function repairInput(prompt: string, { raw, error }: RepairAttempt): string {
   return joinBlocks([
     prompt,
     "Your previous reply was not valid for the schema.",

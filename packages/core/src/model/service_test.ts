@@ -104,6 +104,40 @@ test("ModelClient.callModelStructured -- an invalid reply triggers the re-ask", 
   assertEquals(modelCalls.length, 2);
 });
 
+test("ModelClient.callModelStructured -- reports the events of both requests in order", async () => {
+  const { model, prompts } = createFakeModel([
+    { text: "wrong once", reasoning: "first" },
+    { text: "wrong twice", reasoning: "second" },
+  ]);
+  const events: string[] = [];
+  const record = (event: string) => Effect.sync(() => events.push(event));
+
+  await Effect.runPromise(
+    provideWith(
+      Effect.result(
+        structured(Schema.Struct({ ok: Schema.Boolean }), {
+          onPrompt: (text) => record(`prompt ${prompts.length} ${text.includes("wrong once")}`),
+          onModelCall: () => record("model call"),
+          onReasoning: (text) => record(`reasoning ${text}`),
+          onRepair: ({ raw }) => record(`repair ${raw}`),
+        }),
+      ),
+      model,
+    ),
+  );
+
+  assertEquals(events, [
+    "prompt 0 false",
+    "model call",
+    "reasoning first",
+    "repair wrong once",
+    "prompt 1 true",
+    "model call",
+    "reasoning second",
+    "repair wrong twice",
+  ]);
+});
+
 test("ModelClient.callModelStructured -- a second parse failure fails typed", async () => {
   const { model } = createFakeModel([{ text: "wrong once" }, { text: "wrong twice" }]);
 
