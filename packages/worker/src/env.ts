@@ -3,6 +3,7 @@
 // .dev.vars locally.
 
 import type { D1Database } from "@cloudflare/workers-types";
+import { DEFAULT_REVIEW_PACING } from "@essayist/core";
 import { assert } from "@std/assert";
 import { Config, ConfigProvider, Context, Effect, Layer, Option, Schema } from "effect";
 
@@ -15,15 +16,14 @@ const config = Config.all({
   SENTRY_DSN: Config.String("SENTRY_DSN"),
   SENTRY_RELEASE: Config.option(Config.String("SENTRY_RELEASE")),
   SENTRY_ENVIRONMENT: Config.option(Config.String("SENTRY_ENVIRONMENT")),
-  // keep heartbeat < stale < retry
   DRIVER_HEARTBEAT_MS: Config.schema(Schema.NumberFromString, "DRIVER_HEARTBEAT_MS").pipe(
-    Config.withDefault(30_000),
+    Config.withDefault(DEFAULT_REVIEW_PACING.heartbeatMs),
   ),
   DRIVER_STALE_MS: Config.schema(Schema.NumberFromString, "DRIVER_STALE_MS").pipe(
-    Config.withDefault(75_000),
+    Config.withDefault(DEFAULT_REVIEW_PACING.staleMs),
   ),
   DRIVER_RETRY_MS: Config.schema(Schema.NumberFromString, "DRIVER_RETRY_MS").pipe(
-    Config.withDefault(90_000),
+    Config.withDefault(DEFAULT_REVIEW_PACING.retryMs),
   ),
   STUB_MODEL_DELAY_MS: Config.option(Config.schema(Schema.NumberFromString, "STUB_MODEL_DELAY_MS")),
   STUB_MODEL_FAULTS: Config.option(Config.schema(Schema.NumberFromString, "STUB_MODEL_FAULTS")),

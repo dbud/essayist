@@ -4,12 +4,10 @@ import { expect, test } from "vitest";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { RunDrivers, wakeStaleRuns } from "./drivers.ts";
-import { ReviewPacing } from "./pipeline/pacing.ts";
+import { DEFAULT_REVIEW_PACING, ReviewPacing } from "./pipeline/pacing.ts";
 import { ReviewRuns } from "./service.ts";
 import { reviewedFile, runInWorkspace } from "./testing.ts";
 import type { RunRef } from "./types.ts";
-
-const PACING = { heartbeatMs: 30_000, staleMs: 75_000, retryMs: 90_000 };
 
 test("wakeStaleRuns -- wakes the runs without a live driver, past a failed wake", async () => {
   const woken: RunRef[] = [];
@@ -20,11 +18,11 @@ test("wakeStaleRuns -- wakes the runs without a live driver, past a failed wake"
       const second = yield* reviewedFile("two", "two.md");
       const claimed = yield* reviewedFile("three", "three.md");
       yield* ReviewRuns.use((runs) =>
-        runs.claimRun(claimed.run.id, { owner: "driver", staleMs: PACING.staleMs }),
+        runs.claimRun(claimed.run.id, { owner: "driver", staleMs: DEFAULT_REVIEW_PACING.staleMs }),
       );
 
       yield* wakeStaleRuns.pipe(
-        Effect.provideService(ReviewPacing, PACING),
+        Effect.provideService(ReviewPacing, DEFAULT_REVIEW_PACING),
         Effect.provideService(RunDrivers, {
           wake: (ref) =>
             Effect.suspend(() => {

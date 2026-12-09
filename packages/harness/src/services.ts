@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   type CoreServices,
   createStubModelClient,
+  DEFAULT_REVIEW_PACING,
   layerCoreD1,
   layerLocalDrivers,
   type LocalDrivers,
@@ -38,8 +39,7 @@ export function layerHarness(root: string): Layer.Layer<HarnessServices> {
   const services = Layer.mergeAll(
     layerCore(root),
     Layer.succeed(ModelClient, createStubModelClient()),
-    // the defaults of the worker
-    Layer.succeed(ReviewPacing, { heartbeatMs: 30_000, staleMs: 75_000, retryMs: 90_000 }),
+    Layer.succeed(ReviewPacing, DEFAULT_REVIEW_PACING),
   );
   return Layer.provideMerge(layerLocalDrivers, services);
 }

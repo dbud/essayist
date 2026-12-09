@@ -52,7 +52,7 @@ export { agentflowDefinition } from "#/reviews/pipeline/agentflow.ts";
 export type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
 export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/pipeline/runner.ts";
 export { driveReviewRun, type DriveServices } from "#/reviews/pipeline/drive.ts";
-export { ReviewPacing } from "#/reviews/pipeline/pacing.ts";
+export { DEFAULT_REVIEW_PACING, ReviewPacing } from "#/reviews/pipeline/pacing.ts";
 export type { ProgressFeed } from "#/reviews/progress.ts";
 export { feedTraceEvent, ReviewProgress } from "#/reviews/progress.ts";
 export { loadProgressFeed } from "#/reviews/progress_feed.ts";
