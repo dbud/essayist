@@ -4,7 +4,7 @@
  * slip between the check and the write.
  */
 
-import type * as D1Client from "@effect/sql-d1/D1Client";
+import * as D1Client from "@effect/sql-d1/D1Client";
 import { DateTime, Effect, Layer, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
@@ -32,241 +32,243 @@ const present = (value: string | undefined) =>
 const ById = Schema.Struct({ id: Schema.String });
 const ByMember = Schema.Struct({ wsId: Schema.String, userId: Schema.String });
 
-export function layerWorkspacesD1(client: D1Client.D1Client): Layer.Layer<Workspaces> {
-  // a taken email inserts no row
-  const insertUser = SqlSchema.findOneOption({
-    Request: User,
-    Result: User,
-    execute: (row) =>
-      client`INSERT INTO users ${client.insert([row])}
+export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client> = Layer.effect(
+  Workspaces,
+  Effect.gen(function* () {
+    const client = yield* D1Client.D1Client;
+    // a taken email inserts no row
+    const insertUser = SqlSchema.findOneOption({
+      Request: User,
+      Result: User,
+      execute: (row) =>
+        client`INSERT INTO users ${client.insert([row])}
         ON CONFLICT (email) DO NOTHING
         RETURNING *`,
-  });
+    });
 
-  const findUser = SqlSchema.findOneOption({
-    Request: ById,
-    Result: User,
-    execute: ({ id }) => client`SELECT * FROM users WHERE id = ${id}`,
-  });
+    const findUser = SqlSchema.findOneOption({
+      Request: ById,
+      Result: User,
+      execute: ({ id }) => client`SELECT * FROM users WHERE id = ${id}`,
+    });
 
-  const findUserByEmail = SqlSchema.findOneOption({
-    Request: Schema.Struct({ email: Schema.String }),
-    Result: User,
-    execute: ({ email }) => client`SELECT * FROM users WHERE email = ${email}`,
-  });
+    const findUserByEmail = SqlSchema.findOneOption({
+      Request: Schema.Struct({ email: Schema.String }),
+      Result: User,
+      execute: ({ email }) => client`SELECT * FROM users WHERE email = ${email}`,
+    });
 
-  const updateProfile = SqlSchema.findOne({
-    Request: Schema.Struct({
-      id: Schema.String,
-      name: Schema.NullOr(Schema.String),
-      picture: Schema.NullOr(Schema.String),
-    }),
-    Result: User,
-    execute: ({ id, name, picture }) =>
-      client`UPDATE users
+    const updateProfile = SqlSchema.findOne({
+      Request: Schema.Struct({
+        id: Schema.String,
+        name: Schema.NullOr(Schema.String),
+        picture: Schema.NullOr(Schema.String),
+      }),
+      Result: User,
+      execute: ({ id, name, picture }) =>
+        client`UPDATE users
         SET name = ${name}, picture = ${picture}
         WHERE id = ${id}
         RETURNING *`,
-  });
+    });
 
-  const updateRole = SqlSchema.findOne({
-    Request: Schema.Struct({ id: Schema.String, role: UserRole }),
-    Result: User,
-    execute: ({ id, role }) => client`UPDATE users SET role = ${role} WHERE id = ${id} RETURNING *`,
-  });
+    const updateRole = SqlSchema.findOne({
+      Request: Schema.Struct({ id: Schema.String, role: UserRole }),
+      Result: User,
+      execute: ({ id, role }) =>
+        client`UPDATE users SET role = ${role} WHERE id = ${id} RETURNING *`,
+    });
 
-  const insertWorkspace = SqlSchema.void({
-    Request: Schema.Struct({ workspace: Workspace, owner: WorkspaceMember }),
-    execute: ({ workspace, owner }) =>
-      client.batch([
-        client`INSERT INTO workspaces ${client.insert([workspace])}`,
-        client`INSERT INTO workspace_members ${client.insert([owner])}`,
-      ]),
-  });
+    const insertWorkspace = SqlSchema.void({
+      Request: Schema.Struct({ workspace: Workspace, owner: WorkspaceMember }),
+      execute: ({ workspace, owner }) =>
+        client.batch([
+          client`INSERT INTO workspaces ${client.insert([workspace])}`,
+          client`INSERT INTO workspace_members ${client.insert([owner])}`,
+        ]),
+    });
 
-  const markDeleted = SqlSchema.findOneOption({
-    Request: Schema.Struct({
-      id: Schema.String,
-      deletedAt: Schema.DateTimeUtcFromString,
-      deletedBy: Schema.String,
-    }),
-    Result: ById,
-    execute: ({ id, deletedAt, deletedBy }) =>
-      client`UPDATE workspaces
+    const markDeleted = SqlSchema.findOneOption({
+      Request: Schema.Struct({
+        id: Schema.String,
+        deletedAt: Schema.DateTimeUtcFromString,
+        deletedBy: Schema.String,
+      }),
+      Result: ById,
+      execute: ({ id, deletedAt, deletedBy }) =>
+        client`UPDATE workspaces
         SET deletedAt = ${deletedAt}, deletedBy = ${deletedBy}
         WHERE id = ${id} AND deletedAt IS NULL
         RETURNING id`,
-  });
+    });
 
-  const findMemberWorkspaces = SqlSchema.findAll({
-    Request: Schema.Struct({ userId: Schema.String }),
-    Result: Schema.Struct({ ...Workspace.fields, memberRole: Role }),
-    execute: ({ userId }) =>
-      client`SELECT w.*, m.role AS memberRole
+    const findMemberWorkspaces = SqlSchema.findAll({
+      Request: Schema.Struct({ userId: Schema.String }),
+      Result: Schema.Struct({ ...Workspace.fields, memberRole: Role }),
+      execute: ({ userId }) =>
+        client`SELECT w.*, m.role AS memberRole
         FROM workspace_members m JOIN workspaces w ON w.id = m.wsId
         WHERE m.userId = ${userId} AND w.deletedAt IS NULL
         ORDER BY w.createdAt`,
-  });
+    });
 
-  const findMembers = SqlSchema.findAll({
-    Request: Schema.Struct({ wsId: Schema.String }),
-    Result: WorkspaceMember,
-    execute: ({ wsId }) =>
-      client`SELECT * FROM workspace_members WHERE wsId = ${wsId} ORDER BY createdAt`,
-  });
+    const findMembers = SqlSchema.findAll({
+      Request: Schema.Struct({ wsId: Schema.String }),
+      Result: WorkspaceMember,
+      execute: ({ wsId }) =>
+        client`SELECT * FROM workspace_members WHERE wsId = ${wsId} ORDER BY createdAt`,
+    });
 
-  const findMember = SqlSchema.findOneOption({
-    Request: ByMember,
-    Result: WorkspaceMember,
-    execute: ({ wsId, userId }) =>
-      client`SELECT * FROM workspace_members WHERE wsId = ${wsId} AND userId = ${userId}`,
-  });
+    const findMember = SqlSchema.findOneOption({
+      Request: ByMember,
+      Result: WorkspaceMember,
+      execute: ({ wsId, userId }) =>
+        client`SELECT * FROM workspace_members WHERE wsId = ${wsId} AND userId = ${userId}`,
+    });
 
-  // only a member of a workspace that is not deleted has a role here
-  const findAccess = SqlSchema.findOneOption({
-    Request: ByMember,
-    Result: Schema.Struct({ role: Role }),
-    execute: ({ wsId, userId }) =>
-      client`SELECT m.role
+    // only a member of a workspace that is not deleted has a role here
+    const findAccess = SqlSchema.findOneOption({
+      Request: ByMember,
+      Result: Schema.Struct({ role: Role }),
+      execute: ({ wsId, userId }) =>
+        client`SELECT m.role
         FROM workspace_members m JOIN workspaces w ON w.id = m.wsId
         WHERE m.wsId = ${wsId} AND m.userId = ${userId} AND w.deletedAt IS NULL`,
-  });
+    });
 
-  // demoting the last owner updates no row
-  const upsertMember = SqlSchema.findOneOption({
-    Request: WorkspaceMember,
-    Result: WorkspaceMember,
-    execute: (row) =>
-      client`INSERT INTO workspace_members ${client.insert([row])}
+    // demoting the last owner updates no row
+    const upsertMember = SqlSchema.findOneOption({
+      Request: WorkspaceMember,
+      Result: WorkspaceMember,
+      execute: (row) =>
+        client`INSERT INTO workspace_members ${client.insert([row])}
         ON CONFLICT (wsId, userId) DO UPDATE SET role = excluded.role
         WHERE excluded.role = 'owner' OR workspace_members.role <> 'owner'
           OR (SELECT count(*) FROM workspace_members
             WHERE wsId = ${row.wsId} AND role = 'owner') > 1
         RETURNING *`,
-  });
+    });
 
-  // removing the last owner deletes no row
-  const deleteMember = SqlSchema.findOneOption({
-    Request: ByMember,
-    Result: Schema.Struct({ role: Role }),
-    execute: ({ wsId, userId }) =>
-      client`DELETE FROM workspace_members
+    // removing the last owner deletes no row
+    const deleteMember = SqlSchema.findOneOption({
+      Request: ByMember,
+      Result: Schema.Struct({ role: Role }),
+      execute: ({ wsId, userId }) =>
+        client`DELETE FROM workspace_members
         WHERE wsId = ${wsId} AND userId = ${userId}
           AND (role <> 'owner' OR (SELECT count(*) FROM workspace_members
             WHERE wsId = ${wsId} AND role = 'owner') > 1)
         RETURNING role`,
-  });
+    });
 
-  const createUser = (data: UserInput) =>
-    Effect.gen(function* () {
-      const ids = yield* Ids;
-      const user = new User({
-        id: ids.next(),
-        email: data.email,
-        name: present(data.name),
-        picture: present(data.picture),
-        role: "writer",
-        createdAt: yield* DateTime.now,
+    const createUser = (data: UserInput) =>
+      Effect.gen(function* () {
+        const ids = yield* Ids;
+        const user = new User({
+          id: ids.next(),
+          email: data.email,
+          name: present(data.name),
+          picture: present(data.picture),
+          role: "writer",
+          createdAt: yield* DateTime.now,
+        });
+        const inserted = yield* Effect.orDie(insertUser(user));
+        if (Option.isNone(inserted)) {
+          return yield* Effect.fail(new UserEmailTakenError({ email: data.email }));
+        }
+        return inserted.value;
       });
-      const inserted = yield* Effect.orDie(insertUser(user));
-      if (Option.isNone(inserted)) {
-        return yield* Effect.fail(new UserEmailTakenError({ email: data.email }));
-      }
-      return inserted.value;
-    });
 
-  const getUser = (id: string) => Effect.orDie(findUser({ id }));
+    const getUser = (id: string) => Effect.orDie(findUser({ id }));
 
-  const getUserByEmail = (email: string) => Effect.orDie(findUserByEmail({ email }));
+    const getUserByEmail = (email: string) => Effect.orDie(findUserByEmail({ email }));
 
-  const missing = (userId: string) => () => new UserMissingError({ userId });
+    const missing = (userId: string) => () => new UserMissingError({ userId });
 
-  const updateUser = (id: string, changes: UserProfile) =>
-    required(
-      updateProfile({
-        id,
-        name: Option.getOrNull(present(changes.name)),
-        picture: Option.getOrNull(present(changes.picture)),
-      }),
-      missing(id),
-    );
+    const updateUser = (id: string, changes: UserProfile) =>
+      required(
+        updateProfile({
+          id,
+          name: Option.getOrNull(present(changes.name)),
+          picture: Option.getOrNull(present(changes.picture)),
+        }),
+        missing(id),
+      );
 
-  const setUserRole = (id: string, role: UserRole) =>
-    required(updateRole({ id, role }), missing(id));
+    const setUserRole = (id: string, role: UserRole) =>
+      required(updateRole({ id, role }), missing(id));
 
-  const createWorkspace = (name: string, createdBy: string) =>
-    Effect.gen(function* () {
-      const ids = yield* Ids;
-      const createdAt = yield* DateTime.now;
-      const workspace = new Workspace({
-        id: ids.next(),
-        name,
-        createdBy,
-        createdAt,
-        deletedAt: Option.none(),
-        deletedBy: Option.none(),
+    const createWorkspace = (name: string, createdBy: string) =>
+      Effect.gen(function* () {
+        const ids = yield* Ids;
+        const createdAt = yield* DateTime.now;
+        const workspace = new Workspace({
+          id: ids.next(),
+          name,
+          createdBy,
+          createdAt,
+          deletedAt: Option.none(),
+          deletedBy: Option.none(),
+        });
+        const owner = new WorkspaceMember({
+          wsId: workspace.id,
+          userId: createdBy,
+          role: "owner",
+          createdAt,
+        });
+        yield* Effect.orDie(insertWorkspace({ workspace, owner }));
+        return workspace;
       });
-      const owner = new WorkspaceMember({
-        wsId: workspace.id,
-        userId: createdBy,
-        role: "owner",
-        createdAt,
+
+    const deleteWorkspace = (wsId: string, deletedBy: string) =>
+      Effect.gen(function* () {
+        const deletedAt = yield* DateTime.now;
+        const row = yield* Effect.orDie(markDeleted({ id: wsId, deletedAt, deletedBy }));
+        return Option.isSome(row);
       });
-      yield* Effect.orDie(insertWorkspace({ workspace, owner }));
-      return workspace;
-    });
 
-  const deleteWorkspace = (wsId: string, deletedBy: string) =>
-    Effect.gen(function* () {
-      const deletedAt = yield* DateTime.now;
-      const row = yield* Effect.orDie(markDeleted({ id: wsId, deletedAt, deletedBy }));
-      return Option.isSome(row);
-    });
+    const listWorkspacesForUser = (userId: string) =>
+      findMemberWorkspaces({ userId }).pipe(
+        Effect.map((rows) =>
+          rows.map(({ memberRole, ...fields }) => ({
+            workspace: new Workspace(fields),
+            role: memberRole,
+          })),
+        ),
+        Effect.orDie,
+      );
 
-  const listWorkspacesForUser = (userId: string) =>
-    findMemberWorkspaces({ userId }).pipe(
-      Effect.map((rows) =>
-        rows.map(({ memberRole, ...fields }) => ({
-          workspace: new Workspace(fields),
-          role: memberRole,
-        })),
-      ),
-      Effect.orDie,
-    );
+    const getMembers = (wsId: string) => Effect.orDie(findMembers({ wsId }));
 
-  const getMembers = (wsId: string) => Effect.orDie(findMembers({ wsId }));
+    const addMember = (wsId: string, userId: string, role: Role) =>
+      Effect.gen(function* () {
+        const member = new WorkspaceMember({ wsId, userId, role, createdAt: yield* DateTime.now });
+        const row = yield* Effect.orDie(upsertMember(member));
+        if (Option.isNone(row)) return yield* Effect.fail(new LastOwnerError({ wsId }));
+        return row.value;
+      });
 
-  const addMember = (wsId: string, userId: string, role: Role) =>
-    Effect.gen(function* () {
-      const member = new WorkspaceMember({ wsId, userId, role, createdAt: yield* DateTime.now });
-      const row = yield* Effect.orDie(upsertMember(member));
-      if (Option.isNone(row)) return yield* Effect.fail(new LastOwnerError({ wsId }));
-      return row.value;
-    });
+    const removeMember = (wsId: string, userId: string) =>
+      Effect.gen(function* () {
+        const removed = yield* Effect.orDie(deleteMember({ wsId, userId }));
+        if (Option.isSome(removed)) return true;
+        // nothing was deleted: either not a member, or the last owner
+        const member = yield* Effect.orDie(findMember({ wsId, userId }));
+        if (Option.exists(member, ({ role }) => role === "owner")) {
+          return yield* Effect.fail(new LastOwnerError({ wsId }));
+        }
+        return false;
+      });
 
-  const removeMember = (wsId: string, userId: string) =>
-    Effect.gen(function* () {
-      const removed = yield* Effect.orDie(deleteMember({ wsId, userId }));
-      if (Option.isSome(removed)) return true;
-      // nothing was deleted: either not a member, or the last owner
-      const member = yield* Effect.orDie(findMember({ wsId, userId }));
-      if (Option.exists(member, ({ role }) => role === "owner")) {
-        return yield* Effect.fail(new LastOwnerError({ wsId }));
-      }
-      return false;
-    });
+    const hasAccess = (wsId: string, userId: string, role?: Role) =>
+      Effect.gen(function* () {
+        const access = yield* Effect.orDie(findAccess({ wsId, userId }));
+        if (Option.isNone(access)) return false;
+        // owner satisfies an editor requirement
+        return role !== "owner" || access.value.role === "owner";
+      });
 
-  const hasAccess = (wsId: string, userId: string, role?: Role) =>
-    Effect.gen(function* () {
-      const access = yield* Effect.orDie(findAccess({ wsId, userId }));
-      if (Option.isNone(access)) return false;
-      // owner satisfies an editor requirement
-      return role !== "owner" || access.value.role === "owner";
-    });
-
-  return Layer.succeed(
-    Workspaces,
-    Workspaces.of({
+    return Workspaces.of({
       createUser,
       getUser,
       getUserByEmail,
@@ -279,6 +281,6 @@ export function layerWorkspacesD1(client: D1Client.D1Client): Layer.Layer<Worksp
       removeMember,
       getMembers,
       hasAccess,
-    }),
-  );
-}
+    });
+  }),
+);

@@ -1,4 +1,4 @@
-import type * as D1Client from "@effect/sql-d1/D1Client";
+import * as D1Client from "@effect/sql-d1/D1Client";
 import { Effect, Layer, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
@@ -7,118 +7,121 @@ import { required } from "#/d1/required.ts";
 import { ReviewConfig } from "./service.ts";
 import { Category, ConfigMissingError, ReviewPass } from "./types.ts";
 
-export function layerReviewConfigD1(client: D1Client.D1Client): Layer.Layer<ReviewConfig> {
-  const findCategory = SqlSchema.findOne({
-    Request: Schema.Struct({ id: Schema.String }),
-    Result: Category,
-    execute: ({ id }) => client`SELECT * FROM categories WHERE id = ${id}`,
-  });
-  const findCategories = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: Category,
-    execute: () => client`SELECT * FROM categories ORDER BY id`,
-  });
-  const findCategoriesIn = SqlSchema.findAll({
-    Request: Schema.Struct({ ids: Schema.Array(Schema.String) }),
-    Result: Category,
-    execute: ({ ids }) => client`SELECT * FROM categories WHERE ${client.in("id", ids)}`,
-  });
-  const upsertCategory = SqlSchema.void({
-    Request: Category.insert,
-    execute: (category) =>
-      client`INSERT INTO categories ${client.insert([category])}
+export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Client> =
+  Layer.effect(
+    ReviewConfig,
+    Effect.gen(function* () {
+      const client = yield* D1Client.D1Client;
+      const findCategory = SqlSchema.findOne({
+        Request: Schema.Struct({ id: Schema.String }),
+        Result: Category,
+        execute: ({ id }) => client`SELECT * FROM categories WHERE id = ${id}`,
+      });
+      const findCategories = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: Category,
+        execute: () => client`SELECT * FROM categories ORDER BY id`,
+      });
+      const findCategoriesIn = SqlSchema.findAll({
+        Request: Schema.Struct({ ids: Schema.Array(Schema.String) }),
+        Result: Category,
+        execute: ({ ids }) => client`SELECT * FROM categories WHERE ${client.in("id", ids)}`,
+      });
+      const upsertCategory = SqlSchema.void({
+        Request: Category.insert,
+        execute: (category) =>
+          client`INSERT INTO categories ${client.insert([category])}
         ON CONFLICT (id) DO UPDATE SET label = excluded.label,
           description = excluded.description, severity = excluded.severity,
           color = excluded.color`,
-  });
+      });
 
-  const findReviewPass = SqlSchema.findOne({
-    Request: Schema.Struct({ id: Schema.String }),
-    Result: ReviewPass,
-    execute: ({ id }) => client`SELECT * FROM review_passes WHERE id = ${id}`,
-  });
-  const findReviewPasses = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: ReviewPass,
-    execute: () => client`SELECT * FROM review_passes ORDER BY id`,
-  });
-  // leaves the active flag as it is
-  const upsertReviewPass = SqlSchema.void({
-    Request: ReviewPass.insert,
-    execute: (pass) =>
-      client`INSERT INTO review_passes ${client.insert([pass])}
+      const findReviewPass = SqlSchema.findOne({
+        Request: Schema.Struct({ id: Schema.String }),
+        Result: ReviewPass,
+        execute: ({ id }) => client`SELECT * FROM review_passes WHERE id = ${id}`,
+      });
+      const findReviewPasses = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: ReviewPass,
+        execute: () => client`SELECT * FROM review_passes ORDER BY id`,
+      });
+      // leaves the active flag as it is
+      const upsertReviewPass = SqlSchema.void({
+        Request: ReviewPass.insert,
+        execute: (pass) =>
+          client`INSERT INTO review_passes ${client.insert([pass])}
         ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
-  });
-  const findActiveReviewPass = SqlSchema.findOneOption({
-    Request: Schema.Void,
-    Result: Schema.Struct({ id: Schema.String }),
-    execute: () => client`SELECT id FROM review_passes WHERE active = 1`,
-  });
+      });
+      const findActiveReviewPass = SqlSchema.findOneOption({
+        Request: Schema.Void,
+        Result: Schema.Struct({ id: Schema.String }),
+        execute: () => client`SELECT id FROM review_passes WHERE active = 1`,
+      });
 
-  const missing = (what: string) => () => new ConfigMissingError({ what });
+      const missing = (what: string) => () => new ConfigMissingError({ what });
 
-  const getCategory = (id: string) => required(findCategory({ id }), missing(`category "${id}"`));
-  const getCategories = (ids: readonly string[]) =>
-    Effect.gen(function* () {
-      if (ids.length === 0) return [];
-      const found = yield* Effect.orDie(findCategoriesIn({ ids }));
-      const byId = new Map(found.map((category) => [category.id, category]));
-      const absent = ids.filter((id) => !byId.has(id));
-      if (absent.length > 0) {
-        const what = `categories ${absent.map((id) => `"${id}"`).join(", ")}`;
-        return yield* new ConfigMissingError({ what });
-      }
-      return ids.flatMap((id) => byId.get(id) ?? []);
-    });
-  const saveCategory = (category: Category) => Effect.orDie(upsertCategory(category));
-  const deleteCategory = (id: string) =>
-    Effect.asVoid(Effect.orDie(client`DELETE FROM categories WHERE id = ${id}`));
-  const listCategories = () => Effect.orDie(findCategories(undefined));
+      const getCategory = (id: string) =>
+        required(findCategory({ id }), missing(`category "${id}"`));
+      const getCategories = (ids: readonly string[]) =>
+        Effect.gen(function* () {
+          if (ids.length === 0) return [];
+          const found = yield* Effect.orDie(findCategoriesIn({ ids }));
+          const byId = new Map(found.map((category) => [category.id, category]));
+          const absent = ids.filter((id) => !byId.has(id));
+          if (absent.length > 0) {
+            const what = `categories ${absent.map((id) => `"${id}"`).join(", ")}`;
+            return yield* new ConfigMissingError({ what });
+          }
+          return ids.flatMap((id) => byId.get(id) ?? []);
+        });
+      const saveCategory = (category: Category) => Effect.orDie(upsertCategory(category));
+      const deleteCategory = (id: string) =>
+        Effect.asVoid(Effect.orDie(client`DELETE FROM categories WHERE id = ${id}`));
+      const listCategories = () => Effect.orDie(findCategories(undefined));
 
-  const getReviewPass = (id: string) =>
-    required(findReviewPass({ id }), missing(`review pass "${id}"`));
-  const saveReviewPass = (pass: ReviewPass) => Effect.orDie(upsertReviewPass(pass));
-  const deleteReviewPass = (id: string) =>
-    Effect.asVoid(Effect.orDie(client`DELETE FROM review_passes WHERE id = ${id}`));
-  const listReviewPasses = () => Effect.orDie(findReviewPasses(undefined));
+      const getReviewPass = (id: string) =>
+        required(findReviewPass({ id }), missing(`review pass "${id}"`));
+      const saveReviewPass = (pass: ReviewPass) => Effect.orDie(upsertReviewPass(pass));
+      const deleteReviewPass = (id: string) =>
+        Effect.asVoid(Effect.orDie(client`DELETE FROM review_passes WHERE id = ${id}`));
+      const listReviewPasses = () => Effect.orDie(findReviewPasses(undefined));
 
-  const getActiveReviewPassId = () =>
-    Effect.map(
-      Effect.orDie(findActiveReviewPass(undefined)),
-      Option.map(({ id }) => id),
-    );
+      const getActiveReviewPassId = () =>
+        Effect.map(
+          Effect.orDie(findActiveReviewPass(undefined)),
+          Option.map(({ id }) => id),
+        );
 
-  // a single batch, so a reader never sees two active passes, or none while switching
-  const setActiveReviewPass = (reviewPassId: string) =>
-    Effect.gen(function* () {
-      const [, activated] = yield* Effect.orDie(
-        client.batch([
-          client`UPDATE review_passes SET active = 0 WHERE active = 1 AND id <> ${reviewPassId}
+      // a single batch, so a reader never sees two active passes, or none while switching
+      const setActiveReviewPass = (reviewPassId: string) =>
+        Effect.gen(function* () {
+          const [, activated] = yield* Effect.orDie(
+            client.batch([
+              client`UPDATE review_passes SET active = 0 WHERE active = 1 AND id <> ${reviewPassId}
             AND EXISTS (SELECT 1 FROM review_passes WHERE id = ${reviewPassId})`,
-          client`UPDATE review_passes SET active = 1 WHERE id = ${reviewPassId} RETURNING id`,
-        ]),
-      );
-      return activated.length > 0;
-    });
+              client`UPDATE review_passes SET active = 1 WHERE id = ${reviewPassId} RETURNING id`,
+            ]),
+          );
+          return activated.length > 0;
+        });
 
-  const clearActiveReviewPass = () =>
-    Effect.asVoid(Effect.orDie(client`UPDATE review_passes SET active = 0 WHERE active = 1`));
+      const clearActiveReviewPass = () =>
+        Effect.asVoid(Effect.orDie(client`UPDATE review_passes SET active = 0 WHERE active = 1`));
 
-  return Layer.succeed(
-    ReviewConfig,
-    ReviewConfig.of({
-      getCategory,
-      getCategories,
-      saveCategory,
-      deleteCategory,
-      listCategories,
-      getReviewPass,
-      saveReviewPass,
-      deleteReviewPass,
-      listReviewPasses,
-      getActiveReviewPassId,
-      setActiveReviewPass,
-      clearActiveReviewPass,
+      return ReviewConfig.of({
+        getCategory,
+        getCategories,
+        saveCategory,
+        deleteCategory,
+        listCategories,
+        getReviewPass,
+        saveReviewPass,
+        deleteReviewPass,
+        listReviewPasses,
+        getActiveReviewPassId,
+        setActiveReviewPass,
+        clearActiveReviewPass,
+      });
     }),
   );
-}

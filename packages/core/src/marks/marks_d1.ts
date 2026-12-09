@@ -1,4 +1,4 @@
-import type * as D1Client from "@effect/sql-d1/D1Client";
+import * as D1Client from "@effect/sql-d1/D1Client";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
@@ -26,70 +26,68 @@ function lineToOffset(content: string, line: number): number {
   return offset;
 }
 
-export function layerMarksD1(client: D1Client.D1Client): Layer.Layer<Marks, never, Files> {
-  const insertMark = SqlSchema.void({
-    Request: Mark,
-    execute: (row) => client`INSERT INTO marks ${client.insert([row])}`,
-  });
+export const layerMarksD1: Layer.Layer<Marks, never, Files | D1Client.D1Client> = Layer.effect(
+  Marks,
+  Effect.gen(function* () {
+    const client = yield* D1Client.D1Client;
+    const insertMark = SqlSchema.void({
+      Request: Mark,
+      execute: (row) => client`INSERT INTO marks ${client.insert([row])}`,
+    });
 
-  const findRunMarks = SqlSchema.findAll({
-    Request: Schema.Struct({ wsId: Schema.String, runId: Schema.String }),
-    Result: Mark,
-    execute: ({ wsId, runId }) =>
-      client`SELECT m.* FROM marks m
+    const findRunMarks = SqlSchema.findAll({
+      Request: Schema.Struct({ wsId: Schema.String, runId: Schema.String }),
+      Result: Mark,
+      execute: ({ wsId, runId }) =>
+        client`SELECT m.* FROM marks m
         JOIN review_runs r ON r.id = m.runId
         JOIN files f ON f.id = r.fileId
         WHERE m.runId = ${runId} AND f.wsId = ${wsId}
         ORDER BY m.createdAt, m.rowid`,
-  });
+    });
 
-  return Layer.effect(
-    Marks,
-    Effect.gen(function* () {
-      const files = yield* Files;
+    const files = yield* Files;
 
-      const mark = ({
-        fileId,
-        versionId,
-        runId,
-        selectedText,
-        comment,
-        label,
-        lineHint,
-        contextSpan = DEFAULT_CONTEXT_SPAN,
-      }: MarkInput) =>
-        Effect.gen(function* () {
-          const { content } = yield* files.read(fileId, versionId);
-          const tt = new TokenizedText(content);
-          const offsetHint = lineHint === undefined ? 0 : lineToOffset(content, lineHint);
-          const offset = tt.findExactNear(selectedText, offsetHint);
-          if (offset === null)
-            return yield* Effect.fail(new MarkTextNotFoundError({ selectedText }));
+    const mark = ({
+      fileId,
+      versionId,
+      runId,
+      selectedText,
+      comment,
+      label,
+      lineHint,
+      contextSpan = DEFAULT_CONTEXT_SPAN,
+    }: MarkInput) =>
+      Effect.gen(function* () {
+        const { content } = yield* files.read(fileId, versionId);
+        const tt = new TokenizedText(content);
+        const offsetHint = lineHint === undefined ? 0 : lineToOffset(content, lineHint);
+        const offset = tt.findExactNear(selectedText, offsetHint);
+        if (offset === null) return yield* Effect.fail(new MarkTextNotFoundError({ selectedText }));
 
-          const ids = yield* Ids;
-          const created = new Mark({
-            id: ids.next(),
-            runId,
-            label,
-            selectedText,
-            beforeContext: tt.captureBeforeContext(offset, contextSpan),
-            afterContext: tt.captureAfterContext(offset + selectedText.length, contextSpan),
-            comment,
-            createdAt: yield* DateTime.now,
-            offset,
-            length: selectedText.length,
-          });
-          yield* Effect.orDie(insertMark(created));
-          return created;
+        const ids = yield* Ids;
+        const created = new Mark({
+          id: ids.next(),
+          runId,
+          label,
+          selectedText,
+          beforeContext: tt.captureBeforeContext(offset, contextSpan),
+          afterContext: tt.captureAfterContext(offset + selectedText.length, contextSpan),
+          comment,
+          createdAt: yield* DateTime.now,
+          offset,
+          length: selectedText.length,
         });
+        yield* Effect.orDie(insertMark(created));
+        return created;
+      });
 
-      const ofRun = (runId: string) =>
-        Effect.gen(function* () {
-          const { wsId } = yield* WorkspaceId;
-          return yield* Effect.orDie(findRunMarks({ wsId, runId }));
-        });
+    const ofRun = (runId: string) =>
+      Effect.gen(function* () {
+        const { wsId } = yield* WorkspaceId;
+        return yield* Effect.orDie(findRunMarks({ wsId, runId }));
+      });
 
-      return Marks.of({ mark, ofRun });
-    }),
-  );
-}
+    return Marks.of({ mark, ofRun });
+  }),
+);

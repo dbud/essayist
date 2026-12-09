@@ -1,4 +1,4 @@
-import type * as D1Client from "@effect/sql-d1/D1Client";
+import * as D1Client from "@effect/sql-d1/D1Client";
 import { Cause, DateTime, Duration, Effect, Layer, Option } from "effect";
 import { SqlModel, SqlSchema } from "effect/sql";
 import { SqlClient } from "effect/sql/SqlClient";
@@ -9,18 +9,20 @@ import { type SessionTokens, AuthRefreshToken, AuthSession } from "./types.ts";
 // Idle session lifetime; re-applied at every token refresh.
 const SESSION_TTL = Duration.days(90);
 
-export function layerAuthD1(client: D1Client.D1Client & SqlClient): Layer.Layer<AuthStore> {
-  const upsertRefreshTokenRow = SqlSchema.void({
-    Request: AuthRefreshToken.insert,
-    execute: ({ userId, refreshToken, updatedAt }) =>
-      client`INSERT INTO auth_refresh_token ${client.insert([{ userId, refreshToken, updatedAt }])}
+export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlClient> =
+  Layer.effect(
+    AuthStore,
+    Effect.gen(function* () {
+      const client = yield* D1Client.D1Client;
+      const upsertRefreshTokenRow = SqlSchema.void({
+        Request: AuthRefreshToken.insert,
+        execute: ({ userId, refreshToken, updatedAt }) =>
+          client`INSERT INTO auth_refresh_token ${client.insert([{ userId, refreshToken, updatedAt }])}
         ON CONFLICT (userId) DO UPDATE SET
           refreshToken = excluded.refreshToken,
           updatedAt = excluded.updatedAt`,
-  });
+      });
 
-  return Layer.unwrap(
-    Effect.gen(function* () {
       const sessions = yield* SqlModel.makeRepository(AuthSession, {
         tableName: "auth_session",
         spanPrefix: "AuthSession",
@@ -85,18 +87,14 @@ export function layerAuthD1(client: D1Client.D1Client & SqlClient): Layer.Layer<
       const deleteRefreshToken = (userId: string): Effect.Effect<void> =>
         Effect.orDie(refreshTokens.delete(userId));
 
-      return Layer.succeed(
-        AuthStore,
-        AuthStore.of({
-          createSession,
-          getSession,
-          updateSessionTokens,
-          deleteSession,
-          setRefreshToken,
-          getRefreshToken,
-          deleteRefreshToken,
-        }),
-      );
-    }).pipe(Effect.provideService(SqlClient, client), Effect.orDie),
+      return AuthStore.of({
+        createSession,
+        getSession,
+        updateSessionTokens,
+        deleteSession,
+        setRefreshToken,
+        getRefreshToken,
+        deleteRefreshToken,
+      });
+    }).pipe(Effect.orDie),
   );
-}
