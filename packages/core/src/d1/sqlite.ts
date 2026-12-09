@@ -5,7 +5,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import type { D1Database } from "@cloudflare/workers-types";
 import type * as D1Client from "@effect/sql-d1/D1Client";
 import { migrations } from "@essayist/core/migrations";
-import type { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
 
 import { layerD1 } from "./layer.ts";
@@ -64,6 +64,19 @@ function d1SqliteShim(db: DatabaseSync): D1Database {
 /** `layerD1` over a SQLite database. */
 export function layerSqlite(db: DatabaseSync): Layer.Layer<D1Client.D1Client | SqlClient> {
   return layerD1(d1SqliteShim(db));
+}
+
+/** Opens the database at `path` with `openSqlite`, and closes it when the layer is released. */
+export function layerSqliteAt(path: string): Layer.Layer<D1Client.D1Client | SqlClient> {
+  return Layer.unwrap(
+    Effect.map(
+      Effect.acquireRelease(
+        Effect.sync(() => openSqlite(path)),
+        (db) => Effect.sync(() => db.close()),
+      ),
+      layerSqlite,
+    ),
+  );
 }
 
 /**

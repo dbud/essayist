@@ -1,21 +1,12 @@
 import type * as D1Client from "@effect/sql-d1/D1Client";
-import { Effect, Layer } from "effect";
+import { Layer } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
 
-import { layerSqlite, openSqlite } from "./sqlite.ts";
+import { layerSqliteAt } from "./sqlite.ts";
 
-/** Provides `layer` with a D1 client over its own in-memory database, closed when released. */
+/** Provides `layer` with a D1 client over a new in-memory database. */
 export function testLayerD1<S, E>(
   layer: Layer.Layer<S, E, D1Client.D1Client | SqlClient>,
 ): Layer.Layer<S, E> {
-  const client = Layer.unwrap(
-    Effect.map(
-      Effect.acquireRelease(
-        Effect.sync(() => openSqlite(":memory:")),
-        (db) => Effect.sync(() => db.close()),
-      ),
-      layerSqlite,
-    ),
-  );
-  return Layer.provide(layer, client);
+  return Layer.provide(layer, layerSqliteAt(":memory:"));
 }
