@@ -114,12 +114,12 @@ pushes run checks only. Manual workflow dispatches deploy prod from any ref.
 It works on a folder with passes in `passes/*.yaml` and essays in `essays/*.md`:
 
 ```
-pnpm harness <folder> run <experiment> <pass> <essay>
+pnpm harness run <experiment> <pass> <essay> --folder <folder>
 ```
 
 This reviews the essay with the stub model and prints the marks. Give the pass and the essay by
 file name, without the extension. Runs are stored in `state/harness.sqlite` of the folder, with a
-workspace per experiment.
+workspace per experiment. `--folder` defaults to the current folder.
 
 Like dbctl, it starts through a Vite module runner (`run.ts`), since core imports raw files.
 

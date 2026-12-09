@@ -1,4 +1,4 @@
-import { Workspaces } from "@essayist/core";
+import { WorkspaceId, Workspaces } from "@essayist/core";
 import { Effect, Option } from "effect";
 
 const OWNER_EMAIL = "harness@localhost";
@@ -10,8 +10,18 @@ const findOrCreateOwner = Effect.gen(function* () {
   return yield* Effect.orDie(workspaces.createUser({ email: OWNER_EMAIL }));
 });
 
-/** Returns the workspace id of the experiment, creating the workspace on first use. */
-export function experimentWorkspace(name: string): Effect.Effect<string, never, Workspaces> {
+/** Runs `program` in the workspace of an experiment. Creates the workspace on first use. */
+export function inExperiment<A, E, R>(
+  name: string,
+  program: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, Exclude<R, WorkspaceId> | Workspaces> {
+  return Effect.gen(function* () {
+    const wsId = yield* findOrCreateWorkspace(name);
+    return yield* Effect.provideService(program, WorkspaceId, { wsId });
+  });
+}
+
+function findOrCreateWorkspace(name: string): Effect.Effect<string, never, Workspaces> {
   return Effect.gen(function* () {
     const workspaces = yield* Workspaces;
     const owner = yield* findOrCreateOwner;

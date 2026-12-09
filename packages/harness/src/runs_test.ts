@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type CoreServices, ReviewRuns, WorkspaceId } from "@essayist/core";
+import { type CoreServices, ReviewRuns, type WorkspaceId } from "@essayist/core";
 import { Effect } from "effect";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import { experimentWorkspace } from "./experiments.ts";
+import { inExperiment } from "./experiments.ts";
 import { startRun } from "./runs.ts";
 import { layerHarness } from "./services.ts";
 
@@ -35,21 +35,15 @@ beforeEach(() => {
 
 afterEach(() => rmSync(root, { recursive: true }));
 
-const inExperiment = <A, E>(
-  name: string,
-  program: Effect.Effect<A, E, CoreServices | WorkspaceId>,
-) =>
-  Effect.gen(function* () {
-    const wsId = yield* experimentWorkspace(name);
-    return yield* Effect.provideService(program, WorkspaceId, { wsId });
-  }).pipe(Effect.provide(layerHarness(root)), Effect.runPromise);
+const run = <A, E>(experiment: string, program: Effect.Effect<A, E, CoreServices | WorkspaceId>) =>
+  inExperiment(experiment, program).pipe(Effect.provide(layerHarness(root)), Effect.runPromise);
 
 const complete = (runId: string) => ReviewRuns.use((runs) => runs.completeRun(runId));
 
 const listRuns = ReviewRuns.use((runs) => runs.listRuns());
 
 test("different passes run on an essay at the same time", async () => {
-  await inExperiment(
+  await run(
     "compare",
     Effect.gen(function* () {
       yield* startRun(root, { pass: "first", essay: "drafts" });
@@ -62,9 +56,9 @@ test("different passes run on an essay at the same time", async () => {
 
 test("an essay gets a new version only when its text changes", async () => {
   const start = () =>
-    inExperiment(
+    run(
       "versions",
-      Effect.tap(startRun(root, { pass: "first", essay: "drafts" }), (run) => complete(run.id)),
+      Effect.tap(startRun(root, { pass: "first", essay: "drafts" }), ({ id }) => complete(id)),
     );
   const first = await start();
   const unchanged = await start();
@@ -78,16 +72,16 @@ test("an essay gets a new version only when its text changes", async () => {
 
 test("experiments keep their runs apart", async () => {
   const start = startRun(root, { pass: "first", essay: "drafts" });
-  const run = await inExperiment("one", start);
-  await inExperiment("two", start);
+  const started = await run("one", start);
+  await run("two", start);
 
-  const runs = await inExperiment("one", listRuns);
-  expect(runs.map(({ id }) => id)).toEqual([run.id]);
+  const runs = await run("one", listRuns);
+  expect(runs.map(({ id }) => id)).toEqual([started.id]);
 });
 
 test("an invalid pass or a missing file starts no run", async () => {
   write("passes/broken.yaml", "name: Broken");
-  await inExperiment(
+  await run(
     "errors",
     Effect.gen(function* () {
       const invalid = yield* Effect.flip(startRun(root, { pass: "broken", essay: "drafts" }));
