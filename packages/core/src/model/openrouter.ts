@@ -13,46 +13,44 @@ const REQUEST_TIMEOUT_MS = 5 * 60_000;
 
 type ChatReply = typeof Generated.SendChatCompletionRequest200.Type;
 
-/** `ModelProvider` over the OpenRouter client in context. */
-export const layerOpenRouterProvider: Layer.Layer<ModelProvider, never, OpenRouterClient> =
-  Layer.effect(
-    ModelProvider,
-    Effect.gen(function* () {
-      const client = yield* OpenRouterClient;
-      return ModelProvider.of({
-        complete: ({ models, prompt }) =>
-          Effect.gen(function* () {
-            const [body] = yield* client
-              .createChatCompletion({ models, messages: [{ role: "user", content: prompt }] })
-              .pipe(Effect.timeout(REQUEST_TIMEOUT_MS));
-            const message = body.choices[0]?.message;
-            const text = contentOf(message);
-            if (text === undefined) return yield* Effect.fail(noContent());
-            const reasoning = message?.reasoning ?? undefined;
-            const usage = usageOf(body.usage);
-            return {
-              text,
-              model: body.model,
-              ...(reasoning !== undefined ? { reasoning } : {}),
-              ...(usage !== undefined ? { usage } : {}),
-            };
-          }).pipe(
-            Effect.mapError(
-              (cause) =>
-                new ModelProviderError({
-                  cause,
-                  // the only other failure is a timeout
-                  retryable: cause instanceof AiError ? cause.isRetryable : true,
-                }),
-            ),
+const layerProvider: Layer.Layer<ModelProvider, never, OpenRouterClient> = Layer.effect(
+  ModelProvider,
+  Effect.gen(function* () {
+    const client = yield* OpenRouterClient;
+    return ModelProvider.of({
+      complete: ({ models, prompt }) =>
+        Effect.gen(function* () {
+          const [body] = yield* client
+            .createChatCompletion({ models, messages: [{ role: "user", content: prompt }] })
+            .pipe(Effect.timeout(REQUEST_TIMEOUT_MS));
+          const message = body.choices[0]?.message;
+          const text = contentOf(message);
+          if (text === undefined) return yield* Effect.fail(noContent());
+          const reasoning = message?.reasoning ?? undefined;
+          const usage = usageOf(body.usage);
+          return {
+            text,
+            model: body.model,
+            ...(reasoning !== undefined ? { reasoning } : {}),
+            ...(usage !== undefined ? { usage } : {}),
+          };
+        }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new ModelProviderError({
+                cause,
+                // the only other failure is a timeout
+                retryable: cause instanceof AiError ? cause.isRetryable : true,
+              }),
           ),
-      });
-    }),
-  );
+        ),
+    });
+  }),
+);
 
 /** `ModelProvider` over OpenRouter, through the fetch client of the platform. */
 export function layerOpenRouter(apiKey: string): Layer.Layer<ModelProvider> {
-  return layerOpenRouterProvider.pipe(
+  return layerProvider.pipe(
     Layer.provide(openRouterClientLayer({ apiKey: Redacted.make(apiKey) })),
     Layer.provide(FetchHttpClient.layer),
   );
