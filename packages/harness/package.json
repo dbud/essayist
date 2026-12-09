@@ -10,7 +10,8 @@
     "check": "tsc --noEmit",
     "fmt": "oxfmt . && pnpm -w fmt:comments",
     "harness": "node run.ts",
-    "lint": "oxlint ."
+    "lint": "oxlint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@essayist/core": "workspace:*",
