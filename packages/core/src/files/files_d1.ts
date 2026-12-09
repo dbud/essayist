@@ -144,6 +144,10 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
     const nextSeqOf = (fileId: string | Statement.Fragment) =>
       client`COALESCE((SELECT max(seq) FROM file_versions WHERE fileId = ${fileId}), 0) + 1`;
 
+    /** The content of the latest version; `fileId` as in `nextSeqOf`. */
+    const latestContentOf = (fileId: string | Statement.Fragment) =>
+      client`(SELECT content FROM file_versions WHERE fileId = ${fileId} ORDER BY seq DESC LIMIT 1)`;
+
     // a deleted file keeps its rows, so every operation by id checks the file first
     const fileById = (fileId: string) =>
       Effect.gen(function* () {
@@ -256,8 +260,7 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
             client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
             SELECT ${versionId}, id, ${nextSeqOf(client`files.id`)}, ${fileRow.createdAt}, ${content}
             FROM files WHERE ${existingAtPath(wsId, path)}
-              AND ${content} IS NOT (SELECT content FROM file_versions
-                WHERE fileId = files.id ORDER BY seq DESC LIMIT 1)`,
+              AND ${content} IS NOT ${latestContentOf(client`files.id`)}`,
             client`DELETE FROM file_drafts WHERE fileId = (${target})`,
             client`SELECT id, fileId, seq, createdAt FROM file_versions
             WHERE fileId = (${target}) ORDER BY seq DESC LIMIT 1`,
@@ -322,14 +325,15 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
           client.batch([
             client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
             SELECT ${versionId}, fileId, ${nextSeqOf(fileId)}, ${createdAt}, content
-            FROM file_drafts WHERE fileId = ${fileId}`,
+            FROM file_drafts WHERE fileId = ${fileId}
+              AND content IS NOT ${latestContentOf(fileId)}`,
             client`DELETE FROM file_drafts WHERE fileId = ${fileId}`,
           ]),
         );
         return yield* Effect.catchTags(
           Effect.map(findVersion({ versionId }), (version) => ({ version, promoted: true })),
           {
-            // there was no draft, so no version was written
+            // no version was written: there was no draft, or it was unchanged
             NoSuchElementError: () =>
               Effect.map(latestSnapshot(fileId), (latest) => ({
                 version: new FileVersion(latest),

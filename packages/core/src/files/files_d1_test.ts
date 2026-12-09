@@ -301,6 +301,21 @@ test("Files -- saving a version clears the draft", async () => {
   );
 });
 
+test("Files -- a draft equal to the latest version is cleared without a new version", async () => {
+  await run(() =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const { file, version } = yield* files.createAt("essay.md", "one");
+      yield* files.writeDraft(file.id, version.id, "one, edited");
+      yield* files.writeDraft(file.id, version.id, "one");
+
+      assertEquals(yield* files.promoteDraft(file.id), { version, promoted: false });
+      assertEquals(yield* files.readDraft(file.id), Option.none());
+      assertEquals((yield* files.versions(file.id)).length, 1);
+    }),
+  );
+});
+
 test("Files -- a file of another workspace reads as missing", async () => {
   await run((other) =>
     Effect.gen(function* () {

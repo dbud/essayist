@@ -65,8 +65,8 @@ export interface Interface {
   ): Effect.Effect<FileDraft, FileMissingError | FileTooLargeError | DraftStaleError, WorkspaceId>;
   readDraft(fileId: string): Effect.Effect<Option.Option<FileDraft>, FileMissingError, WorkspaceId>;
   /**
-   * Save the draft as a new version and clear it. Without a draft nothing is written, and the
-   * latest version is returned.
+   * Save the draft as a new version and clear it. Without a draft, or with a draft equal to the
+   * latest version, no version is added and the latest is returned.
    */
   promoteDraft(
     fileId: string,
