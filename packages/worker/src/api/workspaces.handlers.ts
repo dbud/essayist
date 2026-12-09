@@ -11,7 +11,7 @@ import {
   ReviewConfig,
   ReviewPacing,
   ReviewRuns,
-  RunDrivers,
+  type RunDrivers,
   startReview,
   TraceEvents,
   UserState,
@@ -261,7 +261,7 @@ export const workspaceHandlers = HttpApiBuilder.group(
           const { user } = yield* UserSession;
           const { wsId, fileId } = req.payload;
           yield* requireAccess(wsId, user.id);
-          const run = yield* startReview(fileId).pipe(
+          return yield* startReview(fileId).pipe(
             Effect.catchTags({
               ReviewRunActiveError: () =>
                 Effect.fail(new ApiConflict({ message: ALREADY_REVIEWING })),
@@ -270,8 +270,6 @@ export const workspaceHandlers = HttpApiBuilder.group(
               PassInvalidError: (error) => Effect.fail(new ApiFailure({ message: error.message })),
             }),
           );
-          yield* RunDrivers.use((drivers) => drivers.wake({ runId: run.id, wsId }));
-          return run;
         }).pipe(
           Effect.provideService(WorkspaceId, { wsId: req.payload.wsId }),
           Effect.provide(stores),
