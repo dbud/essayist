@@ -1,8 +1,9 @@
 import { Command } from "@cliffy/command";
+import { CommandError } from "@essayist/cli";
 import { pluralize, type TraceEvent, TraceEvents, WorkspaceId } from "@essayist/core";
 import { Console, Effect } from "effect";
 
-import { CommandError, type DbctlGlobals, runStore } from "#/db.ts";
+import { type DbctlGlobals, runStore } from "#/db.ts";
 import { pretty } from "#/utils/pretty.ts";
 
 export const trace = new Command<DbctlGlobals>()

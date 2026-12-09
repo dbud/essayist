@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { type CommandError, readText } from "@essayist/cli";
 import {
-  asMessage,
   type FileMissingError,
   type FilePathError,
   Files,
@@ -16,20 +15,15 @@ import {
   startRun,
   type WorkspaceId,
 } from "@essayist/core";
-import { Data, Effect } from "effect";
-
-/** A pass or essay file is missing or unreadable. */
-export class SourceFileError extends Data.TaggedError("SourceFileError")<{
-  readonly message: string;
-}> {}
+import { Effect } from "effect";
 
 export type ReviewEssayError =
+  | CommandError
   | FileMissingError
   | FilePathError
   | FileTooLargeError
   | PassInvalidError
-  | ReviewRunActiveError
-  | SourceFileError;
+  | ReviewRunActiveError;
 
 /**
  * Starts a review of `essays/<essay>.md` with `passes/<pass>.yaml`. The essay is stored per pass,
@@ -59,15 +53,5 @@ function saveIfChanged(path: string, content: string) {
     if (latest?.content === content) return { fileId: latest.fileId, versionId: latest.id };
     const { file, version } = yield* files.writeAt(path, content);
     return { fileId: file.id, versionId: version.id };
-  });
-}
-
-function readText(path: string) {
-  return Effect.try({
-    try: () => readFileSync(path, "utf8"),
-    catch: (cause) =>
-      new SourceFileError({
-        message: `cannot read ${path}: ${asMessage(cause)}`,
-      }),
   });
 }

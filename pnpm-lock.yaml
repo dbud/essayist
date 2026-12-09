@@ -254,6 +254,22 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/cli:
+    dependencies:
+      '@essayist/core':
+        specifier: workspace:*
+        version: link:../core
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+
   packages/core:
     dependencies:
       '@effect/ai-openrouter':
@@ -290,9 +306,9 @@ importers:
       '@cliffy/command':
         specifier: 'catalog:'
         version: '@jsr/cliffy__command@1.3.1'
-      '@effect/sql-d1':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)
+      '@essayist/cli':
+        specifier: workspace:*
+        version: link:../cli
       '@essayist/core':
         specifier: workspace:*
         version: link:../core
@@ -309,15 +325,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
-      vite:
-        specifier: 'catalog:'
-        version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   packages/harness:
     dependencies:
       '@cliffy/command':
         specifier: 'catalog:'
         version: '@jsr/cliffy__command@1.3.1'
+      '@essayist/cli':
+        specifier: workspace:*
+        version: link:../cli
       '@essayist/core':
         specifier: workspace:*
         version: link:../core
@@ -328,9 +344,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
-      vite:
-        specifier: 'catalog:'
-        version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   packages/quill: {}
 

@@ -109,7 +109,7 @@ test("an invalid pass or a missing file starts no run", async () => {
       const invalid = yield* Effect.flip(reviewEssay(root, { pass: "broken", essay: "drafts" }));
       const missing = yield* Effect.flip(reviewEssay(root, { pass: "first", essay: "absent" }));
       expect(invalid._tag).toBe("PassInvalidError");
-      expect(missing._tag).toBe("SourceFileError");
+      expect(missing._tag).toBe("CommandError");
       expect(yield* listRuns).toEqual([]);
     }),
   );

@@ -1,23 +1,11 @@
-import { readFileSync, writeFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 
 import { Command } from "@cliffy/command";
-import { asMessage, ReviewConfig, savePass } from "@essayist/core";
+import { CommandError, readText, writeText } from "@essayist/cli";
+import { ReviewConfig, savePass } from "@essayist/core";
 import { Console, Effect, Option } from "effect";
 
-import { CommandError, type DbctlGlobals, runStore } from "#/db.ts";
-
-const readFile = (file: string) =>
-  Effect.try({
-    try: () => readFileSync(file, "utf8"),
-    catch: (cause) => new CommandError({ message: `cannot read ${file}: ${asMessage(cause)}` }),
-  });
-
-const writeFile = (file: string, text: string) =>
-  Effect.try({
-    try: () => writeFileSync(file, text),
-    catch: (cause) => new CommandError({ message: `cannot write ${file}: ${asMessage(cause)}` }),
-  });
+import { type DbctlGlobals, runStore } from "#/db.ts";
 
 export const importPass = new Command<DbctlGlobals>()
   .description("Check a review pass in a YAML file and save it, as written.")
@@ -28,7 +16,7 @@ export const importPass = new Command<DbctlGlobals>()
     runStore(
       globals,
       Effect.gen(function* () {
-        const pass = yield* savePass(id ?? basename(file, extname(file)), yield* readFile(file));
+        const pass = yield* savePass(id ?? basename(file, extname(file)), yield* readText(file));
         if (activate !== true) return yield* Console.log(`saved pass "${pass.id}" (${pass.name})`);
         yield* ReviewConfig.use((config) => config.setActiveReviewPass(pass.id));
         yield* Console.log(`saved pass "${pass.id}" (${pass.name}), now active`);
@@ -53,7 +41,7 @@ export const exportPass = new Command<DbctlGlobals>()
         if (file === undefined) {
           yield* Effect.sync(() => process.stdout.write(pass.document));
         } else {
-          yield* writeFile(file, pass.document);
+          yield* writeText(file, pass.document);
           yield* Console.log(`wrote pass "${pass.id}" (${pass.name}) to ${file}`);
         }
       }),

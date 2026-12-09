@@ -1,9 +1,10 @@
 import { Command } from "@cliffy/command";
+import { setFailed } from "@essayist/cli";
 import { LocalDrivers, Marks, ReviewRuns } from "@essayist/core";
 import { Console, Effect } from "effect";
 
 import { inExperiment } from "#/experiments.ts";
-import { type HarnessGlobals, runHarness, setFailed } from "#/harness.ts";
+import { type HarnessGlobals, runHarness } from "#/harness.ts";
 import { formatRun } from "#/report.ts";
 import { reviewEssay } from "#/runs.ts";
 

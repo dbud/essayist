@@ -18,7 +18,7 @@ fi
 # suppression lines, TODO lines so neighbouring comments don't merge into them, and parfit-ignore
 # directives above blocks like the KV key layout tables.
 parfit -w 100 \
-  -r packages/core packages/worker packages/dbctl crates docs scripts \
+  -r packages/cli packages/core packages/dbctl packages/harness packages/worker crates docs scripts \
   --include '*.{ts,tsx,js,jsx,rs,md,sh}' \
   --exclude 'worker-configuration.d.ts' \
   --skip '^\s*//\s*oxlint-disable' \

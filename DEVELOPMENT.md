@@ -1,9 +1,10 @@
 # Development Guide
 
 Essayist is a monorepo. `packages/core` (Effect services), `packages/worker` (Hono on Workers, Vite
-and TypeScript 7), `packages/dbctl` and `packages/harness` form a pnpm workspace; shared dev tooling
-(oxlint, oxfmt, TypeScript, vitest) lives at the workspace root. `crates/wasm` holds the Rust diff
-core, built with wasm-pack by the pre-commit hook.
+and TypeScript 7), `packages/dbctl`, `packages/harness` and `packages/cli` (shared by the command
+line tools) form a pnpm workspace; shared dev tooling (oxlint, oxfmt, TypeScript, vitest) lives at
+the workspace root. `crates/wasm` holds the Rust diff core, built with wasm-pack by the pre-commit
+hook.
 
 ## Uniform pnpm loop (core and worker)
 
@@ -13,14 +14,14 @@ Commands run from the repo root:
 pnpm check          # oxfmt --check, oxlint, then tsc in each package
 pnpm fmt            # oxfmt across the repo
 pnpm lint           # oxlint across the repo
-pnpm test           # vitest across the workspace (core and worker)
+pnpm test           # vitest across the workspace (core, harness and worker)
 pnpm build          # vite build of the worker package
 ```
 
 Per-package form: `pnpm -C packages/core <script>` and `pnpm -C packages/worker <script>`. Scripts
 on core: check, fmt, lint, test. Scripts on dbctl: check, fmt, dbctl, lint. Scripts on harness:
-check, fmt, harness, lint. Scripts on worker: build, check, deploy, dev, favicon, favicon:check,
-preview, typegen, fmt, lint.
+check, fmt, harness, lint, test. Scripts on cli: check, fmt, lint. Scripts on worker: build, check,
+deploy, dev, favicon, favicon:check, preview, typegen, fmt, lint.
 
 pnpm-workspace.yaml lists `packages/*`, carries the catalog (shared version ranges for effect,
 typescript, oxlint, oxfmt, vitest, vite) and the pnpm build-script allowances the worker package
@@ -121,7 +122,8 @@ This reviews the essay with the stub model and prints the marks. Give the pass a
 file name, without the extension. Runs are stored in `state/harness.sqlite` of the folder, with a
 workspace per experiment. `--folder` defaults to the current folder.
 
-Like dbctl, it starts through a Vite module runner (`run.ts`), since core imports raw files.
+Like dbctl, it starts through a Vite module runner (`packages/cli/src/run.ts`), since core imports
+raw files.
 
 ## Favicon
 

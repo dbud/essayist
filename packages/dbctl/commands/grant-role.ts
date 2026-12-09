@@ -1,8 +1,9 @@
 import { Command, EnumType } from "@cliffy/command";
+import { CommandError } from "@essayist/cli";
 import { USER_ROLES, type UserRole, Workspaces } from "@essayist/core";
 import { Console, Effect, Option } from "effect";
 
-import { CommandError, type DbctlGlobals, runStore } from "#/db.ts";
+import { type DbctlGlobals, runStore } from "#/db.ts";
 
 const ROLE = new EnumType([...USER_ROLES]);
 

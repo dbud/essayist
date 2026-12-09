@@ -4,8 +4,9 @@
 import { fileURLToPath } from "node:url";
 
 import type { D1Database } from "@cloudflare/workers-types";
+import { runCommand } from "@essayist/cli";
 import { type CoreServices, layerCoreD1, layerD1 } from "@essayist/core";
-import { Console, Data, Effect, Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { getPlatformProxy } from "wrangler";
 
 /** Options shared by all dbctl commands, declared on the root command. */
@@ -13,9 +14,6 @@ export type DbctlGlobals = {
   /** Only ever true or absent: --remote works on the deployed database. */
   remote?: true;
 };
-
-/** A failure a command reports to the user, such as a missing user. */
-export class CommandError extends Data.TaggedError("CommandError")<{ readonly message: string }> {}
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -39,26 +37,12 @@ export async function withDatabase<T>(
   }
 }
 
-/**
- * Run a command over the core services. A failure is printed with its message and sets a failing
- * exit code.
- */
+/** Runs a command over the core services. */
 export function runStore<E extends { readonly message: string }>(
   globals: DbctlGlobals,
   command: Effect.Effect<void, E, CoreServices>,
 ): Promise<void> {
   return withDatabase(globals, (db) =>
-    command.pipe(
-      Effect.catch((error) =>
-        Effect.andThen(
-          Console.error(error.message),
-          Effect.sync(() => {
-            process.exitCode = 1;
-          }),
-        ),
-      ),
-      Effect.provide(Layer.provide(layerCoreD1, layerD1(db))),
-      Effect.runPromise,
-    ),
+    runCommand(Effect.provide(command, Layer.provide(layerCoreD1, layerD1(db)))),
   );
 }

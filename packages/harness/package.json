@@ -15,11 +15,11 @@
   },
   "dependencies": {
     "@cliffy/command": "catalog:",
+    "@essayist/cli": "workspace:*",
     "@essayist/core": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "catalog:",
-    "vite": "catalog:"
+    "@types/node": "catalog:"
   }
 }

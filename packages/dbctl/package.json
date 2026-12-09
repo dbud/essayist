@@ -14,14 +14,13 @@
   },
   "dependencies": {
     "@cliffy/command": "catalog:",
-    "@effect/sql-d1": "catalog:",
+    "@essayist/cli": "workspace:*",
     "@essayist/core": "workspace:*",
     "effect": "catalog:",
     "wrangler": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
-    "@types/node": "catalog:",
-    "vite": "catalog:"
+    "@types/node": "catalog:"
   }
 }
