@@ -2,9 +2,10 @@ import { CommandError } from "@essayist/cli";
 import { Effect, type FileSystem, Layer, Schema } from "effect";
 import { McpServer, Tool, Toolkit } from "effect/ai";
 
-import { formatRun } from "./report.ts";
+import { formatProgress, formatRun } from "./report.ts";
 import { reviewEssay } from "./runs.ts";
 import type { HarnessServices } from "./services.ts";
+import { experimentStatus } from "./status.ts";
 
 const Run = Tool.make("run", {
   description: "Reviews an essay with a pass, and returns the marks and the result of the review.",
@@ -23,7 +24,16 @@ const Run = Tool.make("run", {
   failure: CommandError,
 }).annotate(Tool.Destructive, false);
 
-const Tools = Toolkit.make(Run);
+const Status = Tool.make("status", {
+  description: "Shows the reviews of an experiment, newest first, with the state of each step.",
+  parameters: Schema.Struct({
+    experiment: Schema.NonEmptyString.annotate({ description: "Name of the experiment." }),
+  }),
+  success: Schema.String,
+  failure: CommandError,
+}).annotate(Tool.Readonly, true);
+
+const Tools = Toolkit.make(Run, Status);
 
 /** The MCP tools, working on the folder `root`. */
 export function layerTools(
@@ -36,6 +46,16 @@ export function layerTools(
         run: (target) =>
           reviewEssay(root, target).pipe(
             Effect.map(({ run, marks }) => formatRun(run, marks)),
+            Effect.mapError(({ message }) => new CommandError({ message })),
+            Effect.provide(services),
+          ),
+        status: ({ experiment }) =>
+          experimentStatus(experiment).pipe(
+            Effect.map((reviews) =>
+              reviews
+                .map(({ run, file, feed }) => formatProgress(run, file.path, feed.progress))
+                .join("\n\n"),
+            ),
             Effect.mapError(({ message }) => new CommandError({ message })),
             Effect.provide(services),
           ),

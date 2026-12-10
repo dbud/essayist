@@ -41,4 +41,30 @@ layer(layerTest, { buildPerTest: true })((it) => {
       ]);
     }),
   );
+
+  it.effect("status shows the steps of each review", () =>
+    Effect.gen(function* () {
+      yield* callTool("run", { experiment: "tools", pass: "marks", essay: "drafts" });
+      const { content } = yield* callTool("status", { experiment: "tools" });
+      expect(content).toMatchObject([
+        {
+          type: "text",
+          text: expect.stringMatching(
+            /^marks\/drafts\.md: run \S+ completed, \d+ marks?\n {2}mark completed$/,
+          ),
+        },
+      ]);
+    }),
+  );
+
+  it.effect("status names the known experiments when the name is unknown", () =>
+    Effect.gen(function* () {
+      yield* callTool("run", { experiment: "tools", pass: "marks", essay: "drafts" });
+      const { isError, content } = yield* callTool("status", { experiment: "tolls" });
+      expect(isError).toBe(true);
+      expect(content).toMatchObject([
+        { type: "text", text: 'no experiment "tolls", known: tools' },
+      ]);
+    }),
+  );
 });
