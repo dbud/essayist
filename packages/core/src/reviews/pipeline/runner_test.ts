@@ -355,6 +355,34 @@ test("resumeReviewRun -- a resumed run skips completed nodes and shows each once
   );
 });
 
+test("resumeReviewRun -- a run stopped while placing marks places each once", async () => {
+  const fixture = await setup("hello brave world");
+  const first = createFakeModel([{ text: BRAVE }, { text: SUMMARY }]);
+  const env = Layer.merge(fixture.env, first.model);
+  const run = await startRun(fixture, env, marksPass(false));
+  const placed = await marksOf(fixture, env, run.id);
+
+  // as if the driver had stopped after storing the marks, before recording them in the trace
+  fixture.db
+    .prepare(
+      "UPDATE review_runs SET status = 'running', completedAt = NULL, result = NULL WHERE id = ?",
+    )
+    .run(run.id);
+  const trace = await traceOf(fixture, env, run.id);
+  const commit = trace.find((event) => event.nodeId === "mechanics.commit");
+  fixture.db
+    .prepare("DELETE FROM review_trace_events WHERE runId = ? AND seq >= ?")
+    .run(run.id, commit?.seq ?? 0);
+
+  const second = createFakeModel([{ text: SUMMARY }]);
+  const resumeEnv = Layer.merge(fixture.env, second.model);
+  const resumed = await resumeRun(fixture, resumeEnv, run.id);
+
+  assertEquals(resumed.status, "completed");
+  assertEquals(placed.length, 1);
+  assertEquals(await marksOf(fixture, env, run.id), placed);
+});
+
 test("resumeReviewRun -- a node error fails the run and blocks its dependents", async () => {
   const fixture = await setup("hello world");
   const { model } = createFakeModel([{ text: "not json" }]);

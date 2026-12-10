@@ -1,5 +1,5 @@
 import * as D1Client from "@effect/sql-d1/D1Client";
-import { DateTime, Effect, Layer, Schema } from "effect";
+import { DateTime, Effect, Layer, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 
 import { Files } from "#/files/service.ts";
@@ -35,6 +35,22 @@ export const layerMarksD1: Layer.Layer<Marks, never, Files | D1Client.D1Client> 
       execute: (row) => client`INSERT INTO marks ${client.insert([row])}`,
     });
 
+    const findSameMark = SqlSchema.findOneOption({
+      Request: Schema.Struct({
+        runId: Schema.String,
+        offset: Schema.Int,
+        length: Schema.Int,
+        label: Schema.String,
+        comment: Schema.String,
+      }),
+      Result: Mark,
+      execute: ({ runId, offset, length, label, comment }) =>
+        client`SELECT * FROM marks
+        WHERE runId = ${runId} AND offset = ${offset} AND length = ${length}
+          AND label = ${label} AND comment = ${comment}
+        LIMIT 1`,
+    });
+
     const findRunMarks = SqlSchema.findAll({
       Request: Schema.Struct({ wsId: Schema.String, runId: Schema.String }),
       Result: Mark,
@@ -65,6 +81,10 @@ export const layerMarksD1: Layer.Layer<Marks, never, Files | D1Client.D1Client> 
         const offset = tt.findExactNear(selectedText, offsetHint);
         if (offset === null) return yield* Effect.fail(new MarkTextNotFoundError({ selectedText }));
 
+        const { length } = selectedText;
+        const same = yield* Effect.orDie(findSameMark({ runId, offset, length, label, comment }));
+        if (Option.isSome(same)) return same.value;
+
         const ids = yield* Ids;
         const created = new Mark({
           id: ids.next(),
@@ -72,11 +92,11 @@ export const layerMarksD1: Layer.Layer<Marks, never, Files | D1Client.D1Client> 
           label,
           selectedText,
           beforeContext: tt.captureBeforeContext(offset, contextSpan),
-          afterContext: tt.captureAfterContext(offset + selectedText.length, contextSpan),
+          afterContext: tt.captureAfterContext(offset + length, contextSpan),
           comment,
           createdAt: yield* DateTime.now,
           offset,
-          length: selectedText.length,
+          length,
         });
         yield* Effect.orDie(insertMark(created));
         return created;

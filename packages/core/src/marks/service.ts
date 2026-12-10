@@ -20,7 +20,11 @@ export interface MarkInput {
 }
 
 export interface Interface {
-  /** Place a mark: find the text in the version, capture the context around it, and store it. */
+  /**
+   * Place a mark: find the text in the version, capture the context around it, and store it.
+   * Placing the same mark again in a run returns the stored one, so a resumed run adds no
+   * duplicates.
+   */
   mark(
     input: MarkInput,
   ): Effect.Effect<Mark, FileMissingError | MarkTextNotFoundError, WorkspaceId>;

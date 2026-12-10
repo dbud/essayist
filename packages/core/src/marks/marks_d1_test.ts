@@ -54,6 +54,20 @@ test("Marks -- places a mark on the text", async () => {
   );
 });
 
+test("Marks -- placing a mark again returns the stored one, unless something differs", async () => {
+  await runInWorkspace(() =>
+    Effect.gen(function* () {
+      const pin = yield* pinOn("The quick brown fox jumps over the lazy dog.");
+      const first = yield* markAndRead(pin, "quick brown");
+      const again = yield* markAndRead(pin, "quick brown");
+      assertEquals(again, first);
+
+      const other = yield* markAndRead(pin, "quick brown", { comment: "another note" });
+      assertEquals(other.stored.length, 2);
+    }),
+  );
+});
+
 test("Marks -- text that is not found fails, and places nothing", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
