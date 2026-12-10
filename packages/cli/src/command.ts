@@ -1,8 +1,10 @@
 import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
-import { Console, Data, Effect, type FileSystem } from "effect";
+import { Console, Effect, type FileSystem, Schema } from "effect";
 
-/** A failure with a message for the user, such as a missing user. */
-export class CommandError extends Data.TaggedError("CommandError")<{ readonly message: string }> {}
+/** A failure with a message for the user, such as an unknown pass id. */
+export class CommandError extends Schema.TaggedError<CommandError>()("CommandError", {
+  message: Schema.String,
+}) {}
 
 export const setFailed = Effect.sync(() => {
   process.exitCode = 1;

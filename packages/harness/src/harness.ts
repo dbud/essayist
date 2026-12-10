@@ -1,5 +1,5 @@
 import { CommandError, runCommand } from "@essayist/cli";
-import { Effect, FileSystem, References } from "effect";
+import { Effect, FileSystem, Logger, References } from "effect";
 
 import { type HarnessServices, layerHarness } from "./services.ts";
 
@@ -19,6 +19,12 @@ export function runHarness<E extends { readonly message: string }>(
       const exists = yield* fs.exists(root);
       if (!exists) return yield* new CommandError({ message: `no folder ${root}` });
       yield* Effect.provide(command, layerHarness(root));
-    }).pipe(Effect.provideService(References.MinimumLogLevel, "Warn")),
+    }).pipe(
+      Effect.provide(layerStderrLogger),
+      Effect.provideService(References.MinimumLogLevel, "Warn"),
+    ),
   );
 }
+
+// stdout is reserved for command output and the MCP protocol
+const layerStderrLogger = Logger.layer([Logger.withConsoleError(Logger.formatLogFmt)]);

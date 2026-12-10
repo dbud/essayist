@@ -1,65 +1,12 @@
 import { join } from "node:path";
 
-import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
 import { expect, layer } from "@effect/vitest";
-import { LocalDrivers, Marks, ReviewRuns, RunDrivers } from "@essayist/core";
-import { Context, Effect, FileSystem, Layer } from "effect";
+import { ReviewRuns, RunDrivers } from "@essayist/core";
+import { Effect, FileSystem } from "effect";
 
 import { inExperiment } from "./experiments.ts";
-import { reviewEssay } from "./runs.ts";
-import { layerHarness } from "./services.ts";
-
-const PASS = `
-name: Summary
-models: [stub]
-result: summarize
-steps:
-  summarize:
-    prompt: "Summarize. {{essay}}"
-    output: summary
-`;
-
-const MARKS_PASS = `
-name: Marks
-models: [stub]
-result: mark
-labels:
-  grammar: Grammar
-steps:
-  mark:
-    prompt: ["Mark it.", "{{labels}}", "{{essay}}"]
-    output: marks
-    labels: [grammar]
-`;
-
-const FILES = {
-  "passes/first.yaml": PASS,
-  "passes/second.yaml": PASS,
-  "passes/marks.yaml": MARKS_PASS,
-  "essays/drafts.md": "Every draft begins as an excuse.",
-};
-
-/** Path of a temporary folder with `FILES`, removed after the test. */
-class Folder extends Context.Service<Folder, string>()("@essayist/harness/test/Folder") {
-  static readonly layer = Layer.effect(
-    Folder,
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "harness-" });
-      yield* fs.makeDirectory(join(root, "passes"));
-      yield* fs.makeDirectory(join(root, "essays"));
-      for (const [path, text] of Object.entries(FILES)) {
-        yield* fs.writeFileString(join(root, path), text);
-      }
-      return root;
-    }),
-  );
-}
-
-const layerTest = Layer.unwrap(Effect.map(Folder, layerHarness)).pipe(
-  Layer.provideMerge(Folder.layer),
-  Layer.provideMerge(NodeFileSystem.layer),
-);
+import { reviewEssay, startEssayReview } from "./runs.ts";
+import { Folder, layerTest } from "./testing.ts";
 
 const write = (path: string, text: string) =>
   Effect.gen(function* () {
@@ -68,7 +15,7 @@ const write = (path: string, text: string) =>
   });
 
 const review = (pass: string, essay = "drafts") =>
-  Effect.flatMap(Folder, (root) => reviewEssay(root, { pass, essay }));
+  Effect.flatMap(Folder, (root) => startEssayReview(root, { pass, essay }));
 
 /** Starts reviews without driving them, so they stay running. */
 const undriven = Effect.provideService(RunDrivers, { wake: () => Effect.void });
@@ -124,11 +71,8 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
   it.effect("a review runs to the end", () =>
     Effect.gen(function* () {
-      const { id } = yield* review("marks");
-      yield* LocalDrivers.use((drivers) => drivers.join(id));
-      const settled = yield* ReviewRuns.use((runs) => runs.getRun(id));
-      const marks = yield* Marks.use((store) => store.ofRun(id));
-      expect(settled.status).toBe("completed");
+      const { run, marks } = yield* reviewEssay(yield* Folder, { pass: "marks", essay: "drafts" });
+      expect(run.status).toBe("completed");
       expect(marks.length).toBeGreaterThan(0);
     }).pipe(inExperiment("review")),
   );

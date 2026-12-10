@@ -125,6 +125,9 @@ This reviews the essay with the stub model and prints the marks. Give the pass a
 file name, without the extension. Runs are stored in `state/harness.sqlite` of the folder, with a
 workspace per experiment. `--folder` defaults to the current folder.
 
+`pnpm harness mcp` serves reviews as MCP tools over stdin and stdout, for a coding agent. An MCP
+client has to start `node packages/harness/run.ts mcp` directly, since pnpm prints to stdout.
+
 Like dbctl, it starts through a Vite module runner (`packages/cli/src/run.ts`), since core imports
 raw files.
 
