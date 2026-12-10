@@ -2,24 +2,13 @@ import { CommandError } from "@essayist/cli";
 import { Effect, Layer, Schema } from "effect";
 import { McpServer, Tool, Toolkit } from "effect/ai";
 
-import { formatProgress, formatRun } from "./report.ts";
-import { reviewEssay } from "./runs.ts";
+import { formatProgress, formatReview } from "./format.ts";
+import { listReviews, reviewEssay, ReviewTarget } from "./reviews.ts";
 import type { HarnessServices } from "./services.ts";
-import { experimentStatus } from "./status.ts";
 
 const Run = Tool.make("run", {
   description: "Reviews an essay with a pass, and returns the marks and the result of the review.",
-  parameters: Schema.Struct({
-    experiment: Schema.NonEmptyString.annotate({
-      description: "Name of a group of runs to compare. A new name starts a new experiment.",
-    }),
-    pass: Schema.NonEmptyString.annotate({
-      description: "File name of the pass in `passes/`, without `.yaml`.",
-    }),
-    essay: Schema.NonEmptyString.annotate({
-      description: "File name of the essay in `essays/`, without `.md`.",
-    }),
-  }),
+  parameters: ReviewTarget,
   success: Schema.String,
   failure: CommandError,
 }).annotate(Tool.Destructive, false);
@@ -38,22 +27,22 @@ const Tools = Toolkit.make(Run, Status);
 const layerHandlers = Tools.toLayer(
   Effect.gen(function* () {
     const services = yield* Effect.context<HarnessServices>();
+
+    const respond = <E extends { readonly message: string }>(
+      text: Effect.Effect<string, E, HarnessServices>,
+    ) =>
+      text.pipe(
+        Effect.mapError(({ message }) => new CommandError({ message })),
+        Effect.provide(services),
+      );
+
     return {
-      run: (target) =>
-        reviewEssay(target).pipe(
-          Effect.map(({ run, marks }) => formatRun(run, marks)),
-          Effect.mapError(({ message }) => new CommandError({ message })),
-          Effect.provide(services),
-        ),
+      run: (target) => respond(Effect.map(reviewEssay(target), formatReview)),
       status: ({ experiment }) =>
-        experimentStatus(experiment).pipe(
-          Effect.map((reviews) =>
-            reviews
-              .map(({ run, file, feed }) => formatProgress(run, file.path, feed.progress))
-              .join("\n\n"),
+        respond(
+          Effect.map(listReviews(experiment), (reviews) =>
+            reviews.map(formatProgress).join("\n\n"),
           ),
-          Effect.mapError(({ message }) => new CommandError({ message })),
-          Effect.provide(services),
         ),
     };
   }),

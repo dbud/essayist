@@ -4,7 +4,7 @@ import { Effect, Stdio, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
 import { inExperiment } from "./experiments.ts";
-import { startEssayReview } from "./runs.ts";
+import { startReview } from "./reviews.ts";
 import { serve } from "./server.ts";
 import { layerTest } from "./testing.ts";
 
@@ -19,7 +19,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const target = { experiment: "resume", pass: "marks", essay: "drafts" };
-      const { id } = yield* startEssayReview(target).pipe(
+      const { id } = yield* startReview(target).pipe(
         Effect.provideService(RunDrivers, { wake: () => Effect.void }),
       );
       yield* runs.claimRun(id, { owner: "another process", staleMs });

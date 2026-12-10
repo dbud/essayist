@@ -1,3 +1,4 @@
+import { CommandError } from "@essayist/cli";
 import { ensureUser, ensureWorkspace, WorkspaceId, Workspaces } from "@essayist/core";
 import { Effect } from "effect";
 
@@ -8,6 +9,15 @@ export const listExperiments = Effect.gen(function* () {
   const { id } = yield* owner;
   const listed = yield* Workspaces.use((workspaces) => workspaces.listWorkspacesForUser(id));
   return listed.map(({ workspace }) => workspace);
+});
+
+/** The workspace of an existing experiment. */
+export const findExperiment = Effect.fn("findExperiment")(function* (name: string) {
+  const experiments = yield* listExperiments;
+  const found = experiments.find((experiment) => experiment.name === name);
+  if (found !== undefined) return found;
+  const known = experiments.map((experiment) => experiment.name).join(", ") || "none";
+  return yield* new CommandError({ message: `no experiment "${name}", known: ${known}` });
 });
 
 /** Runs a program in the workspace of an experiment. Creates the workspace on first use. */

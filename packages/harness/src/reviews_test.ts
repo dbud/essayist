@@ -5,7 +5,7 @@ import { ReviewRuns, RunDrivers } from "@essayist/core";
 import { Effect, FileSystem } from "effect";
 
 import { inExperiment, listExperiments } from "./experiments.ts";
-import { reviewEssay, startEssayReview } from "./runs.ts";
+import { reviewEssay, startReview } from "./reviews.ts";
 import { layerTest, TestRoot } from "./testing.ts";
 
 const write = (path: string, text: string) =>
@@ -15,7 +15,7 @@ const write = (path: string, text: string) =>
   });
 
 const start = (experiment: string, pass: string, essay = "drafts") =>
-  startEssayReview({ experiment, pass, essay });
+  startReview({ experiment, pass, essay });
 
 /** Starts reviews without driving them, so they stay running. */
 const undriven = Effect.provideService(RunDrivers, { wake: () => Effect.void });
