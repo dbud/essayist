@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import type { Artifact } from "#/flow/artifact.ts";
 import type { FlowEvent } from "#/flow/runner.ts";
 
 import type { ReviewNodeEvent } from "./pipeline/events.ts";
@@ -19,15 +20,23 @@ const report = (events: FlowEvent<ReviewNodeEvent>[]) =>
   );
 
 /** A completed node with its events. */
-const node = (nodeId: string, ...events: ReviewNodeEvent[]): FlowEvent<ReviewNodeEvent>[] => [
-  { type: "node_start", nodeId },
-  ...events.map((event) => ({ type: "custom" as const, nodeId, event })),
-  {
-    type: "node_end",
-    nodeId,
-    run: { nodeId, status: "completed", startedAt: 0, completedAt: 1, artifacts: [] },
-  },
-];
+const node = (nodeId: string, ...events: ReviewNodeEvent[]) => nodeWith(nodeId, [], events);
+
+function nodeWith(
+  nodeId: string,
+  artifacts: Artifact[],
+  events: ReviewNodeEvent[] = [],
+): FlowEvent<ReviewNodeEvent>[] {
+  return [
+    { type: "node_start", nodeId },
+    ...events.map((event) => ({ type: "custom" as const, nodeId, event })),
+    {
+      type: "node_end",
+      nodeId,
+      run: { nodeId, status: "completed", startedAt: 0, completedAt: 1, artifacts },
+    },
+  ];
+}
 
 const mark = (selectedText: string) => ({ selectedText, comment: "Vague.", label: "grammar" });
 
@@ -60,6 +69,7 @@ test("runReport -- keeps the marks of the first reply and of the repair apart", 
     state: "completed",
     commits: [first, repair],
     invalidReplies: [],
+    outputs: [],
   });
   expect(totals).toMatchObject({ modelCalls: 2, inputTokens: 20, outputTokens: 4 });
 });
@@ -86,5 +96,22 @@ test("runReport -- lists the steps of an unfinished run in the order of the pass
     ["mechanics", "running"],
     ["argument", "completed"],
     ["summary", "pending"],
+  ]);
+});
+
+test("runReport -- shows what the last node of a step wrote, apart from marks", () => {
+  const summary: Artifact = { type: "summary", data: { summary: "Fine." }, producedBy: "summary" };
+  const marks: Artifact = { type: "marks", data: [], producedBy: "mechanics.commit1" };
+
+  const { steps } = report([
+    ...nodeWith("mechanics.call", [{ ...summary, producedBy: "mechanics.call" }]),
+    ...nodeWith("mechanics.commit1", [marks]),
+    ...nodeWith("summary", [summary]),
+  ]);
+
+  expect(steps.map(({ id, outputs }) => [id, outputs])).toEqual([
+    ["mechanics", []],
+    ["argument", []],
+    ["summary", [summary]],
   ]);
 });

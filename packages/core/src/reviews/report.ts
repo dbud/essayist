@@ -1,8 +1,9 @@
 import { Effect } from "effect";
 
+import type { Artifact } from "#/flow/artifact.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
-import type { CommitEvent } from "./outputs/marks.ts";
+import { type CommitEvent, markArtifacts } from "./outputs/marks.ts";
 import type { CallEvent } from "./pipeline/steps/call.ts";
 import { progressFeed, type UnitState } from "./progress.ts";
 import type { ReviewRunMissingError, ReviewRuns } from "./service.ts";
@@ -19,6 +20,8 @@ export interface StepReport {
   readonly commits: readonly CommitEvent[];
   /** Replies that did not fit the schema, with the error. */
   readonly invalidReplies: readonly Extract<CallEvent, { type: "repair" }>[];
+  /** What the step wrote, apart from marks, which are in `commits`. */
+  readonly outputs: readonly Artifact[];
 }
 
 export interface RunReport {
@@ -27,19 +30,22 @@ export interface RunReport {
   readonly totals: TraceTotals;
 }
 
+const markTypes = new Set(Object.values(markArtifacts).map(({ type }) => type));
+
 export function runReport(plan: ReviewPlan, trace: readonly TraceEvent[]): RunReport {
   const { nodes, totals } = groupTraceNodes(trace);
   const { units } = progressFeed(plan, trace).progress;
   const steps = units.map(({ id, state }) => {
     const nodeIds = plan.get(id) ?? [];
-    const events = nodes
-      .filter(({ nodeId }) => nodeIds.includes(nodeId))
-      .flatMap((node) => node.events);
+    const stepNodes = nodes.filter(({ nodeId }) => nodeIds.includes(nodeId));
+    const events = stepNodes.flatMap((node) => node.events);
+    const last = stepNodes.find(({ nodeId }) => nodeId === nodeIds.at(-1));
     return {
       id,
       state,
       commits: events.filter((event) => event.type === "commit"),
       invalidReplies: events.filter((event) => event.type === "repair"),
+      outputs: (last?.artifacts ?? []).filter(({ type }) => !markTypes.has(type)),
     };
   });
   return { steps, totals };

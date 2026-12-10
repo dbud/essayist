@@ -1,3 +1,4 @@
+import type { Artifact } from "#/flow/artifact.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
 
@@ -13,6 +14,7 @@ export interface TraceNodeView {
   status?: NodeRun["status"];
   error?: string;
   reason?: string;
+  artifacts?: readonly Artifact[];
   events: ReviewNodeEvent[];
 }
 
@@ -119,6 +121,7 @@ function applyRun(view: TraceNodeView, run: NodeRun): void {
   }
   view.startedAt = run.startedAt;
   view.completedAt = run.completedAt;
+  if (run.status === "completed") view.artifacts = run.artifacts;
   if (run.status === "failed") view.error = run.error;
   if (run.status === "skipped") view.reason = run.reason;
 }
