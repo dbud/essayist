@@ -19,7 +19,8 @@
     "@effect/platform-node-shared": "catalog:",
     "@essayist/cli": "workspace:*",
     "@essayist/core": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

@@ -1,0 +1,84 @@
+import { join } from "node:path";
+
+import { expect, layer } from "@effect/vitest";
+import { ModelProvider, ModelProviderError, type ModelReply } from "@essayist/core";
+import { Effect, FileSystem, Layer } from "effect";
+
+import { answerId, layerStoredAnswers } from "./answers.ts";
+import { layerTest, TestRoot } from "./testing.ts";
+
+const REPLY: ModelReply = {
+  model: "claude-opus-5-5",
+  text: '{"a": "---\\n"}\n---\n- item: [x]\n\n',
+  usage: { inputTokens: 600, outputTokens: 11, cachedTokens: 0, reasoningTokens: 4 },
+};
+
+const PROMPT = `  indented\n\n${"long ".repeat(60)}\ntrailing  \n\ttab: "quoted" # not a comment\n\n`;
+
+const ask = (model = "opus") =>
+  ModelProvider.use((provider) => provider.complete({ models: [model], prompt: PROMPT }));
+
+/** Puts stored answers in front of a provider that gives these replies, in order. */
+const withReplies = (replies: Effect.Effect<ModelReply, ModelProviderError>[]) => {
+  const complete = () => Effect.suspend(() => replies.shift() ?? Effect.die("unexpected call"));
+  return Effect.provide(
+    Layer.provide(layerStoredAnswers, Layer.succeed(ModelProvider, { complete })),
+  );
+};
+
+const answerPath = Effect.map(TestRoot, (root) =>
+  join(root, "answers", `${answerId("opus", PROMPT)}.yaml`),
+);
+
+layer(layerTest, { buildPerTest: true })((it) => {
+  it.effect("a repeated prompt gets the stored reply, exactly as it was", () =>
+    Effect.gen(function* () {
+      expect(yield* ask()).toEqual(REPLY);
+      expect(yield* ask()).toEqual(REPLY);
+    }).pipe(withReplies([Effect.succeed(REPLY)])),
+  );
+
+  it.effect("another model is asked again", () =>
+    Effect.gen(function* () {
+      yield* ask();
+      expect((yield* ask("sonnet")).model).toBe("claude-sonnet-5-5");
+    }).pipe(
+      withReplies([
+        Effect.succeed(REPLY),
+        Effect.succeed({ ...REPLY, model: "claude-sonnet-5-5" }),
+      ]),
+    ),
+  );
+
+  it.effect("a failed call is not stored", () =>
+    Effect.gen(function* () {
+      expect((yield* Effect.flip(ask())).message).toBe("limit reached");
+      expect(yield* ask()).toEqual(REPLY);
+    }).pipe(
+      withReplies([
+        Effect.fail(new ModelProviderError({ cause: "limit reached", retryable: false })),
+        Effect.succeed(REPLY),
+      ]),
+    ),
+  );
+
+  it.effect("a prompt is stored as readable text", () =>
+    Effect.gen(function* () {
+      yield* ask();
+      const fs = yield* FileSystem.FileSystem;
+      expect(yield* fs.readFileString(yield* answerPath)).toContain(
+        'tab: "quoted" # not a comment',
+      );
+    }).pipe(withReplies([Effect.succeed(REPLY)])),
+  );
+
+  it.effect("a broken file fails the call and is named in the error", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(yield* answerPath, "model: opus");
+      const error = yield* Effect.flip(ask());
+      expect(error.retryable).toBe(false);
+      expect(error.message).toContain(`invalid answers/${answerId("opus", PROMPT)}.yaml`);
+    }).pipe(withReplies([])),
+  );
+});
