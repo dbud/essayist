@@ -45,7 +45,7 @@ export { ModelProvider, ModelProviderError } from "#/model/provider.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
 export { readPass } from "#/reviews/pass/check.ts";
 export { RunDrivers, wakeStaleRuns } from "#/reviews/drivers.ts";
-export { layerLocalDrivers, LocalDrivers } from "#/reviews/drivers_local.ts";
+export { layerLocalDrivers, layerWakeStaleRuns, LocalDrivers } from "#/reviews/drivers_local.ts";
 export { savePass } from "#/reviews/pass/save.ts";
 export { startReview, startRun } from "#/reviews/start.ts";
 export { PassInvalidError } from "#/reviews/pass/document.ts";

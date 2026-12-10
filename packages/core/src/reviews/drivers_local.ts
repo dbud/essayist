@@ -1,9 +1,10 @@
-import { Context, Effect, Fiber, FiberMap, Layer, Option, Schedule } from "effect";
+import { Context, Duration, Effect, Fiber, FiberMap, Layer, Option, Schedule } from "effect";
 
-import { RunDrivers } from "./drivers.ts";
+import { RunDrivers, wakeStaleRuns } from "./drivers.ts";
 import { driveReviewRun, type DriveServices } from "./pipeline/drive.ts";
 import { noopObserver } from "./pipeline/observer/noop.ts";
 import { ReviewPacing } from "./pipeline/pacing.ts";
+import type { ReviewRuns } from "./service.ts";
 import type { RunRef } from "./types.ts";
 
 export interface Interface {
@@ -46,4 +47,13 @@ export const layerLocalDrivers: Layer.Layer<RunDrivers | LocalDrivers, never, Dr
 
       return Context.make(RunDrivers, { wake }).pipe(Context.add(LocalDrivers, { join }));
     }),
+  );
+
+/** Wakes stale runs every 15 seconds, for a process without a cron. */
+export const layerWakeStaleRuns: Layer.Layer<never, never, RunDrivers | ReviewPacing | ReviewRuns> =
+  wakeStaleRuns.pipe(
+    Effect.catchCause((cause) => Effect.logError("waking stale review runs failed", { cause })),
+    Effect.repeat(Schedule.spaced(Duration.seconds(15))),
+    Effect.forkScoped,
+    Layer.effectDiscard,
   );

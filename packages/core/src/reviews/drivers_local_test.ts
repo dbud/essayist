@@ -6,7 +6,7 @@ import { createFakeModel } from "#/model/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { RunDrivers } from "./drivers.ts";
-import { layerLocalDrivers, LocalDrivers } from "./drivers_local.ts";
+import { layerLocalDrivers, layerWakeStaleRuns, LocalDrivers } from "./drivers_local.ts";
 import { ReviewPacing } from "./pipeline/pacing.ts";
 import { ReviewRuns } from "./service.ts";
 import { reviewedFile, runInWorkspace } from "./testing.ts";
@@ -127,4 +127,21 @@ test("layerLocalDrivers -- stops driving when released", async () => {
 
 test("LocalDrivers.join -- returns at once for a run without a drive", async () => {
   await runInWorkspace(() => withDrivers(join("unknown")));
+});
+
+test("layerWakeStaleRuns -- resumes a run once the lease of its last driver expires", async () => {
+  await runInWorkspace(() =>
+    Effect.gen(function* () {
+      const { run } = yield* reviewedFile();
+      yield* claimElsewhere(run.id);
+
+      yield* Effect.gen(function* () {
+        yield* TestClock.adjust(Duration.millis(PACING.staleMs));
+        expect(yield* statusOf(run.id)).toBe("running");
+        yield* TestClock.adjust(Duration.seconds(15));
+        yield* join(run.id);
+        expect(yield* statusOf(run.id)).toBe("completed");
+      }).pipe(Effect.provide(layerWakeStaleRuns), withDrivers);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
 });
