@@ -183,8 +183,8 @@ test("a progress stream sends a snapshot of the stored trace and none of its tex
         event: {
           type: "commit",
           placed: [
-            { selectedText: "a", comment: "c", label: "grammar", markId: "m1" },
-            { selectedText: "b", comment: "c", label: "grammar", markId: "m2" },
+            { selectedText: "a", comment: "c", label: "grammar", markId: "m1", line: 1 },
+            { selectedText: "b", comment: "c", label: "grammar", markId: "m2", line: 1 },
           ],
           rejected: [
             {

@@ -48,12 +48,12 @@ const call: ReviewNodeEvent = {
 test("runReport -- keeps the marks of the first reply and of the repair apart", () => {
   const first: ReviewNodeEvent = {
     type: "commit",
-    placed: [{ ...mark("one"), markId: "1" }],
+    placed: [{ ...mark("one"), markId: "1", line: 1 }],
     rejected: [{ ...mark("two"), reason: "not found" }],
   };
   const repair: ReviewNodeEvent = {
     type: "commit",
-    placed: [{ ...mark("too"), markId: "2" }],
+    placed: [{ ...mark("too"), markId: "2", line: 1 }],
     rejected: [],
   };
 

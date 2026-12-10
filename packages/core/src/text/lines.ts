@@ -24,3 +24,8 @@ export function lineToOffset(text: string, line: number): number {
   }
   return offset;
 }
+
+/** The line that `offset` falls on, counted from 1. */
+export function offsetToLine(text: string, offset: number): number {
+  return text.slice(0, offset).split("\n").length;
+}

@@ -40,7 +40,7 @@ const tracedRun = Effect.gen(function* () {
     nodeId: "mechanics.commit",
     event: {
       type: "commit",
-      placed: [{ selectedText: "a", comment: "c", label: "grammar", markId: "m" }],
+      placed: [{ selectedText: "a", comment: "c", label: "grammar", markId: "m", line: 1 }],
       rejected: [],
     },
   });

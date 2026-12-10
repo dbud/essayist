@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import { lineToOffset, numberLines } from "./lines.ts";
+import { lineToOffset, numberLines, offsetToLine } from "./lines.ts";
 
 const TEXT = ["one", "two", "three", "four"].join("\n");
 
@@ -19,4 +19,11 @@ test("lineToOffset -- gives the offset of a line, or of the last line past the e
   assertEquals(lineToOffset(TEXT, 1), 0);
   assertEquals(lineToOffset(TEXT, 3), TEXT.indexOf("three"));
   assertEquals(lineToOffset(TEXT, 9), TEXT.indexOf("four"));
+});
+
+test("offsetToLine -- counts the line of an offset from 1", () => {
+  assertEquals(offsetToLine(TEXT, 0), 1);
+  assertEquals(offsetToLine(TEXT, TEXT.indexOf("\nthree")), 2);
+  assertEquals(offsetToLine(TEXT, TEXT.indexOf("three")), 3);
+  assertEquals(offsetToLine(TEXT, TEXT.length), 4);
 });

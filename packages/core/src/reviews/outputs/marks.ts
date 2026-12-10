@@ -8,7 +8,7 @@ import { anchorText } from "#/marks/anchor.ts";
 import { Marks } from "#/marks/service.ts";
 import { constant } from "#/reviews/bindings.ts";
 import { ReviewPin } from "#/reviews/pin.ts";
-import { numberLines } from "#/text/lines.ts";
+import { numberLines, offsetToLine } from "#/text/lines.ts";
 import { TokenizedText } from "#/text/tokenized.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
@@ -36,7 +36,12 @@ export const MarkProposal = Schema.Struct({
 });
 export type MarkProposal = typeof MarkProposal.Type;
 
-export const PlacedMark = Schema.Struct({ ...MarkProposal.fields, markId: Schema.String });
+export const PlacedMark = Schema.Struct({
+  ...MarkProposal.fields,
+  markId: Schema.String,
+  /** Where the mark was placed, which may differ from `lineHint`. */
+  line: Schema.Int,
+});
 export type PlacedMark = typeof PlacedMark.Type;
 
 export const RejectedMark = Schema.Struct({
@@ -66,7 +71,7 @@ export type MarksFields = typeof MarksFields.Type;
 
 export const markArtifacts = {
   proposed: artifactType("marks.proposed", MarkProposals),
-  /** Without the ids of the marks, since prompts show artifacts as they are. */
+  /** Without the ids and lines of the marks, since prompts show artifacts as they are. */
   placed: artifactType("marks", Schema.Array(MarkProposal)),
   rejected: artifactType("marks.rejected", Schema.Array(RejectedMark)),
 };
@@ -106,9 +111,15 @@ export function placeMarks(
       return Option.match(anchorText(text, proposal), {
         onNone: () => Effect.succeed(Result.fail(textNotFound(proposal, content))),
         onSome: (anchor) =>
-          marks
-            .save({ ...anchor, runId, label: proposal.label, comment: proposal.comment })
-            .pipe(Effect.map((mark) => Result.succeed({ ...proposal, markId: mark.id }))),
+          marks.save({ ...anchor, runId, label: proposal.label, comment: proposal.comment }).pipe(
+            Effect.map((mark) =>
+              Result.succeed({
+                ...proposal,
+                markId: mark.id,
+                line: offsetToLine(content, mark.offset),
+              }),
+            ),
+          ),
       });
     };
 

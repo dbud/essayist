@@ -39,10 +39,10 @@ const LABELS = ["grammar"];
 const place = (pin: Pin, proposals: readonly MarkProposal[]) =>
   placeMarks(proposals, LABELS).pipe(Effect.provideService(ReviewPin, pin));
 
-test("placeMarks -- places marks on the reviewed version, with their label", async () => {
+test("placeMarks -- places marks on the reviewed version, with their label and line", async () => {
   await runInWorkspace(() =>
     Effect.gen(function* () {
-      const pin = yield* pinOn("hello brave world");
+      const pin = yield* pinOn("hello\nbrave world");
       yield* Files.use((files) => files.writeAt("essay.md", "a newer version"));
 
       const outcome = yield* place(pin, [
@@ -57,6 +57,7 @@ test("placeMarks -- places marks on the reviewed version, with their label", asy
             comment: "Adjective earns its place.",
             label: "grammar",
             markId: mark.id,
+            line: 2,
           },
         ],
         rejected: [],

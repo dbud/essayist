@@ -244,6 +244,7 @@ test("resumeReviewRun -- completes a pass with marks, a result, and a per-node t
   assert(prompts[1].includes("Thesis: Drafts are raw material."));
   assert(prompts[2].includes("selectedText: brave"));
   assert(!prompts[2].includes("markId"));
+  assert(!prompts[2].includes("line: 1"));
   assertEquals(commitEvents(trace)[0].placed[0].markId, marks[0].id);
 });
 
