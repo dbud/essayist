@@ -12,7 +12,6 @@ import {
   ModelClient,
   ReviewPacing,
   type RunDrivers,
-  seedDefaultConfig,
   wakeStaleRuns,
 } from "@essayist/core";
 import { layerSqliteAt } from "@essayist/core/sqlite";
@@ -20,21 +19,17 @@ import { Duration, Effect, FileSystem, Layer, type PlatformError, Schedule } fro
 
 export type HarnessServices = CoreServices | LocalDrivers | ModelClient | ReviewPacing | RunDrivers;
 
-/** Creates the database when it is missing, with the default config of the app. */
+/** Creates the database when it is missing. */
 function layerCore(
   root: string,
 ): Layer.Layer<CoreServices, PlatformError.PlatformError, FileSystem.FileSystem> {
-  const client = Layer.unwrap(
+  return Layer.unwrap(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const state = join(root, "state");
       yield* fs.makeDirectory(state, { recursive: true });
-      return layerSqliteAt(join(state, "harness.sqlite"));
+      return Layer.provide(layerCoreD1, layerSqliteAt(join(state, "harness.sqlite")));
     }),
-  );
-  return Layer.effectDiscard(seedDefaultConfig).pipe(
-    Layer.provideMerge(layerCoreD1),
-    Layer.provide(client),
   );
 }
 
