@@ -7,4 +7,4 @@ import { serve } from "#/server.ts";
 
 export const mcp = new Command<HarnessGlobals>()
   .description("Serve the harness as MCP tools over stdin and stdout.")
-  .action(({ folder }) => runHarness(folder, serve(folder).pipe(Effect.provide(NodeStdio.layer))));
+  .action((globals) => runHarness(globals, Effect.provide(serve, NodeStdio.layer)));

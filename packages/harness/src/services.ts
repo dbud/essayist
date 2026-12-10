@@ -1,7 +1,4 @@
-/** Services for running reviews on the database of a folder. */
-
-import { join } from "node:path";
-
+import type { CommandError } from "@essayist/cli";
 import {
   type CoreServices,
   createStubModelClient,
@@ -14,31 +11,31 @@ import {
   type RunDrivers,
 } from "@essayist/core";
 import { layerSqliteAt } from "@essayist/core/sqlite";
-import { Effect, FileSystem, Layer, type PlatformError } from "effect";
+import { Effect, type FileSystem, Layer, type PlatformError } from "effect";
 
-export type HarnessServices = CoreServices | LocalDrivers | ModelClient | ReviewPacing | RunDrivers;
+import { Folder, layerFolder } from "./folder.ts";
 
-/** Creates the database when it is missing. */
-function layerCore(
-  root: string,
-): Layer.Layer<CoreServices, PlatformError.PlatformError, FileSystem.FileSystem> {
-  return Layer.unwrap(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const state = join(root, "state");
-      yield* fs.makeDirectory(state, { recursive: true });
-      return Layer.provide(layerCoreD1, layerSqliteAt(join(state, "harness.sqlite")));
-    }),
-  );
-}
+export type HarnessServices =
+  | CoreServices
+  | Folder
+  | LocalDrivers
+  | ModelClient
+  | ReviewPacing
+  | RunDrivers;
 
+const layerDatabase = Layer.unwrap(Effect.map(Folder, ({ database }) => layerSqliteAt(database)));
+
+/** Services for running reviews in the folder `root`, on a database of its own. */
 export function layerHarness(
   root: string,
-): Layer.Layer<HarnessServices, PlatformError.PlatformError, FileSystem.FileSystem> {
+): Layer.Layer<HarnessServices, CommandError | PlatformError.PlatformError, FileSystem.FileSystem> {
   const services = Layer.mergeAll(
-    layerCore(root),
+    Layer.provide(layerCoreD1, layerDatabase),
     Layer.succeed(ModelClient, createStubModelClient()),
     Layer.succeed(ReviewPacing, DEFAULT_REVIEW_PACING),
   );
-  return Layer.provideMerge(layerLocalDrivers, services);
+  return layerLocalDrivers.pipe(
+    Layer.provideMerge(services),
+    Layer.provideMerge(layerFolder(root)),
+  );
 }

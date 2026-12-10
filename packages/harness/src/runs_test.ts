@@ -6,16 +6,16 @@ import { Effect, FileSystem } from "effect";
 
 import { inExperiment, listExperiments } from "./experiments.ts";
 import { reviewEssay, startEssayReview } from "./runs.ts";
-import { Folder, layerTest } from "./testing.ts";
+import { layerTest, TestRoot } from "./testing.ts";
 
 const write = (path: string, text: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    yield* fs.writeFileString(join(yield* Folder, path), text);
+    yield* fs.writeFileString(join(yield* TestRoot, path), text);
   });
 
 const start = (experiment: string, pass: string, essay = "drafts") =>
-  Effect.flatMap(Folder, (root) => startEssayReview(root, { experiment, pass, essay }));
+  startEssayReview({ experiment, pass, essay });
 
 /** Starts reviews without driving them, so they stay running. */
 const undriven = Effect.provideService(RunDrivers, { wake: () => Effect.void });
@@ -69,7 +69,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
   it.effect("a review runs to the end", () =>
     Effect.gen(function* () {
-      const { run, marks } = yield* reviewEssay(yield* Folder, {
+      const { run, marks } = yield* reviewEssay({
         experiment: "review",
         pass: "marks",
         essay: "drafts",

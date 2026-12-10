@@ -43,6 +43,7 @@ export { layerOpenRouter } from "#/model/openrouter.ts";
 export type { ModelReply, ModelRequest } from "#/model/provider.ts";
 export { ModelProvider, ModelProviderError } from "#/model/provider.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
+export type { CheckedPass } from "#/reviews/pass/check.ts";
 export { readPass } from "#/reviews/pass/check.ts";
 export { RunDrivers, wakeStaleRuns } from "#/reviews/drivers.ts";
 export { layerLocalDrivers, layerWakeStaleRuns, LocalDrivers } from "#/reviews/drivers_local.ts";

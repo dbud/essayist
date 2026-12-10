@@ -2,13 +2,13 @@ import { expect, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { McpProtocol, McpTest } from "effect/ai";
 
-import { Folder, layerTest } from "./testing.ts";
+import { layerTest } from "./testing.ts";
 import { layerTools } from "./tools.ts";
 
 /** Calls a tool as an MCP client. */
 const callTool = (name: string, args: Record<string, unknown>) =>
   Effect.gen(function* () {
-    const client = yield* McpTest.makeClient(layerTools(yield* Folder), {
+    const client = yield* McpTest.makeClient(layerTools, {
       protocols: [McpProtocol.v2025_11_25],
     });
     return yield* client.callTool({ name, arguments: args });

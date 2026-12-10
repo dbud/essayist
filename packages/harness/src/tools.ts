@@ -1,5 +1,5 @@
 import { CommandError } from "@essayist/cli";
-import { Effect, type FileSystem, Layer, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { McpServer, Tool, Toolkit } from "effect/ai";
 
 import { formatProgress, formatRun } from "./report.ts";
@@ -35,32 +35,29 @@ const Status = Tool.make("status", {
 
 const Tools = Toolkit.make(Run, Status);
 
-/** The MCP tools, working on the folder `root`. */
-export function layerTools(
-  root: string,
-): Layer.Layer<never, never, FileSystem.FileSystem | HarnessServices | McpServer.McpServer> {
-  const handlers = Tools.toLayer(
-    Effect.gen(function* () {
-      const services = yield* Effect.context<FileSystem.FileSystem | HarnessServices>();
-      return {
-        run: (target) =>
-          reviewEssay(root, target).pipe(
-            Effect.map(({ run, marks }) => formatRun(run, marks)),
-            Effect.mapError(({ message }) => new CommandError({ message })),
-            Effect.provide(services),
+const layerHandlers = Tools.toLayer(
+  Effect.gen(function* () {
+    const services = yield* Effect.context<HarnessServices>();
+    return {
+      run: (target) =>
+        reviewEssay(target).pipe(
+          Effect.map(({ run, marks }) => formatRun(run, marks)),
+          Effect.mapError(({ message }) => new CommandError({ message })),
+          Effect.provide(services),
+        ),
+      status: ({ experiment }) =>
+        experimentStatus(experiment).pipe(
+          Effect.map((reviews) =>
+            reviews
+              .map(({ run, file, feed }) => formatProgress(run, file.path, feed.progress))
+              .join("\n\n"),
           ),
-        status: ({ experiment }) =>
-          experimentStatus(experiment).pipe(
-            Effect.map((reviews) =>
-              reviews
-                .map(({ run, file, feed }) => formatProgress(run, file.path, feed.progress))
-                .join("\n\n"),
-            ),
-            Effect.mapError(({ message }) => new CommandError({ message })),
-            Effect.provide(services),
-          ),
-      };
-    }),
-  );
-  return McpServer.toolkit(Tools).pipe(Layer.provide(handlers));
-}
+          Effect.mapError(({ message }) => new CommandError({ message })),
+          Effect.provide(services),
+        ),
+    };
+  }),
+);
+
+export const layerTools: Layer.Layer<never, never, HarnessServices | McpServer.McpServer> =
+  McpServer.toolkit(Tools).pipe(Layer.provide(layerHandlers));

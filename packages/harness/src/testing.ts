@@ -36,9 +36,11 @@ const FILES = {
 };
 
 /** Path of a temporary folder with `FILES`, removed after the test. */
-export class Folder extends Context.Service<Folder, string>()("@essayist/harness/testing/Folder") {
+export class TestRoot extends Context.Service<TestRoot, string>()(
+  "@essayist/harness/testing/TestRoot",
+) {
   static readonly layer = Layer.effect(
-    Folder,
+    TestRoot,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "harness-" });
@@ -52,8 +54,8 @@ export class Folder extends Context.Service<Folder, string>()("@essayist/harness
   );
 }
 
-/** The harness services, running on a new `Folder`. */
-export const layerTest = Layer.unwrap(Effect.map(Folder, layerHarness)).pipe(
-  Layer.provideMerge(Folder.layer),
+/** The harness services, running on a new `TestRoot`. */
+export const layerTest = Layer.unwrap(Effect.map(TestRoot, layerHarness)).pipe(
+  Layer.provideMerge(TestRoot.layer),
   Layer.provideMerge(NodeFileSystem.layer),
 );
