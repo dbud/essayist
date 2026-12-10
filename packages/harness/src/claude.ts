@@ -15,7 +15,7 @@ const CALL_ARGS = [
   "--tools=",
   "--setting-sources=",
   "--system-prompt=",
-  // a flagged prompt is refused, and not sent to another model
+  // refuse a flagged prompt instead of sending it to another model
   `--settings=${JSON.stringify({ switchModelsOnFlag: false })}`,
 ];
 
@@ -27,7 +27,7 @@ const CallResult = Schema.fromJsonString(
     result: Schema.String,
     is_error: Schema.Boolean,
     api_error_status: Schema.optionalKey(Schema.NullOr(Schema.Int)),
-    /** By the name of each model in use. */
+    /** By model name. */
     modelUsage: Schema.Record(Schema.String, Schema.Unknown),
     usage: Schema.Struct({
       input_tokens: Schema.Int,
@@ -45,9 +45,9 @@ export interface ClaudeOptions {
 }
 
 /**
- * `ModelProvider` over Claude Code, on the limits of the Claude plan. Each call is a new `claude
- * -p` process, which sees neither API keys nor the Anthropic Console profile of the user. Asks only
- * the first of `models`.
+ * Calls models through Claude Code, within the limits of the Claude plan. Each call runs `claude
+ * -p` in a new process, without access to API keys or the Anthropic Console profile of the user.
+ * Only the first of `models` is asked.
  */
 export function layerClaude({ executable = "claude" }: ClaudeOptions = {}): Layer.Layer<
   ModelProvider,
@@ -65,7 +65,7 @@ export function layerClaude({ executable = "claude" }: ClaudeOptions = {}): Laye
       const claude = (args: readonly string[], stdin = "") =>
         spawner.string(
           ChildProcess.make(executable, args, {
-            // memory notes and instructions belong to a folder, so an empty one has none
+            // Claude Code loads memory notes and instructions by folder
             cwd: empty,
             env: {
               PATH: process.env.PATH,

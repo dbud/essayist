@@ -24,7 +24,7 @@ const reply = (fields: object) =>
     ...fields,
   });
 
-/** A folder with a shell script in place of `claude`. Files that the script writes land there. */
+/** A folder for a shell script in place of `claude`, and for the files written by the script. */
 class FakeClaude extends Context.Service<FakeClaude, string>()("FakeClaude") {
   static readonly layer = Layer.effect(
     FakeClaude,
@@ -35,7 +35,7 @@ class FakeClaude extends Context.Service<FakeClaude, string>()("FakeClaude") {
   );
 }
 
-/** Writes the script. `call` runs for `claude -p`, in a shell with the folder in `$dir`. */
+/** Writes the script. `call` is its shell code for `claude -p`, with the folder in `$dir`. */
 const install = (call: string, authMethod = "claude.ai") =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
