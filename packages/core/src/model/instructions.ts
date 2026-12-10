@@ -54,10 +54,7 @@ function describeType(ast: Ast): string {
       // A rest with several types reads as a union of them.
       return `(${ast.rest.map(describeType).join(" | ")}) array`;
     case "Objects":
-      if (ast.indexSignatures.length > 0) {
-        return `${describeType(ast.indexSignatures[0].type)} record`;
-      }
-      return "object";
+      return isRecord(ast) ? `${describeType(ast.indexSignatures[0].type)} record` : "object";
     case "Union": {
       const nonNull = ast.types.filter((t) => !SchemaAST.isNull(t));
       if (nonNull.length === 1) return describeType(nonNull[0]);
@@ -68,6 +65,11 @@ function describeType(ast: Ast): string {
     default:
       return "any";
   }
+}
+
+/** An object translated from JSON Schema may allow other fields besides its named ones. */
+function isRecord(object: SchemaAST.Objects): boolean {
+  return object.propertySignatures.length === 0 && object.indexSignatures.length > 0;
 }
 
 function isNullable(ast: Ast): boolean {
@@ -101,7 +103,7 @@ function literalParts(ast: Ast): string[] | undefined {
 function unwrapObject(ast: Ast): SchemaAST.Objects | undefined {
   switch (ast._tag) {
     case "Objects":
-      return ast.indexSignatures.length === 0 ? ast : undefined;
+      return isRecord(ast) ? undefined : ast;
     case "Arrays":
       return ast.elements.length === 0 && ast.rest.length === 1
         ? unwrapObject(ast.rest[0])
@@ -132,7 +134,8 @@ function describeField(sig: SchemaAST.PropertySignature, ast: Ast, indent: strin
   // The description reads after the type, separated by a marker that cannot appear in prose, so a
   // sentence never runs into a type.
   const type = parts.join(", ");
-  const described = annotations.description ? `${type} -- ${annotations.description}` : type;
+  const description = annotations.description?.trim();
+  const described = description ? `${type} -- ${description}` : type;
   return [`${indent}- ${sig.name as string}: ${described}`, ...nestedFieldsOf(ast, indent)];
 }
 

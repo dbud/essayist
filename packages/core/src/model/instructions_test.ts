@@ -2,7 +2,8 @@ import { assert, assertEquals } from "@std/assert";
 import { Result, Schema } from "effect";
 import { test } from "vitest";
 
-import { fromJsonSchema } from "#/json_schema.ts";
+import { fromJsonSchema, toJsonSchema } from "#/json_schema.ts";
+import { MarkProposals } from "#/reviews/outputs/marks.ts";
 
 import { generateInstructions, stripMarkdownFences } from "./instructions.ts";
 
@@ -412,4 +413,18 @@ Example:
   "thesis": "Cities need more trees."
 }`,
   );
+});
+
+test("generateInstructions is the same for a schema translated to JSON Schema and back", () => {
+  const direct = generateInstructions(MarkProposals);
+  assert(direct.includes("  - lineHint: integer, optional"));
+  const translated = Result.getOrThrow(fromJsonSchema(toJsonSchema(MarkProposals)));
+  assertEquals(generateInstructions(translated), direct);
+});
+
+test("generateInstructions keeps a folded YAML description on the line of its field", () => {
+  const schema = Schema.Struct({
+    gist: Schema.String.annotate({ description: "One sentence.\n" }),
+  });
+  assertEquals(generateInstructions(schema), `${HEADER}\n\n- gist: string -- One sentence.`);
 });

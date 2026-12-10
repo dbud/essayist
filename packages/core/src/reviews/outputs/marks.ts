@@ -52,7 +52,7 @@ export const MarkProposals = Schema.Struct({
         {
           selectedText: "the exact span from the essay",
           comment: "what is wrong with it",
-          label: "grammar",
+          label: "one of the allowed labels",
         },
       ],
     ],
