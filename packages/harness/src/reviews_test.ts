@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { expect, layer } from "@effect/vitest";
 import { ReviewRuns, RunDrivers } from "@essayist/core";
 import { Effect, FileSystem } from "effect";
+import { TestClock } from "effect/testing";
 
 import { inExperiment, listExperiments } from "./experiments.ts";
-import { reviewEssay, startReview } from "./reviews.ts";
+import { latestReview, reviewEssay, startReview } from "./reviews.ts";
 import { layerTest, TestRoot } from "./testing.ts";
 
 const write = (path: string, text: string) =>
@@ -69,13 +70,35 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
   it.effect("a review runs to the end", () =>
     Effect.gen(function* () {
-      const { run, marks } = yield* reviewEssay({
+      const { run, report } = yield* reviewEssay({
         experiment: "review",
         pass: "marks",
         essay: "drafts",
       });
       expect(run.status).toBe("completed");
-      expect(marks.length).toBeGreaterThan(0);
+      expect(report.steps.map(({ id, state }) => [id, state])).toEqual([["mark", "completed"]]);
+      expect(report.steps[0].commits[0].placed.length).toBeGreaterThan(0);
+    }),
+  );
+
+  it.effect("latestReview finds the newest run of an essay with a pass", () =>
+    Effect.gen(function* () {
+      const target = { experiment: "latest", pass: "marks", essay: "drafts" };
+      yield* reviewEssay(target);
+      yield* TestClock.adjust("1 second");
+      const second = yield* reviewEssay(target);
+      yield* reviewEssay({ ...target, pass: "first" });
+
+      expect(yield* latestReview(target)).toEqual(second);
+    }),
+  );
+
+  it.effect("latestReview fails for a pass without a review", () =>
+    Effect.gen(function* () {
+      const target = { experiment: "latest", pass: "marks", essay: "drafts" };
+      yield* reviewEssay(target);
+      const error = yield* Effect.flip(latestReview({ ...target, pass: "first" }));
+      expect(error.message).toBe('no review of "drafts" with "first" in "latest"');
     }),
   );
 });

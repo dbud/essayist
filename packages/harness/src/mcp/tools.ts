@@ -3,11 +3,11 @@ import { Effect, Layer, Schema } from "effect";
 import { McpServer, Tool, Toolkit } from "effect/ai";
 
 import { formatProgress, formatReview } from "#/format.ts";
-import { listReviews, reviewEssay, ReviewTarget } from "#/reviews.ts";
+import { latestReview, listReviews, reviewEssay, ReviewTarget } from "#/reviews.ts";
 import type { HarnessServices } from "#/services.ts";
 
 const Run = Tool.make("run", {
-  description: "Reviews an essay with a pass, and returns the marks and the result of the review.",
+  description: "Reviews an essay with a pass, and returns the finished review.",
   parameters: ReviewTarget,
   success: Schema.String,
   failure: CommandError,
@@ -22,7 +22,16 @@ const Status = Tool.make("status", {
   failure: CommandError,
 }).annotate(Tool.Readonly, true);
 
-const Tools = Toolkit.make(Run, Status);
+const Results = Tool.make("results", {
+  description:
+    "Shows the latest review of an essay with a pass again, with the marks of each step, the " +
+    "rejected marks and why, and the replies that did not fit the schema.",
+  parameters: ReviewTarget,
+  success: Schema.String,
+  failure: CommandError,
+}).annotate(Tool.Readonly, true);
+
+const Tools = Toolkit.make(Run, Status, Results);
 
 const layerHandlers = Tools.toLayer(
   Effect.gen(function* () {
@@ -38,6 +47,7 @@ const layerHandlers = Tools.toLayer(
 
     return {
       run: (target) => respond(Effect.map(reviewEssay(target), formatReview)),
+      results: (target) => respond(Effect.map(latestReview(target), formatReview)),
       status: ({ experiment }) =>
         respond(
           Effect.map(listReviews(experiment), (reviews) =>

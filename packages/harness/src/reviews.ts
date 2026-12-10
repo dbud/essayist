@@ -1,8 +1,9 @@
+import { CommandError } from "@essayist/cli";
 import {
   Files,
   loadProgressFeed,
+  loadRunReport,
   LocalDrivers,
-  Marks,
   ReviewRuns,
   startRun,
   WorkspaceId,
@@ -34,9 +35,7 @@ export const startReview = Effect.fn("startReview")(function* (target: ReviewTar
   const folder = yield* Folder;
   const pass = yield* folder.pass(target.pass);
   const essay = yield* folder.essay(target.essay);
-  return yield* Files.use((files) =>
-    files.writeAt(`${target.pass}/${target.essay}.md`, essay),
-  ).pipe(
+  return yield* Files.use((files) => files.writeAt(essayPath(target), essay)).pipe(
     Effect.flatMap(({ file, version }) =>
       startRun({ fileId: file.id, versionId: version.id, reviewPassId: target.pass, pass }),
     ),
@@ -44,15 +43,39 @@ export const startReview = Effect.fn("startReview")(function* (target: ReviewTar
   );
 });
 
+const loadReview = Effect.fn("loadReview")(function* (runId: string) {
+  const run = yield* ReviewRuns.use((runs) => runs.getRun(runId));
+  return { run, report: yield* loadRunReport(run) };
+});
+
 /** Starts a review with `startReview` and waits for it to finish. */
 export const reviewEssay = Effect.fn("reviewEssay")(function* (target: ReviewTarget) {
   const { id } = yield* startReview(target);
   yield* LocalDrivers.use((drivers) => drivers.join(id));
-  return yield* Effect.all({
-    run: ReviewRuns.use((runs) => runs.getRun(id)),
-    marks: Marks.use((store) => store.ofRun(id)),
-  }).pipe(inExperiment(target.experiment));
+  return yield* loadReview(id).pipe(inExperiment(target.experiment));
 });
+
+/** The latest review of an essay with a pass. */
+export const latestReview = Effect.fn("latestReview")(function* (target: ReviewTarget) {
+  const experiment = yield* findExperiment(target.experiment);
+  return yield* Effect.gen(function* () {
+    const file = yield* Files.use((files) => files.fileAt(essayPath(target)));
+    const runs = yield* ReviewRuns.use((store) => store.listRuns(file.id));
+    const latest = yield* Effect.fromNullishOr(runs.at(0));
+    return yield* loadReview(latest.id);
+  }).pipe(
+    Effect.catchTag(["FileMissingError", "NoSuchElementError"], () =>
+      Effect.fail(
+        new CommandError({
+          message: `no review of "${target.essay}" with "${target.pass}" in "${target.experiment}"`,
+        }),
+      ),
+    ),
+    Effect.provideService(WorkspaceId, { wsId: experiment.id }),
+  );
+});
+
+const essayPath = ({ pass, essay }: ReviewTarget) => `${pass}/${essay}.md`;
 
 /** The reviews of an experiment with their progress, newest first. */
 export const listReviews = Effect.fn("listReviews")(function* (experiment: string) {

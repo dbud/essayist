@@ -29,6 +29,14 @@ layer(layerTest, { buildPerTest: true })((it) => {
     }),
   );
 
+  it.effect("results returns the same report again", () =>
+    Effect.gen(function* () {
+      const target = { experiment: "tools", pass: "marks", essay: "drafts" };
+      const { content } = yield* callTool("run", target);
+      expect((yield* callTool("results", target)).content).toEqual(content);
+    }),
+  );
+
   it.effect("run reports a missing pass as an error of the tool", () =>
     Effect.gen(function* () {
       const { isError, content } = yield* callTool("run", {
