@@ -1,3 +1,4 @@
+import { distinct } from "@std/collections";
 import {
   type Cause,
   Clock,
@@ -200,7 +201,7 @@ function execute(
 
     const result = flowOutcome.success;
     if (result.status === "failed") {
-      return yield* settled(yield* runs.failRun(run.id, result.errors.join("; ")));
+      return yield* settled(yield* runs.failRun(run.id, distinct(result.errors).join("; ")));
     }
 
     if (resultOutput === undefined) return yield* settled(yield* runs.completeRun(run.id));

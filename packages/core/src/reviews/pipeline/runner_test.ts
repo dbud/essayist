@@ -10,7 +10,8 @@ import { type CoreServices, layerCoreD1 } from "#/d1/layer.ts";
 import { Files } from "#/files/service.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 import { Marks } from "#/marks/service.ts";
-import type { ModelClient } from "#/model/service.ts";
+import { ModelProvider, ModelProviderError } from "#/model/provider.ts";
+import { ModelClient } from "#/model/service.ts";
 import { createFakeModel } from "#/model/testing.ts";
 import { readPass } from "#/reviews/pass/check.ts";
 import { compilePass } from "#/reviews/pass/compile.ts";
@@ -420,6 +421,32 @@ test("resumeReviewRun -- a node error fails the run and blocks its dependents", 
     assert(blocked.reason.includes('dependency "analyze" failed'), nodeId);
     assertEquals(grouped[nodeId], ["node_end"]);
   }
+});
+
+test("resumeReviewRun -- a failed run says why the model failed, once for all steps", async () => {
+  const fixture = await setup("hello brave world");
+  const provider = Layer.succeed(ModelProvider, {
+    complete: () =>
+      Effect.fail(new ModelProviderError({ cause: "limit reached", retryable: false })),
+  });
+  const env = Layer.merge(fixture.env, Layer.provide(ModelClient.layer, provider));
+  const twoSteps = compiled(`
+name: Two
+models: [m/a]
+result: summary
+steps:
+  analyze:
+    prompt: "Read it. {{essay}}"
+    output: text
+  summary:
+    prompt: "Summarize {{essay}}"
+    output: summary
+`);
+
+  const run = await startRun(fixture, env, twoSteps);
+
+  assertEquals(run.status, "failed");
+  assertEquals(run.error, Option.some("the model call failed: limit reached"));
 });
 
 test("resumeReviewRun -- heartbeats the lease while running, then releases it", async () => {

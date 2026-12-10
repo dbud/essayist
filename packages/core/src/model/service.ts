@@ -54,7 +54,7 @@ export class ModelCallError extends Schema.TaggedError<ModelCallError>()("ModelC
   cause: Schema.Defect(),
 }) {
   override get message() {
-    return "the model call failed";
+    return `the model call failed: ${asMessage(this.cause)}`;
   }
 }
 
