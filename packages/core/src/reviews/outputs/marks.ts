@@ -64,7 +64,8 @@ export type MarksFields = typeof MarksFields.Type;
 
 export const markArtifacts = {
   proposed: artifactType("marks.proposed", MarkProposals),
-  placed: artifactType("marks", Schema.Array(PlacedMark)),
+  /** Without the ids of the marks, since prompts show artifacts as they are. */
+  placed: artifactType("marks", Schema.Array(MarkProposal)),
   rejected: artifactType("marks.rejected", Schema.Array(RejectedMark)),
 };
 
