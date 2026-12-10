@@ -110,6 +110,15 @@ test("progress -- a failure fails the unit, and a blocked last node blocks the n
   assertEquals(states(progress), ["failed", "blocked"]);
 });
 
+test("progress -- a failed unit runs again when a resumed run starts its node", () => {
+  const stopped = fold([start("mechanics.propose"), failed("mechanics.propose")]);
+  const resumed = fold([start("mechanics.propose")], stopped);
+  assertEquals(states(resumed), ["running", "pending"]);
+
+  const done = fold([completed("mechanics.propose"), completed("mechanics.collect")], resumed);
+  assertEquals(states(done), ["completed", "pending"]);
+});
+
 test("progress -- events a reader does not see return the same object", () => {
   const before = fold([start("mechanics.propose")]);
   assertStrictEquals(applyTraceEvent(plan, before, start("content")), before);

@@ -43,7 +43,8 @@ export function initialProgress(plan: ReviewPlan): ReviewProgress {
 /**
  * Returns the same object when the event doesn't change the progress, so callers can skip sending
  * an update. Any failed node fails its unit; the last node completing, being skipped or being
- * blocked ends the unit with that status. A unit that has ended keeps its state.
+ * blocked ends the unit with that status. An ended unit changes again only when a resumed run
+ * starts one of its nodes.
  */
 export function applyTraceEvent(
   plan: ReviewPlan,
@@ -60,7 +61,8 @@ export function applyTraceEvent(
   const index = progress.units.findIndex((unit) => plan.get(unit.id)?.includes(event.nodeId));
   if (index === -1) return progress;
   const { id, state } = progress.units[index];
-  if (state !== "pending" && state !== "running") return progress;
+  const ended = state !== "pending" && state !== "running";
+  if (ended && event.type !== "node_start") return progress;
 
   const next = nextState(state, event, plan.get(id)?.at(-1));
   if (next === state) return progress;
@@ -80,7 +82,7 @@ function nextState(
   return status === "completed" || status === "skipped" ? "running" : state;
 }
 
-/** The progress of a run with the seq of the last trace event it includes. */
+/** The progress of a run up to a trace event, with the seq of that event. */
 export interface ProgressFeed {
   readonly plan: ReviewPlan;
   readonly progress: ReviewProgress;
@@ -96,7 +98,7 @@ export function progressFeed(plan: ReviewPlan, trace: readonly TraceEvent[]): Pr
 }
 
 /**
- * Skips an event the feed already includes, so a live event that was also in the stored trace
+ * Skips an event that is already in the feed, so a live event that was also in the stored trace
  * counts once. `progress` stays the same object when the event doesn't change it.
  */
 export function feedTraceEvent(feed: ProgressFeed, event: TraceEvent): ProgressFeed {
