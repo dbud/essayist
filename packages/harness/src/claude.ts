@@ -1,0 +1,131 @@
+import { type ModelCallUsage, ModelProvider, ModelProviderError } from "@essayist/core";
+import { Effect, FileSystem, Layer, type PlatformError, Schema, Semaphore, Stream } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+
+const MAX_CALLS = 2;
+const CALL_TIMEOUT = "10 minutes";
+
+/** No tools, settings, MCP servers or saved sessions, and an empty system prompt. */
+const CALL_ARGS = [
+  "-p",
+  "--output-format=json",
+  "--no-session-persistence",
+  "--strict-mcp-config",
+  "--disable-slash-commands",
+  "--tools=",
+  "--setting-sources=",
+  "--system-prompt=",
+  // a flagged prompt is refused, and not sent to another model
+  `--settings=${JSON.stringify({ switchModelsOnFlag: false })}`,
+];
+
+const LoginStatus = Schema.fromJsonString(Schema.Struct({ authMethod: Schema.String }));
+
+const CallResult = Schema.fromJsonString(
+  Schema.Struct({
+    /** The reply, or the message of an error. */
+    result: Schema.String,
+    is_error: Schema.Boolean,
+    api_error_status: Schema.optionalKey(Schema.NullOr(Schema.Int)),
+    /** By the name of each model in use. */
+    modelUsage: Schema.Record(Schema.String, Schema.Unknown),
+    usage: Schema.Struct({
+      input_tokens: Schema.Int,
+      cache_creation_input_tokens: Schema.Int,
+      cache_read_input_tokens: Schema.Int,
+      output_tokens: Schema.Int,
+      output_tokens_details: Schema.optionalKey(Schema.Struct({ thinking_tokens: Schema.Int })),
+    }),
+  }),
+);
+type CallResult = typeof CallResult.Type;
+
+export interface ClaudeOptions {
+  readonly executable?: string;
+}
+
+/**
+ * `ModelProvider` over Claude Code, on the limits of the Claude plan. Each call is a new `claude
+ * -p` process, which sees neither API keys nor the Anthropic Console profile of the user. Asks only
+ * the first of `models`.
+ */
+export function layerClaude({ executable = "claude" }: ClaudeOptions = {}): Layer.Layer<
+  ModelProvider,
+  PlatformError.PlatformError,
+  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
+> {
+  return Layer.effect(
+    ModelProvider,
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const fs = yield* FileSystem.FileSystem;
+      const empty = yield* fs.makeTempDirectoryScoped({ prefix: "harness-claude-" });
+      const semaphore = yield* Semaphore.make(MAX_CALLS);
+
+      const claude = (args: readonly string[], stdin = "") =>
+        spawner.string(
+          ChildProcess.make(executable, args, {
+            // memory notes and instructions belong to a folder, so an empty one has none
+            cwd: empty,
+            env: {
+              PATH: process.env.PATH,
+              HOME: process.env.HOME,
+              USER: process.env.USER,
+              ANTHROPIC_CONFIG_DIR: empty,
+            },
+            stdin: Stream.encodeText(Stream.make(stdin)),
+            stderr: "inherit",
+          }),
+        );
+
+      const checkLogin = Effect.gen(function* () {
+        const output = yield* claude(["auth", "status"]);
+        const { authMethod } = yield* decodeOutput(LoginStatus, output);
+        if (authMethod !== "claude.ai") return yield* failure(NOT_SIGNED_IN);
+      });
+
+      const call = Effect.fn("claude")(function* (model: string, prompt: string) {
+        yield* checkLogin;
+        const output = yield* claude([...CALL_ARGS, `--model=${model}`], prompt);
+        const reply = yield* decodeOutput(CallResult, output);
+        if (reply.is_error) {
+          return yield* failure(reply.result, (reply.api_error_status ?? 0) >= 500);
+        }
+        const [answeredBy = model] = Object.keys(reply.modelUsage);
+        return { text: reply.result, model: answeredBy, usage: usageOf(reply) };
+      });
+
+      return ModelProvider.of({
+        complete: ({ models: [model], prompt }) =>
+          call(model, prompt).pipe(
+            Effect.timeout(CALL_TIMEOUT),
+            Effect.catchTags({
+              PlatformError: (cause) => failure(cause),
+              TimeoutError: (cause) => failure(cause, true),
+            }),
+            semaphore.withPermit,
+          ),
+      });
+    }),
+  );
+}
+
+const NOT_SIGNED_IN = "Claude Code is not signed in with a Claude plan; run `claude` and `/login`";
+
+const failure = (cause: unknown, retryable = false) =>
+  Effect.fail(new ModelProviderError({ cause, retryable }));
+
+const decodeOutput = <T>(schema: Schema.Codec<T, string>, output: string) =>
+  Effect.catchTag(Schema.decodeEffect(schema)(output), "SchemaError", () =>
+    failure(`unexpected output of claude: ${output.slice(0, 200)}`),
+  );
+
+function usageOf({ usage }: CallResult): ModelCallUsage {
+  return {
+    inputTokens:
+      usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens,
+    outputTokens: usage.output_tokens,
+    cachedTokens: usage.cache_read_input_tokens,
+    reasoningTokens: usage.output_tokens_details?.thinking_tokens ?? 0,
+  };
+}
