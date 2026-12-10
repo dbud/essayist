@@ -40,6 +40,14 @@ export interface CheckedPass {
   readonly steps: readonly CheckedStep[];
 }
 
+/** The pass with `model` for every step, in place of the models of the pass and its steps. */
+export function withModel({ document, steps }: CheckedPass, model: string): CheckedPass {
+  return {
+    document: { ...document, models: [model] },
+    steps: steps.map((checked) => ({ ...checked, step: { ...checked.step, models: [model] } })),
+  };
+}
+
 interface TypedStep {
   readonly output: OutputType;
   readonly fields: unknown;

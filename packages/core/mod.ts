@@ -47,7 +47,7 @@ export {
   type ModelRequest,
 } from "#/model/provider.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
-export { type CheckedPass, readPass } from "#/reviews/pass/check.ts";
+export { type CheckedPass, readPass, withModel } from "#/reviews/pass/check.ts";
 export { RunDrivers, wakeStaleRuns } from "#/reviews/drivers.ts";
 export { layerLocalDrivers, layerWakeStaleRuns, LocalDrivers } from "#/reviews/drivers_local.ts";
 export { savePass } from "#/reviews/pass/save.ts";

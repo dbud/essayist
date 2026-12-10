@@ -121,9 +121,11 @@ It works on a folder with passes in `passes/*.yaml` and essays in `essays/*.md`:
 pnpm harness run <experiment> <pass> <essay> --folder <folder>
 ```
 
-This reviews the essay with the stub model and prints the marks. Give the pass and the essay by
-file name, without the extension. Runs are stored in `state/harness.sqlite` of the folder, with a
-workspace per experiment. `--folder` defaults to the current folder.
+This reviews the essay and prints the marks. Give the pass and the essay by file name, without the
+extension. The stub model answers by default; `--model sonnet` asks Claude through `claude -p`,
+within the limits of your Claude plan, and stores the answers in `answers/`. Runs are stored in
+`state/harness.sqlite` of the folder, with a workspace per experiment. `--folder` defaults to the
+current folder.
 
 `pnpm harness mcp` serves reviews as MCP tools over stdin and stdout, for a coding agent. An MCP
 client has to start `node packages/harness/run.ts mcp` directly, since pnpm prints to stdout.

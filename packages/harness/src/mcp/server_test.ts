@@ -19,7 +19,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
   it.effect("serve resumes a run left by another process", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
-      const target = { experiment: "resume", pass: "marks", essay: "drafts" };
+      const target = { experiment: "resume", pass: "marks", essay: "drafts", model: "stub" };
       const { id } = yield* startReview(target).pipe(
         Effect.provideService(RunDrivers, { wake: () => Effect.void }),
       );

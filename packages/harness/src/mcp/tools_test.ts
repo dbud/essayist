@@ -22,6 +22,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
         experiment: "tools",
         pass: "marks",
         essay: "drafts",
+        model: "stub",
       });
       expect(isError).toBe(false);
       expect(content).toMatchObject([{ type: "text", text: expect.stringContaining("completed") }]);
@@ -31,7 +32,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
   it.effect("results returns the same report again", () =>
     Effect.gen(function* () {
-      const target = { experiment: "tools", pass: "marks", essay: "drafts" };
+      const target = { experiment: "tools", pass: "marks", essay: "drafts", model: "stub" };
       const { content } = yield* callTool("run", target);
       expect((yield* callTool("results", target)).content).toEqual(content);
     }),
@@ -43,6 +44,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
         experiment: "tools",
         pass: "absent",
         essay: "drafts",
+        model: "stub",
       });
       expect(isError).toBe(true);
       expect(content).toMatchObject([
@@ -53,13 +55,18 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
   it.effect("status shows the steps of each review", () =>
     Effect.gen(function* () {
-      yield* callTool("run", { experiment: "tools", pass: "marks", essay: "drafts" });
+      yield* callTool("run", {
+        experiment: "tools",
+        pass: "marks",
+        essay: "drafts",
+        model: "stub",
+      });
       const { content } = yield* callTool("status", { experiment: "tools" });
       expect(content).toMatchObject([
         {
           type: "text",
           text: expect.stringMatching(
-            /^marks\/drafts\.md: run \S+ completed, \d+ marks?\n {2}mark completed$/,
+            /^marks\/stub\/drafts\.md: run \S+ completed, \d+ marks?\n {2}mark completed$/,
           ),
         },
       ]);
@@ -68,7 +75,12 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
   it.effect("status names the known experiments when the name is unknown", () =>
     Effect.gen(function* () {
-      yield* callTool("run", { experiment: "tools", pass: "marks", essay: "drafts" });
+      yield* callTool("run", {
+        experiment: "tools",
+        pass: "marks",
+        essay: "drafts",
+        model: "stub",
+      });
       const { isError, content } = yield* callTool("status", { experiment: "tolls" });
       expect(isError).toBe(true);
       expect(content).toMatchObject([

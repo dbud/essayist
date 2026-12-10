@@ -1,8 +1,10 @@
 import { join } from "node:path";
 
 import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
+import { ModelProvider } from "@essayist/core";
 import { Context, Effect, FileSystem, Layer } from "effect";
 
+import { layerFolder } from "./folder.ts";
 import { layerHarness } from "./services.ts";
 
 const PASS = `
@@ -54,8 +56,20 @@ export class TestRoot extends Context.Service<TestRoot, string>()(
   );
 }
 
-/** The harness services, running on a new `TestRoot`. */
+export const layerTestRoot = Layer.provideMerge(TestRoot.layer, NodeFileSystem.layer);
+
+/** Refuses every call, so that no test can reach a model. */
+const layerNoModel = Layer.succeed(ModelProvider, {
+  complete: () => Effect.die(new Error("a test called a model")),
+});
+
+/** The harness services, running on a new `TestRoot`. Only the model `stub` can be asked. */
 export const layerTest = Layer.unwrap(Effect.map(TestRoot, layerHarness)).pipe(
-  Layer.provideMerge(TestRoot.layer),
-  Layer.provideMerge(NodeFileSystem.layer),
+  Layer.provide(layerNoModel),
+  Layer.provideMerge(layerTestRoot),
+);
+
+/** The `Folder` service alone, on a new `TestRoot`. */
+export const layerTestFolder = Layer.unwrap(Effect.map(TestRoot, layerFolder)).pipe(
+  Layer.provideMerge(layerTestRoot),
 );

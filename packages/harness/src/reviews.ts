@@ -6,6 +6,7 @@ import {
   LocalDrivers,
   ReviewRuns,
   startRun,
+  withModel,
   WorkspaceId,
 } from "@essayist/core";
 import { Effect, Schema } from "effect";
@@ -23,17 +24,22 @@ export const ReviewTarget = Schema.Struct({
   essay: Schema.NonEmptyString.annotate({
     description: "File name of the essay in `essays/`, without `.md`.",
   }),
+  model: Schema.NonEmptyString.annotate({
+    description:
+      "Claude model for every step: `sonnet`, `opus`, `haiku` or a full name. `stub` places " +
+      "made-up marks without asking a model.",
+  }),
 });
 export type ReviewTarget = typeof ReviewTarget.Type;
 
 /**
- * Starts a review of an essay with a pass. The essay is stored per pass, so different passes can
- * review it at the same time. A missing file or an invalid pass fails before the experiment is
- * created.
+ * Starts a review of an essay with a pass and a model. The essay is stored per pass and model, so
+ * different ones can review it at the same time. A missing file or an invalid pass fails before the
+ * experiment is created.
  */
 export const startReview = Effect.fn("startReview")(function* (target: ReviewTarget) {
   const folder = yield* Folder;
-  const pass = yield* folder.pass(target.pass);
+  const pass = withModel(yield* folder.pass(target.pass), target.model);
   const essay = yield* folder.essay(target.essay);
   return yield* Files.use((files) => files.writeAt(essayPath(target), essay)).pipe(
     Effect.flatMap(({ file, version }) =>
@@ -55,7 +61,7 @@ export const reviewEssay = Effect.fn("reviewEssay")(function* (target: ReviewTar
   return yield* loadReview(id).pipe(inExperiment(target.experiment));
 });
 
-/** The latest review of an essay with a pass. */
+/** The latest review of an essay with a pass and a model. */
 export const latestReview = Effect.fn("latestReview")(function* (target: ReviewTarget) {
   const experiment = yield* findExperiment(target.experiment);
   return yield* Effect.gen(function* () {
@@ -67,7 +73,7 @@ export const latestReview = Effect.fn("latestReview")(function* (target: ReviewT
     Effect.catchTag(["FileMissingError", "NoSuchElementError"], () =>
       Effect.fail(
         new CommandError({
-          message: `no review of "${target.essay}" with "${target.pass}" in "${target.experiment}"`,
+          message: `no review at ${essayPath(target)} in "${target.experiment}"`,
         }),
       ),
     ),
@@ -75,7 +81,7 @@ export const latestReview = Effect.fn("latestReview")(function* (target: ReviewT
   );
 });
 
-const essayPath = ({ pass, essay }: ReviewTarget) => `${pass}/${essay}.md`;
+const essayPath = ({ pass, model, essay }: ReviewTarget) => `${pass}/${model}/${essay}.md`;
 
 /** The reviews of an experiment with their progress, newest first. */
 export const listReviews = Effect.fn("listReviews")(function* (experiment: string) {

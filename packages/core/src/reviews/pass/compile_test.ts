@@ -9,17 +9,19 @@ import { summaryOutput } from "#/reviews/outputs/summary.ts";
 import { reviewSteps } from "#/reviews/pipeline/steps.ts";
 import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 
-import { checkPass } from "./check.ts";
+import { checkPass, withModel } from "./check.ts";
 import { compilePass } from "./compile.ts";
 import { parsePass } from "./document.ts";
 
-const compile = (yaml: string) => {
+const check = (yaml: string) => {
   const parsed = parsePass(yaml);
   assert(Result.isSuccess(parsed), Result.isFailure(parsed) ? parsed.failure.message : "");
   const checked = checkPass(parsed.success);
   assert(Result.isSuccess(checked), Result.isFailure(checked) ? checked.failure.message : "");
-  return compilePass(checked.success);
+  return checked.success;
 };
+
+const compile = (yaml: string) => compilePass(check(yaml));
 
 const PASS = `
 name: Essay review
@@ -156,5 +158,27 @@ steps:
   assertEquals(
     graph.nodes.map(({ id }) => id),
     ["essay", "marks.call", "marks.commit", "marks", "summary"],
+  );
+});
+
+test("withModel -- asks a single model in every step", () => {
+  const pass = check(`
+name: Review
+models: [m/a, m/b]
+result: summary
+steps:
+  analyze:
+    prompt: "Read it. {{essay}}"
+    output: text
+    models: [m/c]
+  summary:
+    prompt: "Summarize {{analyze}}"
+    output: summary
+`);
+  const { graph } = compilePass(withModel(pass, "m/d"));
+  const models = graph.nodes.map(({ config }) => (config as { models?: string[] }).models);
+  assertEquals(
+    models.filter((names) => names !== undefined),
+    [["m/d"], ["m/d"]],
   );
 });

@@ -1,13 +1,14 @@
 import { join } from "node:path";
 
 import { expect, layer } from "@effect/vitest";
-import { ReviewRuns, RunDrivers } from "@essayist/core";
-import { Effect, FileSystem } from "effect";
+import { ModelProvider, type ModelRequest, ReviewRuns, RunDrivers } from "@essayist/core";
+import { Effect, FileSystem, Option } from "effect";
 import { TestClock } from "effect/testing";
 
 import { inExperiment, listExperiments } from "./experiments.ts";
 import { latestReview, reviewEssay, startReview } from "./reviews.ts";
-import { layerTest, TestRoot } from "./testing.ts";
+import { layerHarness } from "./services.ts";
+import { layerTest, layerTestRoot, TestRoot } from "./testing.ts";
 
 const write = (path: string, text: string) =>
   Effect.gen(function* () {
@@ -16,7 +17,7 @@ const write = (path: string, text: string) =>
   });
 
 const start = (experiment: string, pass: string, essay = "drafts") =>
-  startReview({ experiment, pass, essay });
+  startReview({ experiment, pass, essay, model: "stub" });
 
 /** Starts reviews without driving them, so they stay running. */
 const undriven = Effect.provideService(RunDrivers, { wake: () => Effect.void });
@@ -74,6 +75,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
         experiment: "review",
         pass: "marks",
         essay: "drafts",
+        model: "stub",
       });
       expect(run.status).toBe("completed");
       expect(report.steps.map(({ id, state }) => [id, state])).toEqual([["mark", "completed"]]);
@@ -83,7 +85,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
   it.effect("latestReview finds the newest run of an essay with a pass", () =>
     Effect.gen(function* () {
-      const target = { experiment: "latest", pass: "marks", essay: "drafts" };
+      const target = { experiment: "latest", pass: "marks", essay: "drafts", model: "stub" };
       yield* reviewEssay(target);
       yield* TestClock.adjust("1 second");
       const second = yield* reviewEssay(target);
@@ -95,10 +97,37 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
   it.effect("latestReview fails for a pass without a review", () =>
     Effect.gen(function* () {
-      const target = { experiment: "latest", pass: "marks", essay: "drafts" };
+      const target = { experiment: "latest", pass: "marks", essay: "drafts", model: "stub" };
       yield* reviewEssay(target);
       const error = yield* Effect.flip(latestReview({ ...target, pass: "first" }));
-      expect(error.message).toBe('no review of "drafts" with "first" in "latest"');
+      expect(error.message).toBe('no review at first/stub/drafts.md in "latest"');
+    }),
+  );
+});
+
+layer(layerTestRoot, { buildPerTest: true })((it) => {
+  it.effect("a review asks the chosen model, and a repeated one uses the stored answers", () =>
+    Effect.gen(function* () {
+      const requests: ModelRequest[] = [];
+      const complete = (request: ModelRequest) =>
+        Effect.sync(() => {
+          requests.push(request);
+          return { model: "claude-opus-5-5", text: '{"summary":"Solid draft."}' };
+        });
+
+      yield* Effect.gen(function* () {
+        const target = { pass: "first", essay: "drafts", model: "opus" };
+        const { run } = yield* reviewEssay({ ...target, experiment: "one" });
+        expect(Option.getOrThrow(run.result).data).toEqual({ summary: "Solid draft." });
+        const { report } = yield* reviewEssay({ ...target, experiment: "two" });
+        expect(report.totals.modelCalls).toBe(1);
+      }).pipe(
+        Effect.provide(layerHarness(yield* TestRoot)),
+        Effect.provideService(ModelProvider, { complete }),
+      );
+
+      expect(requests.map(({ models }) => models)).toEqual([["opus"]]);
+      expect(requests[0].prompt).toContain("Every draft begins as an excuse.");
     }),
   );
 });

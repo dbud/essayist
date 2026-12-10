@@ -5,7 +5,7 @@ import { ModelProvider, ModelProviderError, type ModelReply } from "@essayist/co
 import { Effect, FileSystem, Layer } from "effect";
 
 import { answerId, layerStoredAnswers } from "./answers.ts";
-import { layerTest, TestRoot } from "./testing.ts";
+import { layerTestFolder, TestRoot } from "./testing.ts";
 
 const REPLY: ModelReply = {
   model: "claude-opus-5-5",
@@ -30,7 +30,7 @@ const answerPath = Effect.map(TestRoot, (root) =>
   join(root, "answers", `${answerId("opus", PROMPT)}.yaml`),
 );
 
-layer(layerTest, { buildPerTest: true })((it) => {
+layer(layerTestFolder, { buildPerTest: true })((it) => {
   it.effect("a repeated prompt gets the stored reply, exactly as it was", () =>
     Effect.gen(function* () {
       expect(yield* ask()).toEqual(REPLY);
