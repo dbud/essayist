@@ -29,22 +29,25 @@ export { jsonLogLayer } from "#/log.ts";
 export { layerMarksD1 } from "#/marks/marks_d1.ts";
 export { type MarkInput, Marks } from "#/marks/service.ts";
 export { Mark, MarkTextNotFoundError } from "#/marks/types.ts";
-export type {
-  MarkAnchor,
-  MarkStatus,
-  ResolvedMark,
-  ResolveInput,
-  ResolveOptions,
+export {
+  type MarkAnchor,
+  type MarkStatus,
+  type ResolvedMark,
+  type ResolveInput,
+  resolveMarks,
+  type ResolveOptions,
 } from "#/marks/resolver.ts";
-export { resolveMarks } from "#/marks/resolver.ts";
-export type { ModelCallRecord } from "#/model/service.ts";
-export { ModelClient, StructuredParseError } from "#/model/service.ts";
+export { type ModelCallRecord, ModelClient, StructuredParseError } from "#/model/service.ts";
 export { layerOpenRouter } from "#/model/openrouter.ts";
-export type { ModelReply, ModelRequest } from "#/model/provider.ts";
-export { ModelCallUsage, ModelProvider, ModelProviderError } from "#/model/provider.ts";
+export {
+  ModelCallUsage,
+  ModelProvider,
+  ModelProviderError,
+  type ModelReply,
+  type ModelRequest,
+} from "#/model/provider.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
-export type { CheckedPass } from "#/reviews/pass/check.ts";
-export { readPass } from "#/reviews/pass/check.ts";
+export { type CheckedPass, readPass } from "#/reviews/pass/check.ts";
 export { RunDrivers, wakeStaleRuns } from "#/reviews/drivers.ts";
 export { layerLocalDrivers, layerWakeStaleRuns, LocalDrivers } from "#/reviews/drivers_local.ts";
 export { savePass } from "#/reviews/pass/save.ts";
@@ -55,8 +58,7 @@ export type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
 export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/pipeline/runner.ts";
 export { driveReviewRun, type DriveServices } from "#/reviews/pipeline/drive.ts";
 export { DEFAULT_REVIEW_PACING, ReviewPacing } from "#/reviews/pipeline/pacing.ts";
-export type { ProgressFeed } from "#/reviews/progress.ts";
-export { feedTraceEvent, ReviewProgress } from "#/reviews/progress.ts";
+export { feedTraceEvent, type ProgressFeed, ReviewProgress } from "#/reviews/progress.ts";
 export { loadProgressFeed } from "#/reviews/progress_feed.ts";
 export { loadRunReport, type RunReport, type StepReport } from "#/reviews/report.ts";
 export { layerReviewRunsD1 } from "#/reviews/runs_d1.ts";
