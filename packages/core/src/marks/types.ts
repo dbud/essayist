@@ -18,12 +18,8 @@ export class Mark extends Model.Class<Mark>("Mark")({
   length: Schema.Int,
 }) {}
 
-/** The text of a mark does not appear in the version it was to be placed on. */
-export class MarkTextNotFoundError extends Schema.TaggedError<MarkTextNotFoundError>()(
-  "MarkTextNotFoundError",
-  { selectedText: Schema.String },
-) {
-  override get message() {
-    return "selected text not found";
-  }
-}
+/** Where a mark sits in a version: its text, its place, and the words around it. */
+export type MarkAnchor = Pick<
+  Mark,
+  "selectedText" | "beforeContext" | "afterContext" | "offset" | "length"
+>;

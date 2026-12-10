@@ -1,33 +1,21 @@
-/** Review marks as an Effect service, scoped to the current workspace. */
+/** Review marks as an Effect service. Reads are scoped to the current workspace. */
 
 import { Context, type Effect } from "effect";
 
-import type { FileMissingError } from "#/files/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
-import type { Mark, MarkTextNotFoundError } from "./types.ts";
+import type { Mark, MarkAnchor } from "./types.ts";
 
-export interface MarkInput {
-  fileId: string;
-  versionId: string;
-  runId: string;
-  selectedText: string;
-  comment: string;
-  label: string;
-  /** The line to search near, when the text appears more than once. */
-  lineHint?: number;
-  contextSpan?: number;
+export interface MarkInput extends MarkAnchor {
+  readonly runId: string;
+  readonly label: string;
+  readonly comment: string;
 }
 
 export interface Interface {
-  /**
-   * Place a mark: find the text in the version, capture the context around it, and store it.
-   * Placing the same mark again in a run returns the stored one, so a resumed run adds no
-   * duplicates.
-   */
-  mark(
-    input: MarkInput,
-  ): Effect.Effect<Mark, FileMissingError | MarkTextNotFoundError, WorkspaceId>;
+  /** Store a mark of a run. Saving the same mark again returns the stored one, so a resumed run
+   * adds no duplicates. */
+  save(input: MarkInput): Effect.Effect<Mark>;
   /** The marks of a run, oldest first. */
   ofRun(runId: string): Effect.Effect<ReadonlyArray<Mark>, never, WorkspaceId>;
 }

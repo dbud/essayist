@@ -28,9 +28,8 @@ export { randomId } from "#/ids.ts";
 export { jsonLogLayer } from "#/log.ts";
 export { layerMarksD1 } from "#/marks/marks_d1.ts";
 export { type MarkInput, Marks } from "#/marks/service.ts";
-export { Mark, MarkTextNotFoundError } from "#/marks/types.ts";
+export { Mark, type MarkAnchor } from "#/marks/types.ts";
 export {
-  type MarkAnchor,
   type MarkStatus,
   type ResolvedMark,
   type ResolveInput,

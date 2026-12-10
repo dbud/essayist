@@ -35,7 +35,7 @@ export const layerCoreD1: Layer.Layer<CoreServices, never, D1Client.D1Client | S
   Layer.mergeAll(
     layerAuthD1,
     layerFilesD1,
-    Layer.provide(layerMarksD1, layerFilesD1),
+    layerMarksD1,
     layerReviewConfigD1,
     layerReviewRunsD1,
     layerTraceEventsD1,

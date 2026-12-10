@@ -1,14 +1,16 @@
 // The demo essay and its seed: the essay with a review of it, under the WorkspaceId of the caller.
 
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 
 import { DEFAULT_REVIEW_PASS_ID } from "./config/defaults.ts";
 import { ReviewConfig } from "./config/service.ts";
 import { Files } from "./files/service.ts";
 import type { FileExistsError, FilePathError, FileTooLargeError } from "./files/types.ts";
+import { anchorText } from "./marks/anchor.ts";
 import { Marks } from "./marks/service.ts";
 import { ReviewRuns } from "./reviews/service.ts";
 import { NOTHING_TO_RUN } from "./reviews/types.ts";
+import { TokenizedText } from "./text/tokenized.ts";
 import type { WorkspaceId } from "./workspace/WorkspaceId.ts";
 
 /** The demo essay content, keyed by workspace path. Paragraphs are
@@ -112,15 +114,13 @@ export function seedDemoFiles(): Effect.Effect<
       }),
     );
     const marks = yield* Marks;
-    for (const mark of demoMarks) {
-      yield* Effect.orDie(
-        marks.mark({
-          ...mark,
-          fileId: file.id,
-          versionId: version.id,
-          runId: run.id,
-        }),
+    const text = new TokenizedText(demoFiles["essay.md"]);
+    for (const { label, comment, selectedText } of demoMarks) {
+      const anchor = Option.getOrThrowWith(
+        anchorText(text, { selectedText }),
+        () => new Error(`demo mark not found in the essay: ${selectedText}`),
       );
+      yield* marks.save({ ...anchor, runId: run.id, label, comment });
     }
     yield* Effect.orDie(
       runs.completeRun(run.id, {

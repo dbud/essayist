@@ -262,13 +262,15 @@ test("ReviewRuns.deleteRun -- deletes the run with its trace and marks", async (
   await runInWorkspace(() =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
-      const { file, version, run } = yield* reviewedFile();
+      const { run } = yield* reviewedFile();
       yield* Marks.use((marks) =>
-        marks.mark({
-          fileId: file.id,
-          versionId: version.id,
+        marks.save({
           runId: run.id,
           selectedText: "hello",
+          offset: 0,
+          length: 5,
+          beforeContext: "",
+          afterContext: " world",
           comment: "a note",
           label: "grammar",
         }),

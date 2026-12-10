@@ -12,3 +12,15 @@ export function numberLines(
     .map((line, index) => `${String(from + index).padStart(6)}: ${line}`)
     .join("\n");
 }
+
+/** The offset of the start of `line`, counted from 1. A line past the end gives the offset of the
+ * last line. */
+export function lineToOffset(text: string, line: number): number {
+  let offset = 0;
+  for (let current = 1; current < line; current++) {
+    const newline = text.indexOf("\n", offset);
+    if (newline === -1) break;
+    offset = newline + 1;
+  }
+  return offset;
+}

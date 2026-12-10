@@ -1,13 +1,15 @@
-import { Array as Arr, Effect, Result, Schema } from "effect";
+import { Array as Arr, Effect, Option, Result, Schema } from "effect";
 
 import { Files } from "#/files/service.ts";
 import type { FileMissingError } from "#/files/types.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { skip, step } from "#/flow/step.ts";
+import { anchorText } from "#/marks/anchor.ts";
 import { Marks } from "#/marks/service.ts";
 import { constant } from "#/reviews/bindings.ts";
 import { ReviewPin } from "#/reviews/pin.ts";
 import { numberLines } from "#/text/lines.ts";
+import { TokenizedText } from "#/text/tokenized.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { outputType } from "./types.ts";
@@ -93,30 +95,24 @@ export function placeMarks(
 ): Effect.Effect<MarkOutcomes, FileMissingError, Files | Marks | ReviewPin | WorkspaceId> {
   return Effect.gen(function* () {
     const marks = yield* Marks;
-    const pin = yield* ReviewPin;
-    const readVersion = yield* Effect.cached(
-      Files.use((files) => files.read(pin.fileId, pin.versionId)),
-    );
+    const { runId, fileId, versionId } = yield* ReviewPin;
+    const { content } = yield* Files.use((files) => files.read(fileId, versionId));
+    const text = new TokenizedText(content);
 
-    const place = (proposal: MarkProposal) =>
-      marks.mark({ ...pin, ...proposal }).pipe(
-        Effect.map((mark): Outcome => Result.succeed({ ...proposal, markId: mark.id })),
-        Effect.catchTag("MarkTextNotFoundError", (error) => {
-          const rejected: RejectedMark = { ...proposal, reason: error.message };
-          if (proposal.lineHint === undefined) {
-            return Effect.succeed<Outcome>(Result.fail(rejected));
-          }
-          return contextAround(readVersion, proposal.lineHint).pipe(
-            Effect.map((context): Outcome => Result.fail({ ...rejected, context })),
-          );
-        }),
-      );
+    const place = (proposal: MarkProposal): Effect.Effect<Outcome> => {
+      if (!labels.includes(proposal.label)) {
+        return Effect.succeed(Result.fail(labelNotAllowed(proposal, labels)));
+      }
+      return Option.match(anchorText(text, proposal), {
+        onNone: () => Effect.succeed(Result.fail(textNotFound(proposal, content))),
+        onSome: (anchor) =>
+          marks
+            .save({ ...anchor, runId, label: proposal.label, comment: proposal.comment })
+            .pipe(Effect.map((mark) => Result.succeed({ ...proposal, markId: mark.id }))),
+      });
+    };
 
-    const outcomes = yield* Effect.forEach(proposals, (proposal) =>
-      labels.includes(proposal.label)
-        ? place(proposal)
-        : Effect.succeed<Outcome>(Result.fail(labelNotAllowed(proposal, labels))),
-    );
+    const outcomes = yield* Effect.forEach(proposals, place);
     const [placed, rejected] = Arr.partition(outcomes, (outcome) => outcome);
     return { placed, rejected };
   });
@@ -127,16 +123,14 @@ function labelNotAllowed(proposal: MarkProposal, labels: readonly string[]): Rej
   return { ...proposal, reason };
 }
 
-/** Numbered lines of the version around `line`. */
-function contextAround<E, R>(
-  readVersion: Effect.Effect<{ readonly content: string }, E, R>,
-  line: number,
-): Effect.Effect<string, E, R> {
-  return readVersion.pipe(
-    Effect.map(({ content }) =>
-      numberLines(content, { from: line - CONTEXT_LINES, to: line + CONTEXT_LINES }),
-    ),
-  );
+/** The rejection of a text that is not in the version, with the numbered lines around the hint
+ * when there is one. */
+function textNotFound(proposal: MarkProposal, content: string): RejectedMark {
+  const rejected = { ...proposal, reason: "selected text not found" };
+  const { lineHint } = proposal;
+  if (lineHint === undefined) return rejected;
+  const range = { from: lineHint - CONTEXT_LINES, to: lineHint + CONTEXT_LINES };
+  return { ...rejected, context: numberLines(content, range) };
 }
 
 /** Places the proposed marks of its input and writes the placed and the rejected ones, even when

@@ -2,7 +2,7 @@ import { computeDiff, type DiffHunk } from "#/text/diff.ts";
 import { TokenizedText, wordTokens } from "#/text/tokenized.ts";
 
 import { trimContextSeparators, wordEdges } from "./context.ts";
-import type { Mark } from "./types.ts";
+import type { MarkAnchor } from "./types.ts";
 
 /** Default fuzzy threshold for matching context (Phase 2). */
 export const DEFAULT_CONTEXT_FUZZY_THRESHOLD = 0.8;
@@ -12,12 +12,6 @@ export const DEFAULT_SEARCH_RADIUS_MULTIPLIER = 2;
 
 /** Minimum search radius, in tokens (words). */
 export const DEFAULT_MIN_SEARCH_RADIUS = 60;
-
-/** The fields the resolver reads to anchor a mark to a span; it copies every other field as is. */
-export type MarkAnchor = Pick<
-  Mark,
-  "selectedText" | "beforeContext" | "afterContext" | "offset" | "length"
->;
 
 /** A resolved mark sits on its text in the new content; a stale one lost its text. */
 export type MarkStatus = "resolved" | "stale";
