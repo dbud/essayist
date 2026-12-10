@@ -15,6 +15,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { id } = yield* startEssayReview(yield* Folder, {
+        experiment: "resume",
         pass: "marks",
         essay: "drafts",
       }).pipe(Effect.provideService(RunDrivers, { wake: () => Effect.void }));

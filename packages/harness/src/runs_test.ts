@@ -4,7 +4,7 @@ import { expect, layer } from "@effect/vitest";
 import { ReviewRuns, RunDrivers } from "@essayist/core";
 import { Effect, FileSystem } from "effect";
 
-import { inExperiment } from "./experiments.ts";
+import { inExperiment, listExperiments } from "./experiments.ts";
 import { reviewEssay, startEssayReview } from "./runs.ts";
 import { Folder, layerTest } from "./testing.ts";
 
@@ -14,28 +14,26 @@ const write = (path: string, text: string) =>
     yield* fs.writeFileString(join(yield* Folder, path), text);
   });
 
-const review = (pass: string, essay = "drafts") =>
-  Effect.flatMap(Folder, (root) => startEssayReview(root, { pass, essay }));
+const start = (experiment: string, pass: string, essay = "drafts") =>
+  Effect.flatMap(Folder, (root) => startEssayReview(root, { experiment, pass, essay }));
 
 /** Starts reviews without driving them, so they stay running. */
 const undriven = Effect.provideService(RunDrivers, { wake: () => Effect.void });
 
-const listRuns = ReviewRuns.use((runs) => runs.listRuns());
-
 layer(layerTest, { buildPerTest: true })((it) => {
   it.effect("different passes run on an essay at the same time", () =>
     Effect.gen(function* () {
-      yield* review("first");
-      yield* review("second");
-      const again = yield* Effect.flip(review("first"));
+      yield* start("compare", "first");
+      yield* start("compare", "second");
+      const again = yield* Effect.flip(start("compare", "first"));
       expect(again._tag).toBe("ReviewRunActiveError");
-    }).pipe(undriven, inExperiment("compare")),
+    }).pipe(undriven),
   );
 
   it.effect("an essay gets a new version only when its text changes", () =>
     Effect.gen(function* () {
-      const completed = Effect.tap(review("first"), ({ id }) =>
-        ReviewRuns.use((runs) => runs.completeRun(id)),
+      const completed = Effect.tap(start("versions", "first"), ({ id }) =>
+        ReviewRuns.use((runs) => runs.completeRun(id)).pipe(inExperiment("versions")),
       );
       const first = yield* completed;
       const unchanged = yield* completed;
@@ -45,35 +43,39 @@ layer(layerTest, { buildPerTest: true })((it) => {
       expect(unchanged.versionId).toBe(first.versionId);
       expect(edited.versionId).not.toBe(first.versionId);
       expect(edited.fileId).toBe(first.fileId);
-    }).pipe(undriven, inExperiment("versions")),
+    }).pipe(undriven),
   );
 
   it.effect("experiments keep their runs apart", () =>
     Effect.gen(function* () {
-      const started = yield* review("first").pipe(inExperiment("one"));
-      yield* review("first").pipe(inExperiment("two"));
+      const started = yield* start("one", "first");
+      yield* start("two", "first");
 
-      const runs = yield* listRuns.pipe(inExperiment("one"));
+      const runs = yield* ReviewRuns.use((store) => store.listRuns()).pipe(inExperiment("one"));
       expect(runs.map(({ id }) => id)).toEqual([started.id]);
     }).pipe(undriven),
   );
 
-  it.effect("an invalid pass or a missing file starts no run", () =>
+  it.effect("an invalid pass or a missing file creates no experiment", () =>
     Effect.gen(function* () {
       yield* write("passes/broken.yaml", "name: Broken");
-      const invalid = yield* Effect.flip(review("broken"));
-      const missing = yield* Effect.flip(review("first", "absent"));
+      const invalid = yield* Effect.flip(start("errors", "broken"));
+      const missing = yield* Effect.flip(start("errors", "first", "absent"));
       expect(invalid._tag).toBe("PassInvalidError");
       expect(missing._tag).toBe("PlatformError");
-      expect(yield* listRuns).toEqual([]);
-    }).pipe(inExperiment("errors")),
+      expect(yield* listExperiments).toEqual([]);
+    }),
   );
 
   it.effect("a review runs to the end", () =>
     Effect.gen(function* () {
-      const { run, marks } = yield* reviewEssay(yield* Folder, { pass: "marks", essay: "drafts" });
+      const { run, marks } = yield* reviewEssay(yield* Folder, {
+        experiment: "review",
+        pass: "marks",
+        essay: "drafts",
+      });
       expect(run.status).toBe("completed");
       expect(marks.length).toBeGreaterThan(0);
-    }).pipe(inExperiment("review")),
+    }),
   );
 });

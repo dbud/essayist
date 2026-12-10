@@ -2,7 +2,6 @@ import { CommandError } from "@essayist/cli";
 import { Effect, type FileSystem, Layer, Schema } from "effect";
 import { McpServer, Tool, Toolkit } from "effect/ai";
 
-import { inExperiment } from "./experiments.ts";
 import { formatRun } from "./report.ts";
 import { reviewEssay } from "./runs.ts";
 import type { HarnessServices } from "./services.ts";
@@ -34,9 +33,8 @@ export function layerTools(
     Effect.gen(function* () {
       const services = yield* Effect.context<FileSystem.FileSystem | HarnessServices>();
       return {
-        run: ({ experiment, ...target }) =>
+        run: (target) =>
           reviewEssay(root, target).pipe(
-            inExperiment(experiment),
             Effect.map(({ run, marks }) => formatRun(run, marks)),
             Effect.mapError(({ message }) => new CommandError({ message })),
             Effect.provide(services),
