@@ -13,9 +13,10 @@ import {
   ReviewPacing,
   type RunDrivers,
   seedDefaultConfig,
+  wakeStaleRuns,
 } from "@essayist/core";
 import { layerSqliteAt } from "@essayist/core/sqlite";
-import { Effect, FileSystem, Layer, type PlatformError } from "effect";
+import { Duration, Effect, FileSystem, Layer, type PlatformError, Schedule } from "effect";
 
 export type HarnessServices = CoreServices | LocalDrivers | ModelClient | ReviewPacing | RunDrivers;
 
@@ -47,3 +48,11 @@ export function layerHarness(
   );
   return Layer.provideMerge(layerLocalDrivers, services);
 }
+
+/** Resumes interrupted runs, soon after the lease of their last driver expires. */
+export const layerResume: Layer.Layer<never, never, HarnessServices> = wakeStaleRuns.pipe(
+  Effect.catchCause((cause) => Effect.logError("waking stale review runs failed", { cause })),
+  Effect.repeat(Schedule.spaced(Duration.seconds(15))),
+  Effect.forkScoped,
+  Layer.effectDiscard,
+);
