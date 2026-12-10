@@ -79,12 +79,15 @@ export function layerSqliteAt(path: string): Layer.Layer<D1Client.D1Client | Sql
   );
 }
 
+const BUSY_TIMEOUT_MS = 5_000;
+
 /**
  * Opens the database at `path`, a file or `":memory:"`, and applies its missing migrations. Each
- * runs in a transaction and is recorded in `d1_migrations`, in the same layout as wrangler.
+ * runs in a transaction and is recorded in `d1_migrations`, in the same layout as wrangler. Queries
+ * wait while another process writes.
  */
 export function openSqlite(path: string): DatabaseSync {
-  const db = new DatabaseSync(path);
+  const db = new DatabaseSync(path, { timeout: BUSY_TIMEOUT_MS });
   db.exec(`CREATE TABLE IF NOT EXISTS d1_migrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT UNIQUE,

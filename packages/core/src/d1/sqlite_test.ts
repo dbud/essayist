@@ -20,3 +20,9 @@ test("openSqlite applies each migration to a file database once", () => {
     rmSync(dir, { recursive: true });
   }
 });
+
+test("openSqlite waits for a database locked by another process", () => {
+  const db = openSqlite(":memory:");
+  expect(db.prepare("PRAGMA busy_timeout").get()).toEqual({ timeout: 5_000 });
+  db.close();
+});
