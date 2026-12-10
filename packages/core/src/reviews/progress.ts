@@ -22,7 +22,7 @@ const UNIT_STATES = [
 ] as const satisfies readonly ("pending" | "running" | NodeRun["status"])[];
 
 const UnitState = Schema.Literals(UNIT_STATES);
-type UnitState = typeof UnitState.Type;
+export type UnitState = typeof UnitState.Type;
 
 export const ReviewProgress = Schema.Struct({
   units: Schema.Array(Schema.Struct({ id: Schema.String, state: UnitState })),

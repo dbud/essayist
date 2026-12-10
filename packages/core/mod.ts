@@ -58,6 +58,7 @@ export { DEFAULT_REVIEW_PACING, ReviewPacing } from "#/reviews/pipeline/pacing.t
 export type { ProgressFeed } from "#/reviews/progress.ts";
 export { feedTraceEvent, ReviewProgress } from "#/reviews/progress.ts";
 export { loadProgressFeed } from "#/reviews/progress_feed.ts";
+export { loadRunReport, type RunReport, type StepReport } from "#/reviews/report.ts";
 export { layerReviewRunsD1 } from "#/reviews/runs_d1.ts";
 export { ReviewRunActiveError, ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
 export type { TraceEvent } from "#/reviews/trace/types.ts";
