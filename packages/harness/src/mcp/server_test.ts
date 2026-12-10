@@ -3,10 +3,11 @@ import { DEFAULT_REVIEW_PACING, LocalDrivers, ReviewRuns, RunDrivers } from "@es
 import { Effect, Stdio, Stream } from "effect";
 import { TestClock } from "effect/testing";
 
-import { inExperiment } from "./experiments.ts";
-import { startReview } from "./reviews.ts";
+import { inExperiment } from "#/experiments.ts";
+import { startReview } from "#/reviews.ts";
+import { layerTest } from "#/testing.ts";
+
 import { serve } from "./server.ts";
-import { layerTest } from "./testing.ts";
 
 const { staleMs } = DEFAULT_REVIEW_PACING;
 

@@ -2,7 +2,8 @@ import { expect, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { McpProtocol, McpTest } from "effect/ai";
 
-import { layerTest } from "./testing.ts";
+import { layerTest } from "#/testing.ts";
+
 import { layerTools } from "./tools.ts";
 
 /** Calls a tool as an MCP client. */

@@ -2,9 +2,9 @@ import { CommandError } from "@essayist/cli";
 import { Effect, Layer, Schema } from "effect";
 import { McpServer, Tool, Toolkit } from "effect/ai";
 
-import { formatProgress, formatReview } from "./format.ts";
-import { listReviews, reviewEssay, ReviewTarget } from "./reviews.ts";
-import type { HarnessServices } from "./services.ts";
+import { formatProgress, formatReview } from "#/format.ts";
+import { listReviews, reviewEssay, ReviewTarget } from "#/reviews.ts";
+import type { HarnessServices } from "#/services.ts";
 
 const Run = Tool.make("run", {
   description: "Reviews an essay with a pass, and returns the marks and the result of the review.",

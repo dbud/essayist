@@ -3,8 +3,9 @@ import { setFailed } from "@essayist/cli";
 import { Console, Effect } from "effect";
 
 import { formatReview } from "#/format.ts";
-import { type HarnessGlobals, runHarness } from "#/harness.ts";
 import { reviewEssay } from "#/reviews.ts";
+
+import { type HarnessGlobals, runHarness } from "./harness.ts";
 
 export const run = new Command<HarnessGlobals>()
   .description("Review an essay with a pass, in the workspace of an experiment.")

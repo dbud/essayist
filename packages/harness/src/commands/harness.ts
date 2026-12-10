@@ -1,7 +1,7 @@
 import { runCommand } from "@essayist/cli";
 import { Effect, Logger, References } from "effect";
 
-import { type HarnessServices, layerHarness } from "./services.ts";
+import { type HarnessServices, layerHarness } from "#/services.ts";
 
 /** Options shared by all commands, declared on the root command. */
 export type HarnessGlobals = {
