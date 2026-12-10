@@ -21,7 +21,10 @@ pnpm build          # vite build of the worker package
 Per-package form: `pnpm -C packages/core <script>` and `pnpm -C packages/worker <script>`. Scripts
 on core: check, fmt, lint, test. Scripts on dbctl: check, fmt, dbctl, lint. Scripts on harness:
 check, fmt, harness, lint, test. Scripts on cli: check, fmt, lint. Scripts on worker: build, check,
-deploy, dev, favicon, favicon:check, preview, typegen, fmt, lint.
+deploy, dev, favicon, favicon:check, preview, typegen, fmt, lint, test, test:do.
+
+`pnpm test` leaves out the Durable Object tests of the worker, which run inside workerd with `pnpm
+-C packages/worker test:do`. CI runs both.
 
 pnpm-workspace.yaml lists `packages/*`, carries the catalog (shared version ranges for effect,
 typescript, oxlint, oxfmt, vitest, vite) and the pnpm build-script allowances the worker package

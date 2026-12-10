@@ -14,7 +14,12 @@ export default defineConfig(async () => {
       cloudflareTest({
         main: "./tests/worker.ts",
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        miniflare: {
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            SENTRY_DSN: "https://key@sentry.invalid/1",
+          },
+        },
       }),
     ],
     test: {

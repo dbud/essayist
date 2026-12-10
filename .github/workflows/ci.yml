@@ -31,11 +31,14 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Check core and worker
+      - name: Check
         run: pnpm check
 
-      - name: Test core
+      - name: Test
         run: pnpm test
+
+      - name: Test Durable Objects
+        run: pnpm -C packages/worker test:do
 
       - name: Build worker
         run: pnpm build
