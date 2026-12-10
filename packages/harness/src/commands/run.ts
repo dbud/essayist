@@ -19,6 +19,6 @@ export const run = new Command<HarnessGlobals>()
       const marks = yield* Marks.use((store) => store.ofRun(id));
       yield* Console.log(formatRun(settled, marks));
       if (settled.status === "failed") yield* setFailed;
-    });
-    return runHarness(folder, inExperiment(experiment, review));
+    }).pipe(inExperiment(experiment));
+    return runHarness(folder, review);
   });

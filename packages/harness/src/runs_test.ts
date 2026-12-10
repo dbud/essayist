@@ -1,15 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
-import { LocalDrivers, Marks, ReviewRuns, RunDrivers, type WorkspaceId } from "@essayist/core";
-import { Effect, type FileSystem } from "effect";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { expect, layer } from "@effect/vitest";
+import { LocalDrivers, Marks, ReviewRuns, RunDrivers } from "@essayist/core";
+import { Context, Effect, FileSystem, Layer } from "effect";
 
 import { inExperiment } from "./experiments.ts";
 import { reviewEssay } from "./runs.ts";
-import { type HarnessServices, layerHarness } from "./services.ts";
+import { layerHarness } from "./services.ts";
 
 const PASS = `
 name: Summary
@@ -34,105 +32,104 @@ steps:
     labels: [grammar]
 `;
 
-let root: string;
+const FILES = {
+  "passes/first.yaml": PASS,
+  "passes/second.yaml": PASS,
+  "passes/marks.yaml": MARKS_PASS,
+  "essays/drafts.md": "Every draft begins as an excuse.",
+};
 
-const write = (path: string, text: string) => writeFileSync(join(root, path), text);
-
-beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "harness-"));
-  mkdirSync(join(root, "passes"));
-  mkdirSync(join(root, "essays"));
-  write("passes/first.yaml", PASS);
-  write("passes/second.yaml", PASS);
-  write("passes/marks.yaml", MARKS_PASS);
-  write("essays/drafts.md", "Every draft begins as an excuse.");
-});
-
-afterEach(() => rmSync(root, { recursive: true }));
-
-const run = <A, E>(
-  experiment: string,
-  program: Effect.Effect<A, E, FileSystem.FileSystem | HarnessServices | WorkspaceId>,
-) =>
-  inExperiment(experiment, program).pipe(
-    Effect.provide(layerHarness(root)),
-    Effect.provide(NodeFileSystem.layer),
-    Effect.runPromise,
+/** Path of a temporary folder with `FILES`, removed after the test. */
+class Folder extends Context.Service<Folder, string>()("@essayist/harness/test/Folder") {
+  static readonly layer = Layer.effect(
+    Folder,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "harness-" });
+      yield* fs.makeDirectory(join(root, "passes"));
+      yield* fs.makeDirectory(join(root, "essays"));
+      for (const [path, text] of Object.entries(FILES)) {
+        yield* fs.writeFileString(join(root, path), text);
+      }
+      return root;
+    }),
   );
+}
+
+const layerTest = Layer.unwrap(Effect.map(Folder, layerHarness)).pipe(
+  Layer.provideMerge(Folder.layer),
+  Layer.provideMerge(NodeFileSystem.layer),
+);
+
+const write = (path: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.writeFileString(join(yield* Folder, path), text);
+  });
+
+const review = (pass: string, essay = "drafts") =>
+  Effect.flatMap(Folder, (root) => reviewEssay(root, { pass, essay }));
 
 /** Starts reviews without driving them, so they stay running. */
 const undriven = Effect.provideService(RunDrivers, { wake: () => Effect.void });
 
-const complete = (runId: string) => ReviewRuns.use((runs) => runs.completeRun(runId));
-
 const listRuns = ReviewRuns.use((runs) => runs.listRuns());
 
-test("different passes run on an essay at the same time", async () => {
-  await run(
-    "compare",
+layer(layerTest, { buildPerTest: true })((it) => {
+  it.effect("different passes run on an essay at the same time", () =>
     Effect.gen(function* () {
-      yield* reviewEssay(root, { pass: "first", essay: "drafts" });
-      yield* reviewEssay(root, { pass: "second", essay: "drafts" });
-      const again = yield* Effect.flip(reviewEssay(root, { pass: "first", essay: "drafts" }));
+      yield* review("first");
+      yield* review("second");
+      const again = yield* Effect.flip(review("first"));
       expect(again._tag).toBe("ReviewRunActiveError");
+    }).pipe(undriven, inExperiment("compare")),
+  );
+
+  it.effect("an essay gets a new version only when its text changes", () =>
+    Effect.gen(function* () {
+      const completed = Effect.tap(review("first"), ({ id }) =>
+        ReviewRuns.use((runs) => runs.completeRun(id)),
+      );
+      const first = yield* completed;
+      const unchanged = yield* completed;
+      yield* write("essays/drafts.md", "Every draft begins as a promise.");
+      const edited = yield* completed;
+
+      expect(unchanged.versionId).toBe(first.versionId);
+      expect(edited.versionId).not.toBe(first.versionId);
+      expect(edited.fileId).toBe(first.fileId);
+    }).pipe(undriven, inExperiment("versions")),
+  );
+
+  it.effect("experiments keep their runs apart", () =>
+    Effect.gen(function* () {
+      const started = yield* review("first").pipe(inExperiment("one"));
+      yield* review("first").pipe(inExperiment("two"));
+
+      const runs = yield* listRuns.pipe(inExperiment("one"));
+      expect(runs.map(({ id }) => id)).toEqual([started.id]);
     }).pipe(undriven),
   );
-});
 
-test("an essay gets a new version only when its text changes", async () => {
-  const start = () =>
-    run(
-      "versions",
-      reviewEssay(root, { pass: "first", essay: "drafts" }).pipe(
-        Effect.tap(({ id }) => complete(id)),
-        undriven,
-      ),
-    );
-  const first = await start();
-  const unchanged = await start();
-  write("essays/drafts.md", "Every draft begins as a promise.");
-  const edited = await start();
-
-  expect(unchanged.versionId).toBe(first.versionId);
-  expect(edited.versionId).not.toBe(first.versionId);
-  expect(edited.fileId).toBe(first.fileId);
-});
-
-test("experiments keep their runs apart", async () => {
-  const start = undriven(reviewEssay(root, { pass: "first", essay: "drafts" }));
-  const started = await run("one", start);
-  await run("two", start);
-
-  const runs = await run("one", listRuns);
-  expect(runs.map(({ id }) => id)).toEqual([started.id]);
-});
-
-test("an invalid pass or a missing file starts no run", async () => {
-  write("passes/broken.yaml", "name: Broken");
-  await run(
-    "errors",
+  it.effect("an invalid pass or a missing file starts no run", () =>
     Effect.gen(function* () {
-      const invalid = yield* Effect.flip(reviewEssay(root, { pass: "broken", essay: "drafts" }));
-      const missing = yield* Effect.flip(reviewEssay(root, { pass: "first", essay: "absent" }));
+      yield* write("passes/broken.yaml", "name: Broken");
+      const invalid = yield* Effect.flip(review("broken"));
+      const missing = yield* Effect.flip(review("first", "absent"));
       expect(invalid._tag).toBe("PassInvalidError");
       expect(missing._tag).toBe("PlatformError");
       expect(yield* listRuns).toEqual([]);
-    }),
+    }).pipe(inExperiment("errors")),
   );
-});
 
-test("a review runs to the end", async () => {
-  const { settled, marks } = await run(
-    "review",
+  it.effect("a review runs to the end", () =>
     Effect.gen(function* () {
-      const { id } = yield* reviewEssay(root, { pass: "marks", essay: "drafts" });
+      const { id } = yield* review("marks");
       yield* LocalDrivers.use((drivers) => drivers.join(id));
-      return {
-        settled: yield* ReviewRuns.use((runs) => runs.getRun(id)),
-        marks: yield* Marks.use((store) => store.ofRun(id)),
-      };
-    }),
+      const settled = yield* ReviewRuns.use((runs) => runs.getRun(id));
+      const marks = yield* Marks.use((store) => store.ofRun(id));
+      expect(settled.status).toBe("completed");
+      expect(marks.length).toBeGreaterThan(0);
+    }).pipe(inExperiment("review")),
   );
-  expect(settled.status).toBe("completed");
-  expect(marks.length).toBeGreaterThan(0);
 });
