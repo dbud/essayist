@@ -1,4 +1,5 @@
 import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
+import * as NodeRuntime from "@effect/platform-node-shared/NodeRuntime";
 import { Console, Effect, type FileSystem, Schema } from "effect";
 
 /** A failure with a message for the user, such as an unknown pass id. */
@@ -10,13 +11,16 @@ export const setFailed = Effect.sync(() => {
   process.exitCode = 1;
 });
 
-/** Runs a command. A failure is printed with its message and sets a failing exit code. */
+/**
+ * Runs a command as the main program. A failure is printed with its message and sets a failing exit
+ * code. `SIGINT` and `SIGTERM` interrupt the command, so its child processes are stopped too.
+ */
 export function runCommand<E extends { readonly message: string }>(
   command: Effect.Effect<void, E, FileSystem.FileSystem>,
-): Promise<void> {
-  return command.pipe(
+): void {
+  command.pipe(
     Effect.catch((error) => Effect.andThen(Console.error(error.message), setFailed)),
     Effect.provide(NodeFileSystem.layer),
-    Effect.runPromise,
+    NodeRuntime.runMain,
   );
 }

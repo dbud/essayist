@@ -19,5 +19,5 @@ export const run = new Command<HarnessGlobals>()
       yield* Console.log(formatReview(finished));
       if (finished.run.status === "failed") yield* setFailed;
     });
-    return runHarness(globals, review);
+    runHarness(globals, review);
   });

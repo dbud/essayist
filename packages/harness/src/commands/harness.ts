@@ -14,8 +14,8 @@ export type HarnessGlobals = {
 export function runHarness<E extends { readonly message: string }>(
   { folder }: HarnessGlobals,
   command: Effect.Effect<void, E, HarnessServices>,
-): Promise<void> {
-  return runCommand(
+): void {
+  runCommand(
     command.pipe(
       Effect.provide(Layer.provide(layerHarness(folder), layerModelProvider)),
       Effect.provide(layerStderrLogger),
