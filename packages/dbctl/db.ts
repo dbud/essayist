@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { D1Database } from "@cloudflare/workers-types";
 import { runCommand } from "@essayist/cli";
 import { type CoreServices, layerCoreD1, layerD1 } from "@essayist/core";
-import { Effect, Layer } from "effect";
+import { Effect, type FileSystem, Layer } from "effect";
 import { getPlatformProxy } from "wrangler";
 
 /** Options shared by all dbctl commands, declared on the root command. */
@@ -40,7 +40,7 @@ export async function withDatabase<T>(
 /** Runs a command over the core services. */
 export function runStore<E extends { readonly message: string }>(
   globals: DbctlGlobals,
-  command: Effect.Effect<void, E, CoreServices>,
+  command: Effect.Effect<void, E, CoreServices | FileSystem.FileSystem>,
 ): Promise<void> {
   return withDatabase(globals, (db) =>
     runCommand(Effect.provide(command, Layer.provide(layerCoreD1, layerD1(db)))),

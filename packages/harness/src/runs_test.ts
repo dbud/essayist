@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
 import { LocalDrivers, Marks, ReviewRuns, RunDrivers, type WorkspaceId } from "@essayist/core";
-import { Effect } from "effect";
+import { Effect, type FileSystem } from "effect";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
 import { inExperiment } from "./experiments.ts";
@@ -51,8 +52,13 @@ afterEach(() => rmSync(root, { recursive: true }));
 
 const run = <A, E>(
   experiment: string,
-  program: Effect.Effect<A, E, HarnessServices | WorkspaceId>,
-) => inExperiment(experiment, program).pipe(Effect.provide(layerHarness(root)), Effect.runPromise);
+  program: Effect.Effect<A, E, FileSystem.FileSystem | HarnessServices | WorkspaceId>,
+) =>
+  inExperiment(experiment, program).pipe(
+    Effect.provide(layerHarness(root)),
+    Effect.provide(NodeFileSystem.layer),
+    Effect.runPromise,
+  );
 
 /** Starts reviews without driving them, so they stay running. */
 const undriven = Effect.provideService(RunDrivers, { wake: () => Effect.void });
@@ -109,7 +115,7 @@ test("an invalid pass or a missing file starts no run", async () => {
       const invalid = yield* Effect.flip(reviewEssay(root, { pass: "broken", essay: "drafts" }));
       const missing = yield* Effect.flip(reviewEssay(root, { pass: "first", essay: "absent" }));
       expect(invalid._tag).toBe("PassInvalidError");
-      expect(missing._tag).toBe("CommandError");
+      expect(missing._tag).toBe("PlatformError");
       expect(yield* listRuns).toEqual([]);
     }),
   );

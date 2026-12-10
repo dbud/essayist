@@ -1,6 +1,5 @@
 import { join } from "node:path";
 
-import { type CommandError, readText } from "@essayist/cli";
 import {
   type FileMissingError,
   type FilePathError,
@@ -15,14 +14,14 @@ import {
   startRun,
   type WorkspaceId,
 } from "@essayist/core";
-import { Effect } from "effect";
+import { Effect, FileSystem, type PlatformError } from "effect";
 
 export type ReviewEssayError =
-  | CommandError
   | FileMissingError
   | FilePathError
   | FileTooLargeError
   | PassInvalidError
+  | PlatformError.PlatformError
   | ReviewRunActiveError;
 
 /**
@@ -32,11 +31,16 @@ export type ReviewEssayError =
 export function reviewEssay(
   root: string,
   { pass, essay }: { readonly pass: string; readonly essay: string },
-): Effect.Effect<ReviewRun, ReviewEssayError, Files | ReviewRuns | RunDrivers | WorkspaceId> {
+): Effect.Effect<
+  ReviewRun,
+  ReviewEssayError,
+  Files | FileSystem.FileSystem | ReviewRuns | RunDrivers | WorkspaceId
+> {
   return Effect.gen(function* () {
-    const document = yield* readText(join(root, "passes", `${pass}.yaml`));
+    const fs = yield* FileSystem.FileSystem;
+    const document = yield* fs.readFileString(join(root, "passes", `${pass}.yaml`));
     const checked = yield* Effect.fromResult(readPass(document));
-    const content = yield* readText(join(root, "essays", `${essay}.md`));
+    const content = yield* fs.readFileString(join(root, "essays", `${essay}.md`));
     const { file, version } = yield* Files.use((files) =>
       files.writeAt(`${pass}/${essay}.md`, content),
     );

@@ -1,9 +1,9 @@
 import { basename, extname } from "node:path";
 
 import { Command } from "@cliffy/command";
-import { CommandError, readText, writeText } from "@essayist/cli";
+import { CommandError } from "@essayist/cli";
 import { ReviewConfig, savePass } from "@essayist/core";
-import { Console, Effect, Option } from "effect";
+import { Console, Effect, FileSystem, Option } from "effect";
 
 import { type DbctlGlobals, runStore } from "#/db.ts";
 
@@ -16,7 +16,9 @@ export const importPass = new Command<DbctlGlobals>()
     runStore(
       globals,
       Effect.gen(function* () {
-        const pass = yield* savePass(id ?? basename(file, extname(file)), yield* readText(file));
+        const fs = yield* FileSystem.FileSystem;
+        const document = yield* fs.readFileString(file);
+        const pass = yield* savePass(id ?? basename(file, extname(file)), document);
         if (activate !== true) return yield* Console.log(`saved pass "${pass.id}" (${pass.name})`);
         yield* ReviewConfig.use((config) => config.setActiveReviewPass(pass.id));
         yield* Console.log(`saved pass "${pass.id}" (${pass.name}), now active`);
@@ -41,7 +43,8 @@ export const exportPass = new Command<DbctlGlobals>()
         if (file === undefined) {
           yield* Effect.sync(() => process.stdout.write(pass.document));
         } else {
-          yield* writeText(file, pass.document);
+          const fs = yield* FileSystem.FileSystem;
+          yield* fs.writeFileString(file, pass.document);
           yield* Console.log(`wrote pass "${pass.id}" (${pass.name}) to ${file}`);
         }
       }),

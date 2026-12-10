@@ -1,5 +1,5 @@
-import { runCommand } from "@essayist/cli";
-import { Effect, References } from "effect";
+import { CommandError, runCommand } from "@essayist/cli";
+import { Effect, FileSystem, References } from "effect";
 
 import { type HarnessServices, layerHarness } from "./services.ts";
 
@@ -11,12 +11,14 @@ export type HarnessGlobals = {
 /** Runs a command over the services of the folder `root`. */
 export function runHarness<E extends { readonly message: string }>(
   root: string,
-  command: Effect.Effect<void, E, HarnessServices>,
+  command: Effect.Effect<void, E, FileSystem.FileSystem | HarnessServices>,
 ): Promise<void> {
   return runCommand(
-    command.pipe(
-      Effect.provide(layerHarness(root)),
-      Effect.provideService(References.MinimumLogLevel, "Warn"),
-    ),
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const exists = yield* fs.exists(root);
+      if (!exists) return yield* new CommandError({ message: `no folder ${root}` });
+      yield* Effect.provide(command, layerHarness(root));
+    }).pipe(Effect.provideService(References.MinimumLogLevel, "Warn")),
   );
 }

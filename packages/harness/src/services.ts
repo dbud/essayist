@@ -1,6 +1,5 @@
 /** Services for running reviews on the database of a folder. */
 
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -16,16 +15,19 @@ import {
   seedDefaultConfig,
 } from "@essayist/core";
 import { layerSqliteAt } from "@essayist/core/sqlite";
-import { Effect, Layer } from "effect";
+import { Effect, FileSystem, Layer, type PlatformError } from "effect";
 
 export type HarnessServices = CoreServices | LocalDrivers | ModelClient | ReviewPacing | RunDrivers;
 
 /** Creates the database when it is missing, with the default config of the app. */
-function layerCore(root: string): Layer.Layer<CoreServices> {
+function layerCore(
+  root: string,
+): Layer.Layer<CoreServices, PlatformError.PlatformError, FileSystem.FileSystem> {
   const client = Layer.unwrap(
-    Effect.sync(() => {
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
       const state = join(root, "state");
-      mkdirSync(state, { recursive: true });
+      yield* fs.makeDirectory(state, { recursive: true });
       return layerSqliteAt(join(state, "harness.sqlite"));
     }),
   );
@@ -35,7 +37,9 @@ function layerCore(root: string): Layer.Layer<CoreServices> {
   );
 }
 
-export function layerHarness(root: string): Layer.Layer<HarnessServices> {
+export function layerHarness(
+  root: string,
+): Layer.Layer<HarnessServices, PlatformError.PlatformError, FileSystem.FileSystem> {
   const services = Layer.mergeAll(
     layerCore(root),
     Layer.succeed(ModelClient, createStubModelClient()),

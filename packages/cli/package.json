@@ -13,7 +13,7 @@
     "lint": "oxlint ."
   },
   "dependencies": {
-    "@essayist/core": "workspace:*",
+    "@effect/platform-node-shared": "catalog:",
     "effect": "catalog:",
     "vite": "catalog:"
   },
