@@ -45,23 +45,21 @@ export const layerMarksD1: Layer.Layer<Marks, never, D1Client.D1Client> = Layer.
     });
 
     // TODO -- check that the run is in the current workspace, as ofRun does
-    const save = (input: MarkInput) =>
-      Effect.gen(function* () {
-        const { runId, offset, length, label, comment } = input;
-        const same = yield* Effect.orDie(findSameMark({ runId, offset, length, label, comment }));
-        if (Option.isSome(same)) return same.value;
+    const save = Effect.fn("Marks.save")(function* (input: MarkInput) {
+      const { runId, offset, length, label, comment } = input;
+      const same = yield* Effect.orDie(findSameMark({ runId, offset, length, label, comment }));
+      if (Option.isSome(same)) return same.value;
 
-        const ids = yield* Ids;
-        const created = new Mark({ ...input, id: ids.next(), createdAt: yield* DateTime.now });
-        yield* Effect.orDie(insertMark(created));
-        return created;
-      });
+      const ids = yield* Ids;
+      const created = new Mark({ ...input, id: ids.next(), createdAt: yield* DateTime.now });
+      yield* Effect.orDie(insertMark(created));
+      return created;
+    });
 
-    const ofRun = (runId: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        return yield* Effect.orDie(findRunMarks({ wsId, runId }));
-      });
+    const ofRun = Effect.fn("Marks.ofRun")(function* (runId: string) {
+      const { wsId } = yield* WorkspaceId;
+      return yield* Effect.orDie(findRunMarks({ wsId, runId }));
+    });
 
     return Marks.of({ save, ofRun });
   }),

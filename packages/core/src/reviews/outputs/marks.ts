@@ -1,7 +1,6 @@
 import { Array as Arr, Effect, Option, Result, Schema } from "effect";
 
 import { Files } from "#/files/service.ts";
-import type { FileMissingError } from "#/files/types.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { skip, step } from "#/flow/step.ts";
 import { anchorText } from "#/marks/anchor.ts";
@@ -10,7 +9,6 @@ import { constant } from "#/reviews/bindings.ts";
 import { ReviewPin } from "#/reviews/pin.ts";
 import { numberLines, offsetToLine } from "#/text/lines.ts";
 import { TokenizedText } from "#/text/tokenized.ts";
-import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { outputType } from "./types.ts";
 
@@ -86,48 +84,41 @@ export type CommitEvent = typeof CommitEvent.Type;
 /** Lines on each side of the hint in the context of a rejected mark. */
 const CONTEXT_LINES = 5;
 
-interface MarkOutcomes {
-  readonly placed: PlacedMark[];
-  readonly rejected: RejectedMark[];
-}
-
 type Outcome = Result.Result<PlacedMark, RejectedMark>;
 
 /** The proposals in order, each placed or rejected with the reason for the repair round. */
-export function placeMarks(
+export const placeMarks = Effect.fn("placeMarks")(function* (
   proposals: readonly MarkProposal[],
   labels: readonly string[],
-): Effect.Effect<MarkOutcomes, FileMissingError, Files | Marks | ReviewPin | WorkspaceId> {
-  return Effect.gen(function* () {
-    const marks = yield* Marks;
-    const { runId, fileId, versionId } = yield* ReviewPin;
-    const { content } = yield* Files.use((files) => files.read(fileId, versionId));
-    const text = new TokenizedText(content);
+) {
+  const marks = yield* Marks;
+  const { runId, fileId, versionId } = yield* ReviewPin;
+  const { content } = yield* Files.use((files) => files.read(fileId, versionId));
+  const text = new TokenizedText(content);
 
-    const place = (proposal: MarkProposal): Effect.Effect<Outcome> => {
-      if (!labels.includes(proposal.label)) {
-        return Effect.succeed(Result.fail(labelNotAllowed(proposal, labels)));
-      }
-      return Option.match(anchorText(text, proposal), {
-        onNone: () => Effect.succeed(Result.fail(textNotFound(proposal, content))),
-        onSome: (anchor) =>
-          marks.save({ ...anchor, runId, label: proposal.label, comment: proposal.comment }).pipe(
-            Effect.map((mark) =>
-              Result.succeed({
-                ...proposal,
-                markId: mark.id,
-                line: offsetToLine(content, mark.offset),
-              }),
-            ),
+  const place = (proposal: MarkProposal): Effect.Effect<Outcome> => {
+    if (!labels.includes(proposal.label)) {
+      return Effect.succeed(Result.fail(labelNotAllowed(proposal, labels)));
+    }
+    return Option.match(anchorText(text, proposal), {
+      onNone: () => Effect.succeed(Result.fail(textNotFound(proposal, content))),
+      onSome: (anchor) =>
+        marks.save({ ...anchor, runId, label: proposal.label, comment: proposal.comment }).pipe(
+          Effect.map((mark) =>
+            Result.succeed({
+              ...proposal,
+              markId: mark.id,
+              line: offsetToLine(content, mark.offset),
+            }),
           ),
-      });
-    };
+        ),
+    });
+  };
 
-    const outcomes = yield* Effect.forEach(proposals, place);
-    const [placed, rejected] = Arr.partition(outcomes, (outcome) => outcome);
-    return { placed, rejected };
-  });
-}
+  const outcomes = yield* Effect.forEach(proposals, place);
+  const [placed, rejected] = Arr.partition(outcomes, (outcome) => outcome);
+  return { placed, rejected };
+});
 
 function labelNotAllowed(proposal: MarkProposal, labels: readonly string[]): RejectedMark {
   const reason = `label "${proposal.label}" is not allowed; use one of: ${labels.join(", ")}`;
@@ -148,20 +139,19 @@ function textNotFound(proposal: MarkProposal, content: string): RejectedMark {
  * there are none. Skips when the node before it proposed nothing. */
 export const marksCommitStep = step<CommitEvent>()({
   config: MarksFields,
-  run: ({ labels }, { inputs, artifact, emit }) =>
-    Effect.gen(function* () {
-      const proposed = yield* inputs.of(markArtifacts.proposed);
-      if (proposed.length === 0) return skip("nothing proposed");
-      const { placed, rejected } = yield* placeMarks(
-        proposed.flatMap(({ marks }) => marks),
-        labels,
-      );
-      yield* emit({ type: "commit", placed, rejected });
-      return [
-        yield* artifact(markArtifacts.placed, placed),
-        yield* artifact(markArtifacts.rejected, rejected),
-      ];
-    }),
+  run: Effect.fn("marksCommitStep")(function* ({ labels }, { inputs, artifact, emit }) {
+    const proposed = yield* inputs.of(markArtifacts.proposed);
+    if (proposed.length === 0) return skip("nothing proposed");
+    const { placed, rejected } = yield* placeMarks(
+      proposed.flatMap(({ marks }) => marks),
+      labels,
+    );
+    yield* emit({ type: "commit", placed, rejected });
+    return [
+      yield* artifact(markArtifacts.placed, placed),
+      yield* artifact(markArtifacts.rejected, rejected),
+    ];
+  }),
 });
 
 export const marksOutput = outputType<MarksFields>()({
