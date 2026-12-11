@@ -4,9 +4,9 @@ import type { SqlClient } from "effect/sql/SqlClient";
 
 import { layerSqliteAt } from "./sqlite.ts";
 
-/** Provides `layer` with a D1 client over a new in-memory database. */
+/** Provides `layer` with a new in-memory database, and exposes the database to the test. */
 export function testLayerD1<S, E>(
   layer: Layer.Layer<S, E, D1Client.D1Client | SqlClient>,
-): Layer.Layer<S, E> {
-  return Layer.provide(layer, layerSqliteAt(":memory:"));
+): Layer.Layer<S | D1Client.D1Client | SqlClient, E> {
+  return Layer.provideMerge(layer, layerSqliteAt(":memory:"));
 }

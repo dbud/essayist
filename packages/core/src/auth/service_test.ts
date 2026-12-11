@@ -3,7 +3,7 @@ import { DateTime, Duration, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
-import { layerSqliteAt } from "#/d1/sqlite.ts";
+import { testLayerD1 } from "#/d1/testing.ts";
 
 import { layerAuthD1 } from "./auth_d1.ts";
 import { AuthStore } from "./service.ts";
@@ -17,14 +17,14 @@ const tokens: SessionTokens = {
   expiresAt: 12345,
 };
 
-/** The owner of the sessions and the refresh token. */
+/** Inserts the owner of the sessions and the refresh token. */
 const insertUser = SqlClient.use(
   (sql) => sql`INSERT INTO users (id, email, createdAt)
     VALUES ('user-1', 'user-1@example.com', '2026-01-01T00:00:00.000Z')`,
 );
 
-const layerTest = Layer.merge(layerAuthD1, Layer.effectDiscard(insertUser)).pipe(
-  Layer.provideMerge(layerSqliteAt(":memory:")),
+const layerTest = Layer.effectDiscard(insertUser).pipe(
+  Layer.provideMerge(testLayerD1(layerAuthD1)),
 );
 
 layer(layerTest, { buildPerTest: true })((it) => {
