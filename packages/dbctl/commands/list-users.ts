@@ -1,16 +1,21 @@
 import { Command } from "@cliffy/command";
 import { pluralize } from "@essayist/core";
+import { Console, Effect } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
 
-import { type DbctlGlobals, withDatabase } from "#/db.ts";
+import { type DbctlGlobals, runStore } from "#/db.ts";
 
 export const listUsers = new Command<DbctlGlobals>().description("List users.").action((options) =>
-  withDatabase(options, async (db) => {
-    const { results } = await db
-      .prepare("SELECT id, email, role FROM users ORDER BY createdAt")
-      .all<{ id: string; email: string; role: string }>();
-    for (const user of results) {
-      console.log(`${user.id}  ${user.email.padEnd(24)}  role=${user.role}`);
-    }
-    console.error(`(${results.length} ${pluralize(results.length, "user", "users")})`);
-  }),
+  runStore(
+    options,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      const users = yield* sql<{ id: string; email: string; role: string }>`
+        SELECT id, email, role FROM users ORDER BY createdAt`;
+      for (const user of users) {
+        yield* Console.log(`${user.id}  ${user.email.padEnd(24)}  role=${user.role}`);
+      }
+      yield* Console.error(`(${users.length} ${pluralize(users.length, "user", "users")})`);
+    }),
+  ),
 );
