@@ -18,8 +18,8 @@ const layerProvider: Layer.Layer<ModelProvider, never, OpenRouterClient> = Layer
   Effect.gen(function* () {
     const client = yield* OpenRouterClient;
     return ModelProvider.of({
-      complete: ({ models, prompt }) =>
-        Effect.gen(function* () {
+      complete: Effect.fn("ModelProvider.complete")(
+        function* ({ models, prompt }) {
           const [body] = yield* client
             .createChatCompletion({ models, messages: [{ role: "user", content: prompt }] })
             .pipe(Effect.timeout(REQUEST_TIMEOUT_MS));
@@ -34,16 +34,16 @@ const layerProvider: Layer.Layer<ModelProvider, never, OpenRouterClient> = Layer
             ...(reasoning !== undefined ? { reasoning } : {}),
             ...(usage !== undefined ? { usage } : {}),
           };
-        }).pipe(
-          Effect.mapError(
-            (cause) =>
-              new ModelProviderError({
-                cause,
-                // the only other failure is a timeout
-                retryable: cause instanceof AiError ? cause.isRetryable : true,
-              }),
-          ),
+        },
+        Effect.mapError(
+          (cause) =>
+            new ModelProviderError({
+              cause,
+              // the only other failure is a timeout
+              retryable: cause instanceof AiError ? cause.isRetryable : true,
+            }),
         ),
+      ),
     });
   }),
 );
@@ -60,7 +60,7 @@ function noContent(): AiError {
   return new AiError({
     module: "@essayist/core",
     method: "createChatCompletion",
-    reason: new InvalidOutputError({ description: "the reply carried no message content" }),
+    reason: new InvalidOutputError({ description: "the reply has no message content" }),
   });
 }
 

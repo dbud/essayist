@@ -4,7 +4,7 @@
  * with `x-stub`, a JSON Schema extension that pass types can use too, takes real material from the
  * prompt instead: `quote` a phrase of a numbered line, `line` the number of that line, `comment`
  * a note naming both, `label` an entry of a `- label: description` list. Delays and made-up quotes
- * let a dev exercise slow runs and repair rounds.
+ * are for trying out slow runs and repair rounds.
  */
 
 import { Effect, Result, Schema, SchemaAST } from "effect";
@@ -44,7 +44,7 @@ interface Material {
   readonly offset: number;
   /** Number of made-up quotes per answer. */
   readonly ghosts: number;
-  /** Items per array: one per made-up quote the prompt repeats, so a repair corrects only those. */
+  /** Items per array. In a repair, the number of made-up quotes in the prompt. */
   readonly items: number;
 }
 
@@ -167,8 +167,8 @@ export function createStubModelClient(options: StubModelOptions = {}) {
   const delayMs = options.delayMs ?? 0;
   const faultyProposals = options.faultyProposals ?? 0;
   return ModelClient.of({
-    callModelStructured: (input, schema, _models, callOptions) =>
-      Effect.gen(function* () {
+    callModelStructured: Effect.fn("ModelClient.callModelStructured")(
+      function* (input, schema, _models, callOptions) {
         if (callOptions?.onPrompt) yield* callOptions.onPrompt(input);
         if (delayMs > 0) yield* Effect.sleep(delayMs);
         const call: ModelCallRecord = { model: STUB_MODEL, durationMs: delayMs };
@@ -184,6 +184,7 @@ export function createStubModelClient(options: StubModelOptions = {}) {
           );
         }
         return parsed.success;
-      }),
+      },
+    ),
   });
 }

@@ -6,9 +6,9 @@ import { asMessage } from "#/errors.ts";
 import { joinBlocks } from "#/text/markdown.ts";
 
 import { generateInstructions, stripMarkdownFences } from "./instructions.ts";
-import { ModelCallUsage, ModelProvider, type ModelProviderError } from "./provider.ts";
+import { ModelCallUsage, ModelProvider } from "./provider.ts";
 
-/** A settled model call, for the trace. */
+/** A model call that got a reply, for the trace. */
 export const ModelCallRecord = Schema.Struct({
   /** The model that answered. */
   model: Schema.String,
@@ -17,7 +17,7 @@ export const ModelCallRecord = Schema.Struct({
 });
 export type ModelCallRecord = Schema.Schema.Type<typeof ModelCallRecord>;
 
-/** A reply rejected by the schema. */
+/** A reply that is not valid JSON for the schema. */
 export interface RepairAttempt {
   raw: string;
   /** Validation error, included in the repair prompt. */
@@ -39,7 +39,7 @@ export interface StructuredCallOptions {
   onRetry?: (failure: RetryFailure) => Effect.Effect<void>;
 }
 
-/** The reply and its repair both failed the schema. */
+/** Neither the reply nor its repair was valid JSON for the schema. */
 export class StructuredParseError extends Schema.TaggedError<StructuredParseError>()(
   "StructuredParseError",
   { raw: Schema.String, detail: Schema.String },
@@ -61,7 +61,8 @@ export class ModelCallError extends Schema.TaggedError<ModelCallError>()("ModelC
 export interface Interface {
   /**
    * Asks for JSON matching `schema` and returns it decoded. An invalid reply is sent back once for
-   * repair; a second invalid reply fails with {@linkcode StructuredParseError}.
+   * repair; a second invalid reply fails with {@linkcode StructuredParseError}. Retryable errors of
+   * the provider are retried before failing with {@linkcode ModelCallError}.
    */
   callModelStructured<T extends Schema.ConstraintDecoder<unknown>>(
     input: string,
@@ -84,93 +85,79 @@ const MAX_ROUND_ATTEMPTS = 3;
 
 export const ROUND_RETRY_DELAY_MS = 1_000;
 
-interface Settled {
-  text: string;
-  reasoning: string | undefined;
-  call: ModelCallRecord;
-}
-
 function buildImpl(provider: typeof ModelProvider.Service) {
-  const callModelStructured = <T extends Schema.ConstraintDecoder<unknown>>(
-    input: string,
-    schema: T,
-    models: readonly string[],
-    options?: StructuredCallOptions,
-  ): Effect.Effect<T["Type"], StructuredParseError | ModelCallError> =>
-    Effect.gen(function* () {
-      const prompt = `${input}\n\n${generateInstructions(schema)}`;
+  const callModelStructured = Effect.fn("ModelClient.callModelStructured")(function* <
+    T extends Schema.ConstraintDecoder<unknown>,
+  >(input: string, schema: T, models: readonly string[], options?: StructuredCallOptions) {
+    const prompt = `${input}\n\n${generateInstructions(schema)}`;
 
-      const post = (requestText: string): Effect.Effect<Settled, ModelProviderError> =>
-        Effect.gen(function* () {
-          const startedAt = yield* Clock.currentTimeMillis;
-          const { text, reasoning, model, usage } = yield* provider.complete({
-            models,
-            prompt: requestText,
-          });
-          const durationMs = (yield* Clock.currentTimeMillis) - startedAt;
-          return {
-            text,
-            reasoning,
-            call: { model, durationMs, ...(usage !== undefined ? { usage } : {}) },
-          };
-        });
-
-      /** Retries while the error is retryable, waiting longer after each attempt. */
-      const attempted = (requestText: string): Effect.Effect<Settled, ModelCallError> =>
-        Effect.gen(function* () {
-          for (let attempt = 1; ; attempt++) {
-            yield* Effect.logInfo("structured call dispatched", {
-              attempt,
-              models,
-            });
-            const outcome = yield* Effect.result(post(requestText));
-            if (Result.isSuccess(outcome)) {
-              yield* Effect.logInfo("structured call settled", { models });
-              return outcome.success;
-            }
-            if (!outcome.failure.retryable || attempt >= MAX_ROUND_ATTEMPTS) {
-              return yield* Effect.fail(new ModelCallError({ cause: outcome.failure }));
-            }
-            const error = asMessage(outcome.failure);
-            if (options?.onRetry) {
-              yield* options.onRetry({ attempt, error });
-            }
-            yield* Effect.logWarning("structured call failed transiently, retrying", {
-              attempt,
-              error,
-            });
-            yield* Effect.sleep(attempt * ROUND_RETRY_DELAY_MS);
-          }
-        });
-
-      /** Sends a prompt and parses the reply, reporting each event. */
-      const ask = (
-        requestText: string,
-      ): Effect.Effect<Result.Result<T["Type"], RepairAttempt>, ModelCallError> =>
-        Effect.gen(function* () {
-          if (options?.onPrompt) yield* options.onPrompt(requestText);
-          const { text, reasoning, call } = yield* attempted(requestText);
-          if (options?.onModelCall) yield* options.onModelCall(call);
-          if (reasoning !== undefined && options?.onReasoning) {
-            yield* options.onReasoning(reasoning);
-          }
-          const parsed = Result.mapError(parseStructured(text, schema), (error): RepairAttempt => ({
-            raw: text,
-            error: asMessage(error),
-          }));
-          if (Result.isFailure(parsed) && options?.onRepair) {
-            yield* options.onRepair(parsed.failure);
-          }
-          return parsed;
-        });
-
-      const first = yield* ask(prompt);
-      if (Result.isSuccess(first)) return first.success;
-      const repaired = yield* ask(repairInput(prompt, first.failure));
-      if (Result.isSuccess(repaired)) return repaired.success;
-      const { raw, error } = repaired.failure;
-      return yield* Effect.fail(new StructuredParseError({ raw, detail: error }));
+    const post = Effect.fn("post")(function* (requestText: string) {
+      const startedAt = yield* Clock.currentTimeMillis;
+      const { text, reasoning, model, usage } = yield* provider.complete({
+        models,
+        prompt: requestText,
+      });
+      const durationMs = (yield* Clock.currentTimeMillis) - startedAt;
+      const call: ModelCallRecord = {
+        model,
+        durationMs,
+        ...(usage !== undefined ? { usage } : {}),
+      };
+      return { text, reasoning, call };
     });
+
+    /** Posts a prompt. Retryable errors are retried, waiting longer after each attempt. */
+    const attempted = Effect.fn("attempted")(function* (requestText: string) {
+      for (let attempt = 1; ; attempt++) {
+        yield* Effect.logInfo("structured call dispatched", {
+          attempt,
+          models,
+        });
+        const outcome = yield* Effect.result(post(requestText));
+        if (Result.isSuccess(outcome)) {
+          yield* Effect.logInfo("structured call settled", { models });
+          return outcome.success;
+        }
+        if (!outcome.failure.retryable || attempt >= MAX_ROUND_ATTEMPTS) {
+          return yield* Effect.fail(new ModelCallError({ cause: outcome.failure }));
+        }
+        const error = asMessage(outcome.failure);
+        if (options?.onRetry) {
+          yield* options.onRetry({ attempt, error });
+        }
+        yield* Effect.logWarning("structured call failed transiently, retrying", {
+          attempt,
+          error,
+        });
+        yield* Effect.sleep(attempt * ROUND_RETRY_DELAY_MS);
+      }
+    });
+
+    /** Sends a prompt and parses the reply, reporting each event. */
+    const ask = Effect.fn("ask")(function* (requestText: string) {
+      if (options?.onPrompt) yield* options.onPrompt(requestText);
+      const { text, reasoning, call } = yield* attempted(requestText);
+      if (options?.onModelCall) yield* options.onModelCall(call);
+      if (reasoning !== undefined && options?.onReasoning) {
+        yield* options.onReasoning(reasoning);
+      }
+      const parsed = Result.mapError(parseStructured(text, schema), (error): RepairAttempt => ({
+        raw: text,
+        error: asMessage(error),
+      }));
+      if (Result.isFailure(parsed) && options?.onRepair) {
+        yield* options.onRepair(parsed.failure);
+      }
+      return parsed;
+    });
+
+    const first = yield* ask(prompt);
+    if (Result.isSuccess(first)) return first.success;
+    const repaired = yield* ask(repairInput(prompt, first.failure));
+    if (Result.isSuccess(repaired)) return repaired.success;
+    const { raw, error } = repaired.failure;
+    return yield* Effect.fail(new StructuredParseError({ raw, detail: error }));
+  });
 
   return ModelClient.of({ callModelStructured });
 }
