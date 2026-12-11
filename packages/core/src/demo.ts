@@ -3,15 +3,12 @@
 import { Effect, Option } from "effect";
 
 import { DEFAULT_REVIEW_PASS_ID } from "./config/defaults.ts";
-import { ReviewConfig } from "./config/service.ts";
 import { Files } from "./files/service.ts";
-import type { FileExistsError, FilePathError, FileTooLargeError } from "./files/types.ts";
 import { anchorText } from "./marks/anchor.ts";
 import { Marks } from "./marks/service.ts";
 import { ReviewRuns } from "./reviews/service.ts";
 import { NOTHING_TO_RUN } from "./reviews/types.ts";
 import { TokenizedText } from "./text/tokenized.ts";
-import type { WorkspaceId } from "./workspace/WorkspaceId.ts";
 
 /** The demo essay content, keyed by workspace path. Paragraphs are
  * single lines so mark selections can match exact substrings without whitespace ambiguity. */
@@ -91,42 +88,35 @@ What surprises most new writers is how much of the work happens after the draft 
 ];
 
 /**
- * Create the demo essay with a completed review of its first version. Fails with FileExistsError
- * when the essay is already there, so seeding twice changes nothing. A mark keeps its category only
- * when the config has it.
+ * Creates the demo essay with a completed review of its first version. Fails with FileExistsError
+ * when the essay is already there, so seeding twice changes nothing.
  */
-export function seedDemoFiles(): Effect.Effect<
-  void,
-  FileExistsError | FilePathError | FileTooLargeError,
-  Files | Marks | ReviewConfig | ReviewRuns | WorkspaceId
-> {
-  return Effect.gen(function* () {
-    const { file, version } = yield* Files.use((files) =>
-      files.createAt("essay.md", demoFiles["essay.md"]),
+export const seedDemoFiles = Effect.fn("seedDemoFiles")(function* () {
+  const { file, version } = yield* Files.use((files) =>
+    files.createAt("essay.md", demoFiles["essay.md"]),
+  );
+  const runs = yield* ReviewRuns;
+  const run = yield* Effect.orDie(
+    runs.createRun({
+      fileId: file.id,
+      versionId: version.id,
+      reviewPassId: DEFAULT_REVIEW_PASS_ID,
+      compiled: NOTHING_TO_RUN,
+    }),
+  );
+  const marks = yield* Marks;
+  const text = new TokenizedText(demoFiles["essay.md"]);
+  for (const { label, comment, selectedText } of demoMarks) {
+    const anchor = Option.getOrThrowWith(
+      anchorText(text, { selectedText }),
+      () => new Error(`demo mark not found in the essay: ${selectedText}`),
     );
-    const runs = yield* ReviewRuns;
-    const run = yield* Effect.orDie(
-      runs.createRun({
-        fileId: file.id,
-        versionId: version.id,
-        reviewPassId: DEFAULT_REVIEW_PASS_ID,
-        compiled: NOTHING_TO_RUN,
-      }),
-    );
-    const marks = yield* Marks;
-    const text = new TokenizedText(demoFiles["essay.md"]);
-    for (const { label, comment, selectedText } of demoMarks) {
-      const anchor = Option.getOrThrowWith(
-        anchorText(text, { selectedText }),
-        () => new Error(`demo mark not found in the essay: ${selectedText}`),
-      );
-      yield* marks.save({ ...anchor, runId: run.id, label, comment });
-    }
-    yield* Effect.orDie(
-      runs.completeRun(run.id, {
-        type: "summary",
-        data: { summary: "A demo review of the essay." },
-      }),
-    );
-  });
-}
+    yield* marks.save({ ...anchor, runId: run.id, label, comment });
+  }
+  yield* Effect.orDie(
+    runs.completeRun(run.id, {
+      type: "summary",
+      data: { summary: "A demo review of the essay." },
+    }),
+  );
+});

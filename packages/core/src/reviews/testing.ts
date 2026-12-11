@@ -24,21 +24,18 @@ export const GRAMMAR = new Category({
 
 const seedCategory = ReviewConfig.use((config) => config.saveCategory(GRAMMAR));
 
-/** Creates a workspace with an owner, and returns its id. */
-export const newWorkspace = (name = "Essays") =>
-  Effect.gen(function* () {
-    const workspaces = yield* Workspaces;
-    const owner = yield* Effect.orDie(workspaces.createUser({ email: `${name}@example.com` }));
-    const workspace = yield* Effect.orDie(workspaces.createWorkspace(name, owner.id));
-    return workspace.id;
-  });
+/** Creates a workspace with an owner, as a value for `WorkspaceId`. */
+const workspaceNamed = Effect.fn("workspaceNamed")(function* (name: string) {
+  const workspaces = yield* Workspaces;
+  const owner = yield* Effect.orDie(workspaces.createUser({ email: `${name}@example.com` }));
+  const workspace = yield* Effect.orDie(workspaces.createWorkspace(name, owner.id));
+  return { wsId: workspace.id };
+});
 
 /** The second workspace of `layerTestWorkspace`. */
 export class OtherWorkspace extends Context.Service<OtherWorkspace, { wsId: string }>()(
   "@essayist/core/reviews/testing/OtherWorkspace",
 ) {}
-
-const workspaceNamed = (name: string) => Effect.map(newWorkspace(name), (wsId) => ({ wsId }));
 
 /** The core services over a new database, in a new workspace, with `OtherWorkspace` beside it. */
 export const layerTestWorkspace = Layer.mergeAll(
@@ -54,24 +51,23 @@ export const inOtherWorkspace = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 export const summaryOf = (summary: string): RunResult => ({ type: "summary", data: { summary } });
 
 /** A file with a running review of its first version. */
-export const reviewedFile = (
+export const reviewedFile = Effect.fn("reviewedFile")(function* (
   content = "hello world",
   path = "essay.md",
   compiled: CompiledPass = NOTHING_TO_RUN,
-) =>
-  Effect.gen(function* () {
-    const { file, version } = yield* Effect.orDie(
-      Files.use((files) => files.createAt(path, content)),
-    );
-    const run = yield* Effect.orDie(
-      ReviewRuns.use((runs) =>
-        runs.createRun({
-          fileId: file.id,
-          versionId: version.id,
-          reviewPassId: "essay-review",
-          compiled,
-        }),
-      ),
-    );
-    return { file, version, run };
-  });
+) {
+  const { file, version } = yield* Effect.orDie(
+    Files.use((files) => files.createAt(path, content)),
+  );
+  const run = yield* Effect.orDie(
+    ReviewRuns.use((runs) =>
+      runs.createRun({
+        fileId: file.id,
+        versionId: version.id,
+        reviewPassId: "essay-review",
+        compiled,
+      }),
+    ),
+  );
+  return { file, version, run };
+});
