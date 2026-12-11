@@ -58,7 +58,7 @@
     "dompurify": "^3.5.1",
     "effect": "catalog:",
     "happy-dom": "^21.0.4",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "jose": "catalog:",
     "lexical": "^0.53.0",
     "lucide-preact": "^1.88.0",
