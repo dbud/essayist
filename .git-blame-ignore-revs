@@ -14,3 +14,18 @@ f167fd879b4477f44499180f7d4f2e0086b4e3f8
 
 # refactor(core): read the D1 client of each layer from context (mostly reindented bodies)
 2070ac5c65d7ecfe8bf356e54ded799d364cc22d
+
+# refactor(core): define the marks store and mark placement with Effect.fn (mostly reindented bodies)
+73cbcfefb184ccdc94066cd9c0d7b102c348db93
+
+# test(core): run the config, user state and workspace tests with @effect/vitest (mostly reindented bodies)
+a5ebad3e65ec0b825cb8fa3ae9d24a5d0c71593f
+
+# test(core): run the model tests with @effect/vitest (mostly reindented bodies)
+939a9ad2a096ff533c2f57b02b53350c1304cfe2
+
+# test(core): run the flow tests with @effect/vitest (mostly reindented bodies)
+8b6342038be8144005d13de57530427ceb2a8a99
+
+# test(core): run the pipeline runner tests with @effect/vitest (mostly reindented bodies)
+d25c3ec498cded6b17149e748d46d5b28949df73
