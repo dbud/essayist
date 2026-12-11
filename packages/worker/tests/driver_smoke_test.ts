@@ -169,6 +169,15 @@ test("a stream ends with a done frame once the run settles", async () => {
   expect(end.done).toBe(true);
 });
 
+test("a stream that fails to attach ends without a frame", async () => {
+  const { wsId, run } = await startRun("unreadable.md");
+  await env.DB.prepare("UPDATE review_runs SET compiled = '{}' WHERE id = ?").bind(run.id).run();
+
+  const driver = env.RUN_DRIVER.getByName(run.id);
+  const stream = await driver.stream({ wsId, runId: run.id }, -1, "progress");
+  expect(await new Response(stream).text()).toBe("");
+});
+
 test("a progress stream sends a snapshot of the stored trace and none of its text", async () => {
   const { wsId, run } = await startRun("progress-smoke.md");
   await inWorkspace(

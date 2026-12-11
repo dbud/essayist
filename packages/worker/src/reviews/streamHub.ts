@@ -20,7 +20,7 @@ const KEEPALIVE_TICKS = 120;
 
 const frameEncoder = new TextEncoder();
 
-/** Never emitted by frame builders; the drain closes its controller on seeing it. */
+/** Put in the queue of a stream to end it. Must not reach the browser. */
 const CLOSE_FRAME = "\u0000";
 
 interface Sink {
@@ -38,9 +38,11 @@ export class StreamHub {
 
   constructor(private readonly rt: WorkerRuntime) {}
 
-  /** Open a stream for the run. A trace stream first replays the trace past lastSeq; every stream
-   * then gets a progress snapshot and live frames until the run settles, the connection caps, or
-   * the client goes away. */
+  /**
+   * Opens a stream of the run. A trace stream first replays the trace past `lastSeq`. Every stream
+   * then gets the current progress, and live frames until the run settles, the time limit is
+   * reached, or the client goes away.
+   */
   async stream(
     ref: RunRef,
     lastSeq: number,
@@ -51,20 +53,21 @@ export class StreamHub {
       start: (controller) =>
         this.rt.runPromise(
           this.#attach(sinkId, controller, ref, lastSeq, detail).pipe(
-            // a defect during attach would leave the stream hanging; drop the sink and close it
-            Effect.catchCause(() =>
-              Effect.sync(() => {
-                this.#sinks.delete(sinkId);
-                controller.enqueue(frameEncoder.encode(CLOSE_FRAME));
-              }),
+            Effect.withErrorReporting,
+            Effect.catchCause((cause) =>
+              Effect.andThen(
+                Effect.logError("attaching a review stream failed", cause),
+                this.#endSink(sinkId),
+              ),
             ),
+            Effect.annotateLogs({ ...ref }),
           ),
         ),
       cancel: () => this.rt.runPromise(this.#cancelSink(sinkId)),
     });
   }
 
-  /** The drive reports into the hub: frames reach attached streams, and a settle ends them. */
+  /** Sends the events of a drive to the open streams, and ends them when the run settles. */
   observer(): ReviewObserver {
     return {
       onTrace: (event) => this.#onTrace(event),
@@ -164,18 +167,24 @@ export class StreamHub {
     );
   }
 
-  /** Runs after the done frame, so streams end only after it. */
+  /** Ends all streams. Called after the done frame, which is then their last. */
   #closeSinks(): Effect.Effect<void> {
     return this.#mutex.withPermits(1)(
       Effect.gen({ self: this }, function* () {
-        const sinks = [...this.#sinks.values()];
-        this.#sinks.clear();
-        for (const sink of sinks) {
-          yield* Fiber.interrupt(sink.pingFiber);
-          yield* Queue.offer(sink.queue, CLOSE_FRAME);
-        }
+        for (const sinkId of this.#sinks.keys()) yield* this.#endSink(sinkId);
       }),
     );
+  }
+
+  /** Ends a stream after the frames already in its queue. */
+  #endSink(sinkId: number): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const sink = this.#sinks.get(sinkId);
+      if (sink === undefined) return;
+      this.#sinks.delete(sinkId);
+      yield* Fiber.interrupt(sink.pingFiber);
+      yield* Queue.offer(sink.queue, CLOSE_FRAME);
+    });
   }
 
   #cancelSink(sinkId: number): Effect.Effect<void> {
@@ -188,7 +197,7 @@ export class StreamHub {
     });
   }
 
-  // The connection cap: after the last ping, the sink closes and the browser reattaches.
+  /** Pings until the time limit, and then ends the stream. The browser connects again by itself. */
   #keepalive(queue: Queue.Queue<string>): Effect.Effect<void> {
     return Effect.gen(function* () {
       for (let tick = 0; tick < KEEPALIVE_TICKS; tick++) {
