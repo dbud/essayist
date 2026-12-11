@@ -51,6 +51,7 @@ export const layerLocalDrivers: Layer.Layer<RunDrivers | LocalDrivers, never, Dr
 /** Wakes stale runs every 15 seconds, for a process without a cron. */
 export const layerWakeStaleRuns: Layer.Layer<never, never, RunDrivers | ReviewPacing | ReviewRuns> =
   wakeStaleRuns.pipe(
+    Effect.withErrorReporting,
     Effect.catchCause((cause) => Effect.logError("waking stale review runs failed", { cause })),
     Effect.repeat(Schedule.spaced(Duration.seconds(15))),
     Effect.forkScoped,

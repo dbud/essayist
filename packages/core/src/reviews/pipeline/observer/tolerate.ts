@@ -4,7 +4,7 @@ import { asMessage } from "#/errors.ts";
 
 import type { ReviewObserver } from "./types.ts";
 
-/** A failing observer is a logged defect, never a failed run. */
+/** A crash of the observer is reported, and the run goes on. */
 export function tolerate(observer: ReviewObserver): ReviewObserver {
   return {
     onTrace: (event) => logDefect(observer.onTrace(event)),
@@ -13,7 +13,10 @@ export function tolerate(observer: ReviewObserver): ReviewObserver {
 }
 
 function logDefect<A>(self: Effect.Effect<A>): Effect.Effect<void | A> {
-  return Effect.catchDefect(self, (cause) =>
-    Effect.logError("review observer failed", { error: asMessage(cause) }),
+  return self.pipe(
+    Effect.withErrorReporting,
+    Effect.catchDefect((defect) =>
+      Effect.logError("review observer failed", { error: asMessage(defect) }),
+    ),
   );
 }

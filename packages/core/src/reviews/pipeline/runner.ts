@@ -45,9 +45,7 @@ export const resumeReviewRun = Effect.fn("resumeReviewRun")(function* (
   const priorTrace = yield* traces.get(run.id);
   const priorLastSeq = priorTrace.at(-1)?.seq;
   const seq = priorLastSeq === undefined ? 0 : priorLastSeq + 1;
-  return yield* Effect.annotateLogs(execute(compiled, run, seq, priorTrace, tolerate(observer)), {
-    runId: run.id,
-  });
+  return yield* execute(compiled, run, seq, priorTrace, tolerate(observer));
 });
 
 /** Claims the lease on the run for a new owner. Fails when another driver holds a live lease. */
@@ -78,13 +76,13 @@ const heartbeatLoop = Effect.fn("heartbeatLoop")(function* (
     const held = yield* Effect.exit(
       Effect.uninterruptible(
         Effect.provideService(runs.heartbeatRun(runId, owner), WorkspaceId, { wsId }),
-      ),
+      ).pipe(Effect.withErrorReporting),
     );
     if (Exit.isFailure(held)) {
       yield* Effect.logError("review run heartbeat failed", held.cause);
     } else if (!held.value && !warnedLeaseLost) {
       warnedLeaseLost = true;
-      yield* Effect.logWarning("review run lease lost", { runId });
+      yield* Effect.logWarning("review run lease lost");
     }
     yield* Effect.sleep(heartbeatMs);
   }

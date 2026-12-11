@@ -20,9 +20,11 @@ export const wakeStaleRuns: Effect.Effect<void, never, RunDrivers | ReviewPacing
     const drivers = yield* RunDrivers;
     const { staleMs } = yield* ReviewPacing;
     for (const ref of yield* runs.staleRuns(staleMs)) {
-      yield* Effect.logWarning("waking a stale review run", ref);
-      yield* Effect.catchCause(drivers.wake(ref), (cause) =>
-        Effect.logError("waking a stale review run failed", { ref, cause }),
+      yield* Effect.logWarning("waking a stale review run").pipe(
+        Effect.andThen(drivers.wake(ref)),
+        Effect.withErrorReporting,
+        Effect.catchCause((cause) => Effect.logError("waking a stale review run failed", cause)),
+        Effect.annotateLogs({ ...ref }),
       );
     }
   });

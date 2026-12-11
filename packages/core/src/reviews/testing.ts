@@ -1,6 +1,6 @@
 /** Fixtures for tests: a database with two workspaces, and files under review. */
 
-import { Context, Effect, Layer, Option } from "effect";
+import { Context, Effect, ErrorReporter, Layer, Option, References } from "effect";
 
 import { ReviewConfig } from "#/config/service.ts";
 import { Category } from "#/config/types.ts";
@@ -71,3 +71,12 @@ export const reviewedFile = Effect.fn("reviewedFile")(function* (
   );
   return { file, version, run };
 });
+
+/** Collects the reported errors in `reports`, as their messages and log annotations. */
+export const collectReports = () => {
+  const reports: [message: string, annotations: Readonly<Record<string, unknown>>][] = [];
+  const reporter = ErrorReporter.make(({ error, fiber }) => {
+    reports.push([error.message, fiber.getRef(References.CurrentLogAnnotations)]);
+  });
+  return { reports, layer: ErrorReporter.layer([reporter]) };
+};

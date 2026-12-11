@@ -10,7 +10,7 @@ import { createFakeModel, providerError } from "#/model/testing.ts";
 import { readPass } from "#/reviews/pass/check.ts";
 import { compilePass } from "#/reviews/pass/compile.ts";
 import { ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
-import { layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
+import { collectReports, layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
 import { TraceEvents } from "#/reviews/trace/service.ts";
 import type { TraceEvent } from "#/reviews/trace/types.ts";
 import type { CompiledPass, ReviewRun } from "#/reviews/types.ts";
@@ -410,6 +410,32 @@ layer(layerTest, { buildPerTest: true })((it) => {
       const row = yield* ReviewRuns.use((runs) => runs.getRun(run.id));
       assertEquals(row.leaseOwner, Option.none());
       assertEquals(row.heartbeatAt, Option.none());
+    }),
+  );
+
+  it.effect("resumeReviewRun -- a failed heartbeat is reported, and the run goes on", () =>
+    Effect.gen(function* () {
+      const { model } = createFakeModel([{ text: TEXT }, { text: SUMMARY }]);
+      const { reports, layer: layerReports } = collectReports();
+
+      const run = yield* review(SHORT, "hello brave world").pipe(
+        Effect.provide([model, layerReports]),
+        Effect.provideServiceEffect(
+          ReviewRuns,
+          Effect.map(ReviewRuns, (runs) =>
+            ReviewRuns.of({
+              ...runs,
+              heartbeatRun: () => Effect.die(new Error("no database")),
+            }),
+          ),
+        ),
+      );
+
+      assertEquals(run.status, "completed");
+      assertEquals(
+        reports.map(([message]) => message),
+        ["no database"],
+      );
     }),
   );
 

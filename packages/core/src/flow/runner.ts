@@ -209,10 +209,13 @@ export class FlowRunner<E, R = never> {
     });
   }
 
-  /** A listener defect is logged and dropped, not failed into the run. */
+  /** A crash of the listener is reported, and the run goes on. */
   #emit(event: FlowEvent<E>): Effect.Effect<void> {
-    return Effect.catchDefect(this.#onEvent?.(event) ?? Effect.void, (defect) =>
-      Effect.logError("flow event listener failed", { error: asMessage(defect) }),
+    return (this.#onEvent?.(event) ?? Effect.void).pipe(
+      Effect.withErrorReporting,
+      Effect.catchDefect((defect) =>
+        Effect.logError("flow event listener failed", { error: asMessage(defect) }),
+      ),
     );
   }
 }

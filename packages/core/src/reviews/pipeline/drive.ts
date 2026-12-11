@@ -28,9 +28,10 @@ export const driveReviewRun = Effect.fn("driveReviewRun")(
   },
   Effect.catchTag("ReviewLeaseTakenError", () => Effect.succeed(false)),
   Effect.catchTag("ReviewRunMissingError", () => Effect.succeed(true)),
+  Effect.withErrorReporting({ defectsOnly: true }),
   Effect.catchDefect((defect) =>
     Effect.as(Effect.logError("review drive crashed", Cause.die(defect)), false),
   ),
   (drive, { runId, wsId }) =>
-    drive.pipe(Effect.annotateLogs({ runId }), Effect.provideService(WorkspaceId, { wsId })),
+    drive.pipe(Effect.annotateLogs({ runId, wsId }), Effect.provideService(WorkspaceId, { wsId })),
 );
