@@ -63,18 +63,19 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
 
       const getCategory = (id: string) =>
         required(findCategory({ id }), missing(`category "${id}"`));
-      const getCategories = (ids: readonly string[]) =>
-        Effect.gen(function* () {
-          if (ids.length === 0) return [];
-          const found = yield* Effect.orDie(findCategoriesIn({ ids }));
-          const byId = new Map(found.map((category) => [category.id, category]));
-          const absent = ids.filter((id) => !byId.has(id));
-          if (absent.length > 0) {
-            const what = `categories ${absent.map((id) => `"${id}"`).join(", ")}`;
-            return yield* new ConfigMissingError({ what });
-          }
-          return ids.flatMap((id) => byId.get(id) ?? []);
-        });
+      const getCategories = Effect.fn("ReviewConfig.getCategories")(function* (
+        ids: readonly string[],
+      ) {
+        if (ids.length === 0) return [];
+        const found = yield* Effect.orDie(findCategoriesIn({ ids }));
+        const byId = new Map(found.map((category) => [category.id, category]));
+        const absent = ids.filter((id) => !byId.has(id));
+        if (absent.length > 0) {
+          const what = `categories ${absent.map((id) => `"${id}"`).join(", ")}`;
+          return yield* new ConfigMissingError({ what });
+        }
+        return ids.flatMap((id) => byId.get(id) ?? []);
+      });
       const saveCategory = (category: Category) => Effect.orDie(upsertCategory(category));
       const deleteCategory = (id: string) =>
         Effect.asVoid(Effect.orDie(client`DELETE FROM categories WHERE id = ${id}`));
@@ -94,17 +95,18 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
         );
 
       // a single batch, so a reader never sees two active passes, or none while switching
-      const setActiveReviewPass = (reviewPassId: string) =>
-        Effect.gen(function* () {
-          const [, activated] = yield* Effect.orDie(
-            client.batch([
-              client`UPDATE review_passes SET active = 0 WHERE active = 1 AND id <> ${reviewPassId}
+      const setActiveReviewPass = Effect.fn("ReviewConfig.setActiveReviewPass")(function* (
+        reviewPassId: string,
+      ) {
+        const [, activated] = yield* Effect.orDie(
+          client.batch([
+            client`UPDATE review_passes SET active = 0 WHERE active = 1 AND id <> ${reviewPassId}
             AND EXISTS (SELECT 1 FROM review_passes WHERE id = ${reviewPassId})`,
-              client`UPDATE review_passes SET active = 1 WHERE id = ${reviewPassId} RETURNING id`,
-            ]),
-          );
-          return activated.length > 0;
-        });
+            client`UPDATE review_passes SET active = 1 WHERE id = ${reviewPassId} RETURNING id`,
+          ]),
+        );
+        return activated.length > 0;
+      });
 
       const clearActiveReviewPass = () =>
         Effect.asVoid(Effect.orDie(client`UPDATE review_passes SET active = 0 WHERE active = 1`));

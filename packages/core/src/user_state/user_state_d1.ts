@@ -59,10 +59,12 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
         Option.map(({ wsId }) => wsId),
       );
 
-    const setSelectedWorkspace = (userId: string, wsId: string) =>
-      Effect.gen(function* () {
-        yield* Effect.orDie(upsertOpened({ userId, wsId, at: yield* DateTime.now }));
-      });
+    const setSelectedWorkspace = Effect.fn("UserState.setSelectedWorkspace")(function* (
+      userId: string,
+      wsId: string,
+    ) {
+      yield* Effect.orDie(upsertOpened({ userId, wsId, at: yield* DateTime.now }));
+    });
 
     const getSelectedFile = (userId: string, wsId: string) =>
       Effect.map(
@@ -70,10 +72,13 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
         Option.map(({ fileId }) => fileId),
       );
 
-    const setSelectedFile = (userId: string, wsId: string, fileId: string) =>
-      Effect.gen(function* () {
-        yield* Effect.orDie(upsertSelectedFile({ userId, wsId, fileId, at: yield* DateTime.now }));
-      });
+    const setSelectedFile = Effect.fn("UserState.setSelectedFile")(function* (
+      userId: string,
+      wsId: string,
+      fileId: string,
+    ) {
+      yield* Effect.orDie(upsertSelectedFile({ userId, wsId, fileId, at: yield* DateTime.now }));
+    });
 
     return UserState.of({
       getSelectedWorkspace,

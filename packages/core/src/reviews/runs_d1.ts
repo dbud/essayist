@@ -158,110 +158,109 @@ export const layerReviewRunsD1: Layer.Layer<ReviewRuns, never, D1Client.D1Client
 
     const missing = (runId: string) => () => new ReviewRunMissingError({ runId });
 
-    const getRun = (runId: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        return yield* required(findRun({ wsId, runId }), missing(runId));
-      });
+    const getRun = Effect.fn("ReviewRuns.getRun")(function* (runId: string) {
+      const { wsId } = yield* WorkspaceId;
+      return yield* required(findRun({ wsId, runId }), missing(runId));
+    });
 
-    const getCompiledPass = (runId: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const { compiled } = yield* required(findCompiled({ wsId, runId }), missing(runId));
-        return compiled;
-      });
+    const getCompiledPass = Effect.fn("ReviewRuns.getCompiledPass")(function* (runId: string) {
+      const { wsId } = yield* WorkspaceId;
+      const { compiled } = yield* required(findCompiled({ wsId, runId }), missing(runId));
+      return compiled;
+    });
 
-    const createRun = (input: {
+    const createRun = Effect.fn("ReviewRuns.createRun")(function* (input: {
       fileId: string;
       versionId: string;
       reviewPassId: string;
       compiled: CompiledPass;
-    }) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const ids = yield* Ids;
-        const created = yield* Effect.orDie(
-          insertRun({ ...input, wsId, runId: ids.next(), startedAt: yield* DateTime.now }),
-        );
-        if (Option.isSome(created)) return created.value;
-        const active = yield* Effect.orDie(findActiveRun(input));
-        if (Option.isNone(active)) return yield* Effect.fail(new FileMissingError(input));
-        return yield* Effect.fail(new ReviewRunActiveError({ runId: active.value.id }));
-      });
+    }) {
+      const { wsId } = yield* WorkspaceId;
+      const ids = yield* Ids;
+      const created = yield* Effect.orDie(
+        insertRun({ ...input, wsId, runId: ids.next(), startedAt: yield* DateTime.now }),
+      );
+      if (Option.isSome(created)) return created.value;
+      const active = yield* Effect.orDie(findActiveRun(input));
+      if (Option.isNone(active)) return yield* Effect.fail(new FileMissingError(input));
+      return yield* Effect.fail(new ReviewRunActiveError({ runId: active.value.id }));
+    });
 
-    const listRuns = (fileId?: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        return yield* Effect.orDie(findRuns({ wsId, fileId }));
-      });
+    const listRuns = Effect.fn("ReviewRuns.listRuns")(function* (fileId?: string) {
+      const { wsId } = yield* WorkspaceId;
+      return yield* Effect.orDie(findRuns({ wsId, fileId }));
+    });
 
-    const settle = (
+    const settle = Effect.fn("settle")(function* (
       runId: string,
       status: ReviewRunStatus,
       ended: { result?: RunResult; error?: string },
-    ) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        return yield* required(
-          settleRun({
-            wsId,
-            runId,
-            status,
-            at: yield* DateTime.now,
-            result: ended.result ?? null,
-            error: ended.error ?? null,
-          }),
-          missing(runId),
-        );
-      });
+    ) {
+      const { wsId } = yield* WorkspaceId;
+      return yield* required(
+        settleRun({
+          wsId,
+          runId,
+          status,
+          at: yield* DateTime.now,
+          result: ended.result ?? null,
+          error: ended.error ?? null,
+        }),
+        missing(runId),
+      );
+    });
 
     const completeRun = (runId: string, result?: RunResult) =>
       settle(runId, "completed", result === undefined ? {} : { result });
 
     const failRun = (runId: string, error: string) => settle(runId, "failed", { error });
 
-    const claimRun = (runId: string, { owner, staleMs }: { owner: string; staleMs: number }) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const at = yield* DateTime.now;
-        const staleBefore = DateTime.subtract(at, { milliseconds: staleMs });
-        return yield* Effect.orDie(claimLease({ wsId, runId, owner, at, staleBefore }));
-      });
+    const claimRun = Effect.fn("ReviewRuns.claimRun")(function* (
+      runId: string,
+      { owner, staleMs }: { owner: string; staleMs: number },
+    ) {
+      const { wsId } = yield* WorkspaceId;
+      const at = yield* DateTime.now;
+      const staleBefore = DateTime.subtract(at, { milliseconds: staleMs });
+      return yield* Effect.orDie(claimLease({ wsId, runId, owner, at, staleBefore }));
+    });
 
-    const heartbeatRun = (runId: string, owner: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const renewed = yield* Effect.orDie(
-          renewLease({ wsId, runId, owner, at: yield* DateTime.now }),
-        );
-        return Option.isSome(renewed);
-      });
+    const heartbeatRun = Effect.fn("ReviewRuns.heartbeatRun")(function* (
+      runId: string,
+      owner: string,
+    ) {
+      const { wsId } = yield* WorkspaceId;
+      const renewed = yield* Effect.orDie(
+        renewLease({ wsId, runId, owner, at: yield* DateTime.now }),
+      );
+      return Option.isSome(renewed);
+    });
 
-    const deleteRun = (runId: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const deleted = yield* Effect.orDie(deleteSettledRun({ wsId, runId }));
-        if (Option.isSome(deleted)) return;
-        yield* getRun(runId);
-        return yield* Effect.fail(new ReviewRunActiveError({ runId }));
-      });
+    const deleteRun = Effect.fn("ReviewRuns.deleteRun")(function* (runId: string) {
+      const { wsId } = yield* WorkspaceId;
+      const deleted = yield* Effect.orDie(deleteSettledRun({ wsId, runId }));
+      if (Option.isSome(deleted)) return;
+      yield* getRun(runId);
+      return yield* Effect.fail(new ReviewRunActiveError({ runId }));
+    });
 
-    const deleteRuns = (fileId: string, versionId?: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const deleted = yield* Effect.orDie(deleteFileRuns({ wsId, fileId, versionId }));
-        if (deleted.length > 0) return deleted.length;
-        const active = yield* Effect.orDie(findActiveRun({ fileId }));
-        if (Option.isNone(active)) return 0;
-        if (versionId !== undefined && active.value.versionId !== versionId) return 0;
-        return yield* Effect.fail(new ReviewRunActiveError({ runId: active.value.id }));
-      });
+    const deleteRuns = Effect.fn("ReviewRuns.deleteRuns")(function* (
+      fileId: string,
+      versionId?: string,
+    ) {
+      const { wsId } = yield* WorkspaceId;
+      const deleted = yield* Effect.orDie(deleteFileRuns({ wsId, fileId, versionId }));
+      if (deleted.length > 0) return deleted.length;
+      const active = yield* Effect.orDie(findActiveRun({ fileId }));
+      if (Option.isNone(active)) return 0;
+      if (versionId !== undefined && active.value.versionId !== versionId) return 0;
+      return yield* Effect.fail(new ReviewRunActiveError({ runId: active.value.id }));
+    });
 
-    const staleRuns = (staleMs: number) =>
-      Effect.gen(function* () {
-        const staleBefore = DateTime.subtract(yield* DateTime.now, { milliseconds: staleMs });
-        return yield* Effect.orDie(findStaleRuns({ staleBefore }));
-      });
+    const staleRuns = Effect.fn("ReviewRuns.staleRuns")(function* (staleMs: number) {
+      const staleBefore = DateTime.subtract(yield* DateTime.now, { milliseconds: staleMs });
+      return yield* Effect.orDie(findStaleRuns({ staleBefore }));
+    });
 
     return ReviewRuns.of({
       createRun,

@@ -161,23 +161,22 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
         RETURNING role`,
     });
 
-    const createUser = (data: UserInput) =>
-      Effect.gen(function* () {
-        const ids = yield* Ids;
-        const user = new User({
-          id: ids.next(),
-          email: data.email,
-          name: present(data.name),
-          picture: present(data.picture),
-          role: "writer",
-          createdAt: yield* DateTime.now,
-        });
-        const inserted = yield* Effect.orDie(insertUser(user));
-        if (Option.isNone(inserted)) {
-          return yield* Effect.fail(new UserEmailTakenError({ email: data.email }));
-        }
-        return inserted.value;
+    const createUser = Effect.fn("Workspaces.createUser")(function* (data: UserInput) {
+      const ids = yield* Ids;
+      const user = new User({
+        id: ids.next(),
+        email: data.email,
+        name: present(data.name),
+        picture: present(data.picture),
+        role: "writer",
+        createdAt: yield* DateTime.now,
       });
+      const inserted = yield* Effect.orDie(insertUser(user));
+      if (Option.isNone(inserted)) {
+        return yield* Effect.fail(new UserEmailTakenError({ email: data.email }));
+      }
+      return inserted.value;
+    });
 
     const getUser = (id: string) => Effect.orDie(findUser({ id }));
 
@@ -198,34 +197,38 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
     const setUserRole = (id: string, role: UserRole) =>
       required(updateRole({ id, role }), missing(id));
 
-    const createWorkspace = (name: string, createdBy: string) =>
-      Effect.gen(function* () {
-        const ids = yield* Ids;
-        const createdAt = yield* DateTime.now;
-        const workspace = new Workspace({
-          id: ids.next(),
-          name,
-          createdBy,
-          createdAt,
-          deletedAt: Option.none(),
-          deletedBy: Option.none(),
-        });
-        const owner = new WorkspaceMember({
-          wsId: workspace.id,
-          userId: createdBy,
-          role: "owner",
-          createdAt,
-        });
-        yield* Effect.orDie(insertWorkspace({ workspace, owner }));
-        return workspace;
+    const createWorkspace = Effect.fn("Workspaces.createWorkspace")(function* (
+      name: string,
+      createdBy: string,
+    ) {
+      const ids = yield* Ids;
+      const createdAt = yield* DateTime.now;
+      const workspace = new Workspace({
+        id: ids.next(),
+        name,
+        createdBy,
+        createdAt,
+        deletedAt: Option.none(),
+        deletedBy: Option.none(),
       });
+      const owner = new WorkspaceMember({
+        wsId: workspace.id,
+        userId: createdBy,
+        role: "owner",
+        createdAt,
+      });
+      yield* Effect.orDie(insertWorkspace({ workspace, owner }));
+      return workspace;
+    });
 
-    const deleteWorkspace = (wsId: string, deletedBy: string) =>
-      Effect.gen(function* () {
-        const deletedAt = yield* DateTime.now;
-        const row = yield* Effect.orDie(markDeleted({ id: wsId, deletedAt, deletedBy }));
-        return Option.isSome(row);
-      });
+    const deleteWorkspace = Effect.fn("Workspaces.deleteWorkspace")(function* (
+      wsId: string,
+      deletedBy: string,
+    ) {
+      const deletedAt = yield* DateTime.now;
+      const row = yield* Effect.orDie(markDeleted({ id: wsId, deletedAt, deletedBy }));
+      return Option.isSome(row);
+    });
 
     const listWorkspacesForUser = (userId: string) =>
       findMemberWorkspaces({ userId }).pipe(
@@ -240,33 +243,41 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
 
     const getMembers = (wsId: string) => Effect.orDie(findMembers({ wsId }));
 
-    const addMember = (wsId: string, userId: string, role: Role) =>
-      Effect.gen(function* () {
-        const member = new WorkspaceMember({ wsId, userId, role, createdAt: yield* DateTime.now });
-        const row = yield* Effect.orDie(upsertMember(member));
-        if (Option.isNone(row)) return yield* Effect.fail(new LastOwnerError({ wsId }));
-        return row.value;
-      });
+    const addMember = Effect.fn("Workspaces.addMember")(function* (
+      wsId: string,
+      userId: string,
+      role: Role,
+    ) {
+      const member = new WorkspaceMember({ wsId, userId, role, createdAt: yield* DateTime.now });
+      const row = yield* Effect.orDie(upsertMember(member));
+      if (Option.isNone(row)) return yield* Effect.fail(new LastOwnerError({ wsId }));
+      return row.value;
+    });
 
-    const removeMember = (wsId: string, userId: string) =>
-      Effect.gen(function* () {
-        const removed = yield* Effect.orDie(deleteMember({ wsId, userId }));
-        if (Option.isSome(removed)) return true;
-        // nothing was deleted: either not a member, or the last owner
-        const member = yield* Effect.orDie(findMember({ wsId, userId }));
-        if (Option.exists(member, ({ role }) => role === "owner")) {
-          return yield* Effect.fail(new LastOwnerError({ wsId }));
-        }
-        return false;
-      });
+    const removeMember = Effect.fn("Workspaces.removeMember")(function* (
+      wsId: string,
+      userId: string,
+    ) {
+      const removed = yield* Effect.orDie(deleteMember({ wsId, userId }));
+      if (Option.isSome(removed)) return true;
+      // nothing was deleted: either not a member, or the last owner
+      const member = yield* Effect.orDie(findMember({ wsId, userId }));
+      if (Option.exists(member, ({ role }) => role === "owner")) {
+        return yield* Effect.fail(new LastOwnerError({ wsId }));
+      }
+      return false;
+    });
 
-    const hasAccess = (wsId: string, userId: string, role?: Role) =>
-      Effect.gen(function* () {
-        const access = yield* Effect.orDie(findAccess({ wsId, userId }));
-        if (Option.isNone(access)) return false;
-        // owner satisfies an editor requirement
-        return role !== "owner" || access.value.role === "owner";
-      });
+    const hasAccess = Effect.fn("Workspaces.hasAccess")(function* (
+      wsId: string,
+      userId: string,
+      role?: Role,
+    ) {
+      const access = yield* Effect.orDie(findAccess({ wsId, userId }));
+      if (Option.isNone(access)) return false;
+      // owner satisfies an editor requirement
+      return role !== "owner" || access.value.role === "owner";
+    });
 
     return Workspaces.of({
       createUser,

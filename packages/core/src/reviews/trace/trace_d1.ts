@@ -41,12 +41,11 @@ export const layerTraceEventsD1: Layer.Layer<TraceEvents, never, D1Client.D1Clie
     const append = (runId: string, event: TraceEvent) =>
       Effect.orDie(insertEvent({ runId, seq: event.seq, event }));
 
-    const get = (runId: string, afterSeq?: number) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const rows = yield* Effect.orDie(findEvents({ wsId, runId, afterSeq }));
-        return rows.map((row) => row.event);
-      });
+    const get = Effect.fn("TraceEvents.get")(function* (runId: string, afterSeq?: number) {
+      const { wsId } = yield* WorkspaceId;
+      const rows = yield* Effect.orDie(findEvents({ wsId, runId, afterSeq }));
+      return rows.map((row) => row.event);
+    });
 
     return TraceEvents.of({ append, get });
   }),
