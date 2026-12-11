@@ -210,10 +210,13 @@ export const layerReviewRunsD1: Layer.Layer<ReviewRuns, never, D1Client.D1Client
       );
     });
 
-    const completeRun = (runId: string, result?: RunResult) =>
-      settle(runId, "completed", result === undefined ? {} : { result });
+    const completeRun = Effect.fn("ReviewRuns.completeRun")((runId: string, result?: RunResult) =>
+      settle(runId, "completed", result === undefined ? {} : { result }),
+    );
 
-    const failRun = (runId: string, error: string) => settle(runId, "failed", { error });
+    const failRun = Effect.fn("ReviewRuns.failRun")((runId: string, error: string) =>
+      settle(runId, "failed", { error }),
+    );
 
     const claimRun = Effect.fn("ReviewRuns.claimRun")(function* (
       runId: string,

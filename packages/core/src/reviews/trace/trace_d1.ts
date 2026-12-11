@@ -38,8 +38,9 @@ export const layerTraceEventsD1: Layer.Layer<TraceEvents, never, D1Client.D1Clie
         ORDER BY e.seq`,
     });
 
-    const append = (runId: string, event: TraceEvent) =>
-      Effect.orDie(insertEvent({ runId, seq: event.seq, event }));
+    const append = Effect.fn("TraceEvents.append")((runId: string, event: TraceEvent) =>
+      Effect.orDie(insertEvent({ runId, seq: event.seq, event })),
+    );
 
     const get = Effect.fn("TraceEvents.get")(function* (runId: string, afterSeq?: number) {
       const { wsId } = yield* WorkspaceId;

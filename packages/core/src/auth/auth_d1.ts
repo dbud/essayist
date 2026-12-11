@@ -69,7 +69,9 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
         );
       });
 
-      const deleteSession = (id: string): Effect.Effect<void> => Effect.orDie(sessions.delete(id));
+      const deleteSession = Effect.fn("AuthStore.deleteSession")((id: string) =>
+        Effect.orDie(sessions.delete(id)),
+      );
 
       const setRefreshToken = Effect.fn("AuthStore.setRefreshToken")(function* (
         userId: string,
@@ -79,15 +81,17 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
         yield* Effect.orDie(upsertRefreshTokenRow({ userId, refreshToken, updatedAt }));
       });
 
-      const getRefreshToken = (userId: string): Effect.Effect<Option.Option<string>> =>
+      const getRefreshToken = Effect.fn("AuthStore.getRefreshToken")((userId: string) =>
         refreshTokens.findById(userId).pipe(
           Effect.map((row) => Option.some(row.refreshToken)),
           Effect.catchTag("NoSuchElementError", () => Effect.succeed(Option.none())),
           Effect.orDie,
-        );
+        ),
+      );
 
-      const deleteRefreshToken = (userId: string): Effect.Effect<void> =>
-        Effect.orDie(refreshTokens.delete(userId));
+      const deleteRefreshToken = Effect.fn("AuthStore.deleteRefreshToken")((userId: string) =>
+        Effect.orDie(refreshTokens.delete(userId)),
+      );
 
       return AuthStore.of({
         createSession,

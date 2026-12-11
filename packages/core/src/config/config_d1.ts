@@ -61,8 +61,9 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
 
       const missing = (what: string) => () => new ConfigMissingError({ what });
 
-      const getCategory = (id: string) =>
-        required(findCategory({ id }), missing(`category "${id}"`));
+      const getCategory = Effect.fn("ReviewConfig.getCategory")((id: string) =>
+        required(findCategory({ id }), missing(`category "${id}"`)),
+      );
       const getCategories = Effect.fn("ReviewConfig.getCategories")(function* (
         ids: readonly string[],
       ) {
@@ -76,23 +77,35 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
         }
         return ids.flatMap((id) => byId.get(id) ?? []);
       });
-      const saveCategory = (category: Category) => Effect.orDie(upsertCategory(category));
-      const deleteCategory = (id: string) =>
-        Effect.asVoid(Effect.orDie(client`DELETE FROM categories WHERE id = ${id}`));
-      const listCategories = () => Effect.orDie(findCategories(undefined));
+      const saveCategory = Effect.fn("ReviewConfig.saveCategory")((category: Category) =>
+        Effect.orDie(upsertCategory(category)),
+      );
+      const deleteCategory = Effect.fn("ReviewConfig.deleteCategory")((id: string) =>
+        Effect.asVoid(Effect.orDie(client`DELETE FROM categories WHERE id = ${id}`)),
+      );
+      const listCategories = Effect.fn("ReviewConfig.listCategories")(() =>
+        Effect.orDie(findCategories(undefined)),
+      );
 
-      const getReviewPass = (id: string) =>
-        required(findReviewPass({ id }), missing(`review pass "${id}"`));
-      const saveReviewPass = (pass: ReviewPass) => Effect.orDie(upsertReviewPass(pass));
-      const deleteReviewPass = (id: string) =>
-        Effect.asVoid(Effect.orDie(client`DELETE FROM review_passes WHERE id = ${id}`));
-      const listReviewPasses = () => Effect.orDie(findReviewPasses(undefined));
+      const getReviewPass = Effect.fn("ReviewConfig.getReviewPass")((id: string) =>
+        required(findReviewPass({ id }), missing(`review pass "${id}"`)),
+      );
+      const saveReviewPass = Effect.fn("ReviewConfig.saveReviewPass")((pass: ReviewPass) =>
+        Effect.orDie(upsertReviewPass(pass)),
+      );
+      const deleteReviewPass = Effect.fn("ReviewConfig.deleteReviewPass")((id: string) =>
+        Effect.asVoid(Effect.orDie(client`DELETE FROM review_passes WHERE id = ${id}`)),
+      );
+      const listReviewPasses = Effect.fn("ReviewConfig.listReviewPasses")(() =>
+        Effect.orDie(findReviewPasses(undefined)),
+      );
 
-      const getActiveReviewPassId = () =>
+      const getActiveReviewPassId = Effect.fn("ReviewConfig.getActiveReviewPassId")(() =>
         Effect.map(
           Effect.orDie(findActiveReviewPass(undefined)),
           Option.map(({ id }) => id),
-        );
+        ),
+      );
 
       // a single batch, so a reader never sees two active passes, or none while switching
       const setActiveReviewPass = Effect.fn("ReviewConfig.setActiveReviewPass")(function* (
@@ -108,8 +121,9 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
         return activated.length > 0;
       });
 
-      const clearActiveReviewPass = () =>
-        Effect.asVoid(Effect.orDie(client`UPDATE review_passes SET active = 0 WHERE active = 1`));
+      const clearActiveReviewPass = Effect.fn("ReviewConfig.clearActiveReviewPass")(() =>
+        Effect.asVoid(Effect.orDie(client`UPDATE review_passes SET active = 0 WHERE active = 1`)),
+      );
 
       return ReviewConfig.of({
         getCategory,

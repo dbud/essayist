@@ -178,13 +178,15 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
       return inserted.value;
     });
 
-    const getUser = (id: string) => Effect.orDie(findUser({ id }));
+    const getUser = Effect.fn("Workspaces.getUser")((id: string) => Effect.orDie(findUser({ id })));
 
-    const getUserByEmail = (email: string) => Effect.orDie(findUserByEmail({ email }));
+    const getUserByEmail = Effect.fn("Workspaces.getUserByEmail")((email: string) =>
+      Effect.orDie(findUserByEmail({ email })),
+    );
 
     const missing = (userId: string) => () => new UserMissingError({ userId });
 
-    const updateUser = (id: string, changes: UserProfile) =>
+    const updateUser = Effect.fn("Workspaces.updateUser")((id: string, changes: UserProfile) =>
       required(
         updateProfile({
           id,
@@ -192,10 +194,12 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
           picture: Option.getOrNull(present(changes.picture)),
         }),
         missing(id),
-      );
+      ),
+    );
 
-    const setUserRole = (id: string, role: UserRole) =>
-      required(updateRole({ id, role }), missing(id));
+    const setUserRole = Effect.fn("Workspaces.setUserRole")((id: string, role: UserRole) =>
+      required(updateRole({ id, role }), missing(id)),
+    );
 
     const createWorkspace = Effect.fn("Workspaces.createWorkspace")(function* (
       name: string,
@@ -230,7 +234,7 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
       return Option.isSome(row);
     });
 
-    const listWorkspacesForUser = (userId: string) =>
+    const listWorkspacesForUser = Effect.fn("Workspaces.listWorkspacesForUser")((userId: string) =>
       findMemberWorkspaces({ userId }).pipe(
         Effect.map((rows) =>
           rows.map(({ memberRole, ...fields }) => ({
@@ -239,9 +243,12 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
           })),
         ),
         Effect.orDie,
-      );
+      ),
+    );
 
-    const getMembers = (wsId: string) => Effect.orDie(findMembers({ wsId }));
+    const getMembers = Effect.fn("Workspaces.getMembers")((wsId: string) =>
+      Effect.orDie(findMembers({ wsId })),
+    );
 
     const addMember = Effect.fn("Workspaces.addMember")(function* (
       wsId: string,

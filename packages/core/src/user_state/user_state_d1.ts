@@ -53,11 +53,12 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
         ON CONFLICT (userId, wsId) DO UPDATE SET selectedFileId = excluded.selectedFileId`,
     });
 
-    const getSelectedWorkspace = (userId: string) =>
+    const getSelectedWorkspace = Effect.fn("UserState.getSelectedWorkspace")((userId: string) =>
       Effect.map(
         Effect.orDie(findLastOpened({ userId })),
         Option.map(({ wsId }) => wsId),
-      );
+      ),
+    );
 
     const setSelectedWorkspace = Effect.fn("UserState.setSelectedWorkspace")(function* (
       userId: string,
@@ -66,11 +67,12 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
       yield* Effect.orDie(upsertOpened({ userId, wsId, at: yield* DateTime.now }));
     });
 
-    const getSelectedFile = (userId: string, wsId: string) =>
+    const getSelectedFile = Effect.fn("UserState.getSelectedFile")((userId: string, wsId: string) =>
       Effect.map(
         Effect.orDie(findSelectedFile({ userId, wsId })),
         Option.map(({ fileId }) => fileId),
-      );
+      ),
+    );
 
     const setSelectedFile = Effect.fn("UserState.setSelectedFile")(function* (
       userId: string,
