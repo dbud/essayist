@@ -1,6 +1,6 @@
+import { it } from "@effect/vitest";
 import { assertEquals } from "@std/assert";
 import { Effect, Schema } from "effect";
-import { test } from "vitest";
 
 import { artifactType } from "./artifact.ts";
 import { forwardStep } from "./forward.ts";
@@ -16,22 +16,22 @@ const source = step()({
     Effect.all([artifact(text, value), artifact(token, value.toUpperCase())]),
 });
 
-test("forward -- passes on the inputs of its types as its own output", async () => {
-  const flow = new FlowRunner({ steps: { source, forward: forwardStep } });
+it.effect("forward -- passes on the inputs of its types as its own output", () =>
+  Effect.gen(function* () {
+    const flow = new FlowRunner({ steps: { source, forward: forwardStep } });
 
-  const result = await Effect.runPromise(
-    flow.run({
+    const result = yield* flow.run({
       nodes: [
         { id: "a", kind: "source", dependsOn: [], config: { text: "hi" } },
         { id: "f", kind: "forward", dependsOn: ["a"], config: { types: ["text"] } },
       ],
-    }),
-  );
+    });
 
-  assertEquals(result.status, "completed");
-  assertEquals(result.artifacts, [
-    { type: "text", data: "hi", producedBy: "a" },
-    { type: "token", data: "HI", producedBy: "a" },
-    { type: "text", data: "hi", producedBy: "f" },
-  ]);
-});
+    assertEquals(result.status, "completed");
+    assertEquals(result.artifacts, [
+      { type: "text", data: "hi", producedBy: "a" },
+      { type: "token", data: "HI", producedBy: "a" },
+      { type: "text", data: "hi", producedBy: "f" },
+    ]);
+  }),
+);
