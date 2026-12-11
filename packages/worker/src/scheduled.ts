@@ -6,7 +6,7 @@ import { runtime, type WorkerServices } from "./runtime.ts";
 
 type ScheduledJob = Effect.Effect<void, never, WorkerServices>;
 
-/** Jobs run on every cron tick, in order; a failing job logs and waits for the next tick. */
+/** Run on every cron tick, in order. A failed job is reported, and runs again on the next tick. */
 const jobs: ReadonlyArray<ScheduledJob> = [wakeStaleRuns];
 
 export function scheduled(
@@ -17,7 +17,10 @@ export function scheduled(
     Effect.forEach(
       jobs,
       (job) =>
-        Effect.catchCause(job, (cause) => Effect.logError("a scheduled job failed", { cause })),
+        job.pipe(
+          Effect.withErrorReporting,
+          Effect.catchCause((cause) => Effect.logError("a scheduled job failed", cause)),
+        ),
       { discard: true },
     ),
   );

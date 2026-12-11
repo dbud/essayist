@@ -30,17 +30,11 @@ export const streamRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     );
     if (run === undefined) return c.text("Review run not found", 404);
 
-    // A browser reconnect carries its position in this header; a first connect replays from 0.
+    // the browser sends its position when it reconnects; the first time, the trace is sent whole
     const last = c.req.header("last-event-id");
     const lastSeq = last !== undefined && /^\d+$/.test(last) ? Number(last) : -1;
 
-    let body: ReadableStream<Uint8Array>;
-    try {
-      body = await e.runDriver.getByName(runId).stream({ wsId, runId }, lastSeq, detail);
-    } catch {
-      return c.text("the run driver could not open the stream", 500);
-    }
-
+    const body = await e.runDriver.getByName(runId).stream({ wsId, runId }, lastSeq, detail);
     return new Response(body, {
       headers: {
         "content-type": "text/event-stream; charset=utf-8",
