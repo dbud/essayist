@@ -1,4 +1,3 @@
-import { Command } from "@cliffy/command";
 import {
   demoFiles,
   ensureUser,
@@ -9,12 +8,10 @@ import {
   WorkspaceId,
   Workspaces,
 } from "@essayist/core";
-import { Console, Effect } from "effect";
+import { Config, Console, Effect, Option } from "effect";
+import { Command, Flag } from "effect/cli";
 
-import { type DbctlGlobals, runStore } from "#/db.ts";
-
-// A per-workspace companion file: its name and content derive from the workspace, so content on
-// screen identifies the workspace it came from.
+// a file that names its workspace in its path and text, to tell workspaces apart on screen
 const notesPath = (wsName: string): string => {
   const slug =
     wsName
@@ -37,52 +34,60 @@ navigation sent you somewhere else than you asked for.
 
 const DEMO_EMAIL = "demo@example.com";
 
-export const seed = new Command<DbctlGlobals>()
-  .description(
-    "Seed the default review config into an empty store, and a demo workspace for a user.",
-  )
-  .option("--email <email:string>", "User email; DEV_USER_EMAIL from .env, else the demo user.", {
-    default: process.env.DEV_USER_EMAIL ?? DEMO_EMAIL,
-  })
-  .option("--name <name:string>", "Display name for a new user; sign-in replaces it.")
-  .option("--ws-name <name:string>", "Demo workspace name.", {
-    default: "Demo",
-  })
-  .action(({ email, name, wsName, ...globals }) =>
-    runStore(
-      globals,
-      Effect.gen(function* () {
-        const config = (yield* seedDefaultConfig) ? "the default review config" : null;
-
-        // a new user is a site admin, so the demo can also show the admin pages
-        const { user, created } = yield* ensureUser({
-          email,
-          name: name ?? (email === DEMO_EMAIL ? "Demo User" : undefined),
-        });
-        if (created) {
-          yield* Workspaces.use((workspaces) => workspaces.setUserRole(user.id, "admin"));
-        }
-        const workspace = yield* ensureWorkspace(wsName, user.id);
-
-        // files only for a workspace that lacks them, the essay with its review first
-        const files = yield* Effect.gen(function* () {
-          const store = yield* Files;
-          const paths = new Set((yield* store.list()).map(({ file }) => file.path));
-          const essay = Object.keys(demoFiles).some((path) => paths.has(path))
-            ? null
-            : "the essay and its review";
-          if (essay !== null) yield* seedDemoFiles();
-          const notesFile = notesPath(wsName);
-          const notes = paths.has(notesFile) ? null : notesFile;
-          if (notes !== null) yield* store.createAt(notes, notesContent(wsName));
-          return [essay, notes];
-        }).pipe(Effect.provideService(WorkspaceId, { wsId: workspace.id }));
-
-        const seeded = [config, ...files].filter((item) => item !== null);
-        yield* Console.log(
-          `user '${user.id}' (${user.email}), workspace '${workspace.id}' (${workspace.name})` +
-            (seeded.length > 0 ? `; seeded ${seeded.join(", ")}` : "; nothing to seed"),
-        );
-      }),
+export const seed = Command.make(
+  "seed",
+  {
+    email: Flag.String("email").pipe(
+      Flag.withDescription("User email; DEV_USER_EMAIL from .env, else the demo user."),
+      Flag.withFallbackConfig(Config.String("DEV_USER_EMAIL").pipe(Config.withDefault(DEMO_EMAIL))),
     ),
-  );
+    name: Flag.String("name").pipe(
+      Flag.withDescription("Display name for a new user; sign-in replaces it."),
+      Flag.optional,
+    ),
+    wsName: Flag.String("ws-name").pipe(
+      Flag.withDescription("Demo workspace name."),
+      Flag.withDefault("Demo"),
+    ),
+  },
+  Effect.fn("seed")(function* ({ email, name, wsName }) {
+    const config = (yield* seedDefaultConfig) ? "the default review config" : null;
+
+    // a new user is a site admin, so the demo can also show the admin pages
+    const { user, created } = yield* ensureUser({
+      email,
+      name: Option.getOrElse(name, () => (email === DEMO_EMAIL ? "Demo User" : undefined)),
+    });
+    if (created) {
+      yield* Workspaces.use((workspaces) => workspaces.setUserRole(user.id, "admin"));
+    }
+    const workspace = yield* ensureWorkspace(wsName, user.id);
+    const files = yield* seedFiles(wsName).pipe(
+      Effect.provideService(WorkspaceId, { wsId: workspace.id }),
+    );
+
+    const seeded = [config, ...files].filter((item) => item !== null);
+    yield* Console.log(
+      `user '${user.id}' (${user.email}), workspace '${workspace.id}' (${workspace.name})` +
+        (seeded.length > 0 ? `; seeded ${seeded.join(", ")}` : "; nothing to seed"),
+    );
+  }),
+).pipe(
+  Command.withDescription(
+    "Seed the default review config into an empty store, and a demo workspace for a user.",
+  ),
+);
+
+/** Adds the demo essay and the notes. Returns the name of each, or null if it was there already. */
+const seedFiles = Effect.fn("seedFiles")(function* (wsName: string) {
+  const store = yield* Files;
+  const paths = new Set((yield* store.list()).map(({ file }) => file.path));
+  const essay = Object.keys(demoFiles).some((path) => paths.has(path))
+    ? null
+    : "the essay and its review";
+  if (essay !== null) yield* seedDemoFiles();
+  const notesFile = notesPath(wsName);
+  const notes = paths.has(notesFile) ? null : notesFile;
+  if (notes !== null) yield* store.createAt(notes, notesContent(wsName));
+  return [essay, notes];
+});

@@ -9,11 +9,9 @@
   "scripts": {
     "check": "tsc --noEmit",
     "fmt": "oxfmt . && pnpm -w fmt:comments",
-    "dbctl": "node --env-file=../../.env run.ts",
     "lint": "oxlint ."
   },
   "dependencies": {
-    "@cliffy/command": "catalog:",
     "@essayist/cli": "workspace:*",
     "@essayist/core": "workspace:*",
     "effect": "catalog:",

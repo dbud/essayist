@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
-import * as NodeChildProcessSpawner from "@effect/platform-node-shared/NodeChildProcessSpawner";
-import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
+import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { afterEach, expect, layer, vi } from "@effect/vitest";
 import { ModelProvider } from "@essayist/core";
 import { Context, Effect, Fiber, FileSystem, Layer, Path, Schedule } from "effect";

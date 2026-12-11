@@ -6,9 +6,10 @@
   "scripts": {
     "build": "pnpm -C packages/worker build",
     "check": "oxfmt --check . && oxlint --deny-warnings . && pnpm -r run check",
+    "dbctl": "node --env-file=.env packages/dbctl/run.ts",
     "fmt": "oxfmt . && pnpm fmt:comments",
     "fmt:comments": "scripts/fmt-comments.sh",
-    "harness": "pnpm -C packages/harness harness",
+    "harness": "node packages/harness/run.ts",
     "lint": "oxlint .",
     "quill": "uv run --project packages/quill quill",
     "prepare": "husky && git config blame.ignoreRevsFile .git-blame-ignore-revs",

@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { CommandError } from "@essayist/cli";
 import { type CheckedPass, type PassInvalidError, readPass } from "@essayist/core";
@@ -26,8 +26,11 @@ export function layerFolder(
     Folder,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const exists = yield* fs.exists(root);
-      if (!exists) return yield* new CommandError({ message: `no folder ${root}` });
+      // checked before the first write, so that a wrong folder stays as it is
+      const passes = join(root, "passes");
+      if (!(yield* fs.exists(passes))) {
+        return yield* new CommandError({ message: `no passes folder in ${resolve(root)}` });
+      }
 
       const state = join(root, "state");
       yield* fs.makeDirectory(state, { recursive: true });
@@ -38,7 +41,7 @@ export function layerFolder(
       return Folder.of({
         pass: (name) =>
           fs
-            .readFileString(join(root, "passes", `${name}.yaml`))
+            .readFileString(join(passes, `${name}.yaml`))
             .pipe(Effect.flatMap((document) => Effect.fromResult(readPass(document)))),
         essay: (name) => fs.readFileString(join(root, "essays", `${name}.md`)),
         answer: (id) =>

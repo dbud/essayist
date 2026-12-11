@@ -1,21 +1,24 @@
-import { resolve } from "node:path";
+import { runMain } from "@essayist/cli";
+import { Layer } from "effect";
+import { Command, Flag } from "effect/cli";
 
-import { Command } from "@cliffy/command";
+import pkg from "#package.json" with { type: "json" };
 
+import { layerClaude } from "./claude.ts";
 import { mcp } from "./commands/mcp.ts";
 import { run } from "./commands/run.ts";
+import { layerHarness } from "./services.ts";
 
-// pnpm runs the script in the package folder and sets INIT_CWD to the original folder
-const cwd = process.env.INIT_CWD ?? process.cwd();
+const harness = Command.make("harness").pipe(
+  Command.withDescription("Runs review passes on essays outside the app."),
+  Command.withSharedFlags({
+    folder: Flag.Directory("folder").pipe(
+      Flag.withDescription("Folder with the passes and essays; the current one by default."),
+      Flag.withDefault("."),
+    ),
+  }),
+  Command.withSubcommands([run, mcp]),
+  Command.provide(({ folder }) => Layer.provide(layerHarness(folder), layerClaude())),
+);
 
-await new Command()
-  .name("harness")
-  .description("Runs review passes on essays outside the app.")
-  .option("--folder <path:string>", "Folder with the passes and essays.", {
-    global: true,
-    default: cwd,
-    value: (path: string) => resolve(cwd, path),
-  })
-  .command("run", run)
-  .command("mcp", mcp)
-  .parse(process.argv.slice(2));
+Command.run(harness, { version: pkg.version }).pipe(runMain);

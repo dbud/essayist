@@ -1,39 +1,19 @@
-// The database the dbctl commands work on, through the D1 binding wrangler gives a node script: the
-// database of the vite dev server by default, or with --remote the deployed database.
-
 import { fileURLToPath } from "node:url";
 
 import type { D1Database } from "@cloudflare/workers-types";
-import { runCommand } from "@essayist/cli";
-import { type CoreServices, layerCoreD1, layerD1 } from "@essayist/core";
-import { Effect, type FileSystem, Layer } from "effect";
-import type { SqlClient } from "effect/sql/SqlClient";
+import { layerCoreD1, layerD1 } from "@essayist/core";
+import { Effect, Layer } from "effect";
 import { getPlatformProxy } from "wrangler";
 
-/** Options shared by all dbctl commands, declared on the root command. */
-export type DbctlGlobals = {
-  /** Only ever true or absent: --remote works on the deployed database. */
-  remote?: true;
-};
-
-/** Runs a command over the core services and their database. */
-export const runStore = <E extends { readonly message: string }>(
-  globals: DbctlGlobals,
-  command: Effect.Effect<void, E, CoreServices | SqlClient | FileSystem.FileSystem>,
-) =>
-  command.pipe(Effect.provide(Layer.provideMerge(layerCoreD1, layerDatabase(globals))), runCommand);
-
-const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
-
-/** The D1 binding, closed with the layer. */
-const layerDatabase = ({ remote }: DbctlGlobals) =>
+/** The D1 binding from wrangler, closed when the layer is released. */
+const layerDatabase = (remote: boolean) =>
   Effect.acquireRelease(
-    // locally the same binding is kept off the network, and its file is found by the database id in
-    // the dev state of the worker; the default state path is relative to the working directory
+    // without --remote, the database is in the dev state of the worker and nothing goes over the
+    // network; by default, wrangler looks for the state in the working directory
     Effect.promise(() =>
       getPlatformProxy<{ DB: D1Database }>({
         configPath: path("./wrangler.jsonc"),
-        ...(remote === true
+        ...(remote
           ? { persist: false }
           : { remoteBindings: false, persist: { path: path("../worker/.wrangler/state/v3") } }),
       }),
@@ -43,3 +23,9 @@ const layerDatabase = ({ remote }: DbctlGlobals) =>
     Effect.map(({ env }) => layerD1(env.DB)),
     Layer.unwrap,
   );
+
+const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+
+/** The core services and `SqlClient`, over the local or the deployed database. */
+export const layerStore = (remote: boolean) =>
+  Layer.provideMerge(layerCoreD1, layerDatabase(remote));

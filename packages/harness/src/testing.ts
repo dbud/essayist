@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import * as NodeFileSystem from "@effect/platform-node-shared/NodeFileSystem";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { ModelProvider } from "@essayist/core";
 import { Context, Effect, FileSystem, Layer } from "effect";
 

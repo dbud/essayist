@@ -19,9 +19,9 @@ pnpm build          # vite build of the worker package
 ```
 
 Per-package form: `pnpm -C packages/core <script>` and `pnpm -C packages/worker <script>`. Scripts
-on core: check, fmt, lint, test. Scripts on dbctl: check, fmt, dbctl, lint. Scripts on harness:
-check, fmt, harness, lint, test. Scripts on cli: check, fmt, lint. Scripts on worker: build, check,
-deploy, dev, favicon, favicon:check, preview, typegen, fmt, lint, test, test:do.
+on core and harness: check, fmt, lint, test. Scripts on cli and dbctl: check, fmt, lint. Scripts
+on worker: build, check, deploy, dev, favicon, favicon:check, preview, typegen, fmt, lint, test,
+test:do. `pnpm dbctl` and `pnpm harness` run the command line tools; `--help` lists their commands.
 
 `pnpm test` leaves out the Durable Object tests of the worker, which run inside workerd with `pnpm
 -C packages/worker test:do`. CI runs both.

@@ -10,19 +10,17 @@
   "scripts": {
     "check": "tsc --noEmit",
     "fmt": "oxfmt . && pnpm -w fmt:comments",
-    "harness": "node run.ts",
     "lint": "oxlint .",
     "test": "vitest run"
   },
   "dependencies": {
-    "@cliffy/command": "catalog:",
-    "@effect/platform-node-shared": "catalog:",
     "@essayist/cli": "workspace:*",
     "@essayist/core": "workspace:*",
     "effect": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:"
   }
