@@ -149,49 +149,43 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       client`(SELECT content FROM file_versions WHERE fileId = ${fileId} ORDER BY seq DESC LIMIT 1)`;
 
     // a deleted file keeps its rows, so every operation by id checks the file first
-    const fileById = (fileId: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        return yield* required(findFile({ wsId, fileId }), () => new FileMissingError({ fileId }));
-      });
+    const fileById = Effect.fn("Files.file")(function* (fileId: string) {
+      const { wsId } = yield* WorkspaceId;
+      return yield* required(findFile({ wsId, fileId }), () => new FileMissingError({ fileId }));
+    });
 
     // a file always has a version, so none means the file is missing
     const latestSnapshot = (fileId: string) =>
       required(findLatestSnapshot({ fileId }), () => new FileMissingError({ fileId }));
 
-    const list = () =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        // a single batch reads both at once, so every listed file has its latest version
-        const [fileRows, versionRows] = yield* Effect.orDie(
-          client.batch([
-            client`SELECT * FROM files WHERE ${existing(wsId)} ORDER BY path`,
-            client`SELECT v.id, v.fileId, v.seq, v.createdAt FROM file_versions v
+    const list = Effect.fn("Files.list")(function* () {
+      const { wsId } = yield* WorkspaceId;
+      // a single batch reads both at once, so every listed file has its latest version
+      const [fileRows, versionRows] = yield* Effect.orDie(
+        client.batch([
+          client`SELECT * FROM files WHERE ${existing(wsId)} ORDER BY path`,
+          client`SELECT v.id, v.fileId, v.seq, v.createdAt FROM file_versions v
             WHERE v.fileId IN (SELECT id FROM files WHERE ${existing(wsId)})
               AND v.seq = (SELECT max(seq) FROM file_versions WHERE fileId = v.fileId)`,
-          ]),
-        );
-        const [files, latestVersions] = yield* Effect.orDie(
-          Effect.all([
-            Schema.decodeUnknownEffect(Schema.Array(File))(fileRows),
-            Schema.decodeUnknownEffect(Schema.Array(FileVersion))(versionRows),
-          ]),
-        );
-        const latestByFile = new Map(latestVersions.map((version) => [version.fileId, version]));
-        return files.flatMap((file) => {
-          const version = latestByFile.get(file.id);
-          return version === undefined ? [] : [{ file, latest: version }];
-        });
+        ]),
+      );
+      const [files, latestVersions] = yield* Effect.orDie(
+        Effect.all([
+          Schema.decodeUnknownEffect(Schema.Array(File))(fileRows),
+          Schema.decodeUnknownEffect(Schema.Array(FileVersion))(versionRows),
+        ]),
+      );
+      const latestByFile = new Map(latestVersions.map((version) => [version.fileId, version]));
+      return files.flatMap((file) => {
+        const version = latestByFile.get(file.id);
+        return version === undefined ? [] : [{ file, latest: version }];
       });
+    });
 
-    const fileAt = (path: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        return yield* required(
-          findFileByPath({ wsId, path }),
-          () => new FileMissingError({ path }),
-        );
-      });
+    const fileAt = Effect.fn("Files.fileAt")(function* (path: string) {
+      const { wsId } = yield* WorkspaceId;
+      return yield* required(findFileByPath({ wsId, path }), () => new FileMissingError({ path }));
+    });
 
     // a write failed: another file holds the path, or the backend failed, which is a defect
     const pathTaken = (path: string) => (cause: unknown) =>
@@ -200,166 +194,164 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
         Effect.catchTag("FileMissingError", () => Effect.die(cause)),
       );
 
-    const newFile = (path: string, fileId?: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const ids = yield* Ids;
-        return new File({
-          id: fileId ?? ids.next(),
-          wsId,
-          path,
-          createdAt: yield* DateTime.now,
-          deletedAt: Option.none(),
-          deletedBy: Option.none(),
-        });
+    const newFile = Effect.fn("newFile")(function* (path: string, fileId?: string) {
+      const { wsId } = yield* WorkspaceId;
+      const ids = yield* Ids;
+      return new File({
+        id: fileId ?? ids.next(),
+        wsId,
+        path,
+        createdAt: yield* DateTime.now,
+        deletedAt: Option.none(),
+        deletedBy: Option.none(),
       });
+    });
 
-    const createAt = (path: string, content: string, fileId?: string) =>
-      Effect.gen(function* () {
-        yield* checkPath(path);
-        yield* checkSize(content);
-        const ids = yield* Ids;
-        const file = yield* newFile(path, fileId);
-        const snapshot = new FileSnapshot({
-          id: ids.next(),
-          fileId: file.id,
-          seq: 1,
-          createdAt: file.createdAt,
-          content,
-        });
-        const fileRow = yield* Effect.orDie(Schema.encodeEffect(File)(file));
-        const versionRow = yield* Effect.orDie(Schema.encodeEffect(FileSnapshot)(snapshot));
-        // a single batch, so a file never exists without its first version; a taken id is a defect
-        yield* Effect.catch(
-          client.batch([
-            client`INSERT INTO files ${client.insert([fileRow])}`,
-            client`INSERT INTO file_versions ${client.insert([versionRow])}`,
-          ]),
-          pathTaken(path),
-        );
-        return { file, version: new FileVersion(snapshot) };
+    const createAt = Effect.fn("Files.createAt")(function* (
+      path: string,
+      content: string,
+      fileId?: string,
+    ) {
+      yield* checkPath(path);
+      yield* checkSize(content);
+      const ids = yield* Ids;
+      const file = yield* newFile(path, fileId);
+      const snapshot = new FileSnapshot({
+        id: ids.next(),
+        fileId: file.id,
+        seq: 1,
+        createdAt: file.createdAt,
+        content,
       });
+      const fileRow = yield* Effect.orDie(Schema.encodeEffect(File)(file));
+      const versionRow = yield* Effect.orDie(Schema.encodeEffect(FileSnapshot)(snapshot));
+      // a single batch, so a file never exists without its first version; a taken id is a defect
+      yield* Effect.catch(
+        client.batch([
+          client`INSERT INTO files ${client.insert([fileRow])}`,
+          client`INSERT INTO file_versions ${client.insert([versionRow])}`,
+        ]),
+        pathTaken(path),
+      );
+      return { file, version: new FileVersion(snapshot) };
+    });
 
-    const writeAt = (path: string, content: string) =>
-      Effect.gen(function* () {
-        yield* checkPath(path);
-        yield* checkSize(content);
-        const { wsId } = yield* WorkspaceId;
-        const ids = yield* Ids;
-        const candidate = yield* newFile(path);
-        const fileRow = yield* Effect.orDie(Schema.encodeEffect(File)(candidate));
-        const versionId = ids.next();
-        // a single batch, so a new file never exists without its first version: the file row goes
-        // in only when no file holds the path, and the version goes to whichever file does. The
-        // version is read in the same batch, before any later write.
-        const target = client`SELECT id FROM files WHERE ${existingAtPath(wsId, path)}`;
-        const rows = yield* Effect.orDie(
-          client.batch([
-            client`INSERT INTO files ${client.insert([fileRow])}
+    const writeAt = Effect.fn("Files.writeAt")(function* (path: string, content: string) {
+      yield* checkPath(path);
+      yield* checkSize(content);
+      const { wsId } = yield* WorkspaceId;
+      const ids = yield* Ids;
+      const candidate = yield* newFile(path);
+      const fileRow = yield* Effect.orDie(Schema.encodeEffect(File)(candidate));
+      const versionId = ids.next();
+      // a single batch, so a new file never exists without its first version: the file row goes in
+      // only when no file holds the path, and the version goes to whichever file does. The version
+      // is read in the same batch, before any later write.
+      const target = client`SELECT id FROM files WHERE ${existingAtPath(wsId, path)}`;
+      const rows = yield* Effect.orDie(
+        client.batch([
+          client`INSERT INTO files ${client.insert([fileRow])}
             ON CONFLICT (wsId, path) WHERE deletedAt IS NULL DO NOTHING`,
-            client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
+          client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
             SELECT ${versionId}, id, ${nextSeqOf(client`files.id`)}, ${fileRow.createdAt}, ${content}
             FROM files WHERE ${existingAtPath(wsId, path)}
               AND ${content} IS NOT ${latestContentOf(client`files.id`)}`,
-            client`DELETE FROM file_drafts WHERE fileId = (${target})`,
-            client`SELECT id, fileId, seq, createdAt FROM file_versions
+          client`DELETE FROM file_drafts WHERE fileId = (${target})`,
+          client`SELECT id, fileId, seq, createdAt FROM file_versions
             WHERE fileId = (${target}) ORDER BY seq DESC LIMIT 1`,
-          ]),
-        );
-        const [version] = yield* Effect.orDie(
-          Schema.decodeUnknownEffect(Schema.Tuple([FileVersion]))(rows.at(-1)),
-        );
-        // the batch wrote the file, so a missing one is a defect
-        const file = yield* Effect.orDie(fileAt(path));
-        return { file, version, created: file.id === candidate.id };
-      });
+        ]),
+      );
+      const [version] = yield* Effect.orDie(
+        Schema.decodeUnknownEffect(Schema.Tuple([FileVersion]))(rows.at(-1)),
+      );
+      // the batch wrote the file, so a missing one is a defect
+      const file = yield* Effect.orDie(fileAt(path));
+      return { file, version, created: file.id === candidate.id };
+    });
 
-    const read = (fileId: string, versionId?: string) =>
-      Effect.gen(function* () {
-        yield* fileById(fileId);
-        if (versionId === undefined) return yield* latestSnapshot(fileId);
-        return yield* required(
-          findSnapshot({ fileId, versionId }),
-          () => new FileMissingError({ fileId, versionId }),
-        );
-      });
+    const read = Effect.fn("Files.read")(function* (fileId: string, versionId?: string) {
+      yield* fileById(fileId);
+      if (versionId === undefined) return yield* latestSnapshot(fileId);
+      return yield* required(
+        findSnapshot({ fileId, versionId }),
+        () => new FileMissingError({ fileId, versionId }),
+      );
+    });
 
-    const versions = (fileId: string) =>
-      Effect.gen(function* () {
-        yield* fileById(fileId);
-        return yield* Effect.orDie(findVersions({ fileId }));
-      });
+    const versions = Effect.fn("Files.versions")(function* (fileId: string) {
+      yield* fileById(fileId);
+      return yield* Effect.orDie(findVersions({ fileId }));
+    });
 
-    const writeDraft = (fileId: string, baseVersionId: string, content: string) =>
-      Effect.gen(function* () {
-        yield* checkSize(content);
-        const { wsId } = yield* WorkspaceId;
-        return yield* Effect.catchTags(
-          upsertDraft({ wsId, fileId, baseVersionId, content, updatedAt: yield* DateTime.now }),
-          {
-            // nothing saved: the file is missing, or a newer version was saved
-            NoSuchElementError: () =>
-              Effect.andThen(
-                fileById(fileId),
-                Effect.fail(new DraftStaleError({ fileId, baseVersionId })),
-              ),
-          },
-          Effect.die,
-        );
-      });
+    const writeDraft = Effect.fn("Files.writeDraft")(function* (
+      fileId: string,
+      baseVersionId: string,
+      content: string,
+    ) {
+      yield* checkSize(content);
+      const { wsId } = yield* WorkspaceId;
+      return yield* Effect.catchTags(
+        upsertDraft({ wsId, fileId, baseVersionId, content, updatedAt: yield* DateTime.now }),
+        {
+          // nothing saved: the file is missing, or a newer version was saved
+          NoSuchElementError: () =>
+            Effect.andThen(
+              fileById(fileId),
+              Effect.fail(new DraftStaleError({ fileId, baseVersionId })),
+            ),
+        },
+        Effect.die,
+      );
+    });
 
-    const readDraft = (fileId: string) =>
-      Effect.gen(function* () {
-        yield* fileById(fileId);
-        return yield* Effect.orDie(findDraft({ fileId }));
-      });
+    const readDraft = Effect.fn("Files.readDraft")(function* (fileId: string) {
+      yield* fileById(fileId);
+      return yield* Effect.orDie(findDraft({ fileId }));
+    });
 
-    const promoteDraft = (fileId: string) =>
-      Effect.gen(function* () {
-        yield* fileById(fileId);
-        const ids = yield* Ids;
-        const versionId = ids.next();
-        const createdAt = DateTime.formatIso(yield* DateTime.now);
-        // a single batch, so the draft never outlives its promotion
-        yield* Effect.orDie(
-          client.batch([
-            client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
+    const promoteDraft = Effect.fn("Files.promoteDraft")(function* (fileId: string) {
+      yield* fileById(fileId);
+      const ids = yield* Ids;
+      const versionId = ids.next();
+      const createdAt = DateTime.formatIso(yield* DateTime.now);
+      // a single batch, so the draft never outlives its promotion
+      yield* Effect.orDie(
+        client.batch([
+          client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
             SELECT ${versionId}, fileId, ${nextSeqOf(fileId)}, ${createdAt}, content
             FROM file_drafts WHERE fileId = ${fileId}
               AND content IS NOT ${latestContentOf(fileId)}`,
-            client`DELETE FROM file_drafts WHERE fileId = ${fileId}`,
-          ]),
-        );
-        return yield* Effect.catchTags(
-          Effect.map(findVersion({ versionId }), (version) => ({ version, promoted: true })),
-          {
-            // no version was written: there was no draft, or it was unchanged
-            NoSuchElementError: () =>
-              Effect.map(latestSnapshot(fileId), (latest) => ({
-                version: new FileVersion(latest),
-                promoted: false,
-              })),
-          },
-          Effect.die,
-        );
-      });
+          client`DELETE FROM file_drafts WHERE fileId = ${fileId}`,
+        ]),
+      );
+      return yield* Effect.catchTags(
+        Effect.map(findVersion({ versionId }), (version) => ({ version, promoted: true })),
+        {
+          // no version was written: there was no draft, or it was unchanged
+          NoSuchElementError: () =>
+            Effect.map(latestSnapshot(fileId), (latest) => ({
+              version: new FileVersion(latest),
+              promoted: false,
+            })),
+        },
+        Effect.die,
+      );
+    });
 
-    const remove = (fileId: string, deletedBy: string) =>
-      Effect.gen(function* () {
-        const { wsId } = yield* WorkspaceId;
-        const deletedAt = yield* DateTime.now;
-        const row = yield* Effect.orDie(markDeleted({ wsId, fileId, deletedAt, deletedBy }));
-        if (Option.isNone(row)) return yield* Effect.fail(new FileMissingError({ fileId }));
-      });
+    const remove = Effect.fn("Files.remove")(function* (fileId: string, deletedBy: string) {
+      const { wsId } = yield* WorkspaceId;
+      const deletedAt = yield* DateTime.now;
+      const row = yield* Effect.orDie(markDeleted({ wsId, fileId, deletedAt, deletedBy }));
+      if (Option.isNone(row)) return yield* Effect.fail(new FileMissingError({ fileId }));
+    });
 
-    const rename = (fileId: string, path: string) =>
-      Effect.gen(function* () {
-        yield* checkPath(path);
-        const { wsId } = yield* WorkspaceId;
-        const row = yield* updatePath({ wsId, fileId, path }).pipe(Effect.catch(pathTaken(path)));
-        if (Option.isNone(row)) return yield* Effect.fail(new FileMissingError({ fileId }));
-        return row.value;
-      });
+    const rename = Effect.fn("Files.rename")(function* (fileId: string, path: string) {
+      yield* checkPath(path);
+      const { wsId } = yield* WorkspaceId;
+      const row = yield* updatePath({ wsId, fileId, path }).pipe(Effect.catch(pathTaken(path)));
+      if (Option.isNone(row)) return yield* Effect.fail(new FileMissingError({ fileId }));
+      return row.value;
+    });
 
     return Files.of({
       list,
