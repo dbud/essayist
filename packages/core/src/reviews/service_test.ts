@@ -1,14 +1,14 @@
+import { layer } from "@effect/vitest";
 import { assert, assertEquals, assertInstanceOf } from "@std/assert";
 import { DateTime, Duration, Effect, Option } from "effect";
 import { TestClock } from "effect/testing";
-import { test } from "vitest";
 
 import { Files } from "#/files/service.ts";
 import { FileMissingError } from "#/files/types.ts";
 import { Marks } from "#/marks/service.ts";
 
 import { ReviewRunActiveError, ReviewRunMissingError, ReviewRuns } from "./service.ts";
-import { summaryOf, reviewedFile, runInWorkspace } from "./testing.ts";
+import { inOtherWorkspace, layerTestWorkspace, reviewedFile, summaryOf } from "./testing.ts";
 import { TraceEvents } from "./trace/service.ts";
 import { NOTHING_TO_RUN, type CompiledPass } from "./types.ts";
 
@@ -19,8 +19,8 @@ const writeAgain = Files.use((files) => files.writeAt("essay.md", "hello again")
   Effect.map(({ version }) => version.id),
 );
 
-test("ReviewRuns -- createRun starts a running run that getRun reads back", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("ReviewRuns -- createRun starts a running run that getRun reads back", () =>
     Effect.gen(function* () {
       const { file, version, run } = yield* reviewedFile();
       assertEquals(run.status, "running");
@@ -30,41 +30,39 @@ test("ReviewRuns -- createRun starts a running run that getRun reads back", asyn
       assertEquals(fetched, run);
     }),
   );
-});
 
-test("ReviewRuns.getCompiledPass -- reads back the graph and plan of a run, in step order", async () => {
-  await runInWorkspace(() =>
-    Effect.gen(function* () {
-      const { file, version, run } = yield* reviewedFile();
-      const runs = yield* ReviewRuns;
-      yield* runs.failRun(run.id, "done");
-      const compiled: CompiledPass = {
-        graph: { nodes: [{ id: "essay", kind: "source", dependsOn: [], config: {} }] },
-        plan: new Map([
-          ["synthesize", ["synthesize"]],
-          ["analyze", ["analyze.call", "analyze"]],
-        ]),
-        result: { step: "synthesize", type: "summary" },
-      };
+  it.effect(
+    "ReviewRuns.getCompiledPass -- reads back the graph and plan of a run, in step order",
+    () =>
+      Effect.gen(function* () {
+        const { file, version, run } = yield* reviewedFile();
+        const runs = yield* ReviewRuns;
+        yield* runs.failRun(run.id, "done");
+        const compiled: CompiledPass = {
+          graph: { nodes: [{ id: "essay", kind: "source", dependsOn: [], config: {} }] },
+          plan: new Map([
+            ["synthesize", ["synthesize"]],
+            ["analyze", ["analyze.call", "analyze"]],
+          ]),
+          result: { step: "synthesize", type: "summary" },
+        };
 
-      const started = yield* runs.createRun({
-        fileId: file.id,
-        versionId: version.id,
-        reviewPassId: "pass",
-        compiled,
-      });
+        const started = yield* runs.createRun({
+          fileId: file.id,
+          versionId: version.id,
+          reviewPassId: "pass",
+          compiled,
+        });
 
-      const stored = yield* runs.getCompiledPass(started.id);
-      assertEquals(stored.graph, compiled.graph);
-      assertEquals([...stored.plan], [...compiled.plan]);
-      assertEquals(stored.result, { step: "synthesize", type: "summary" });
-      assertInstanceOf(yield* Effect.flip(runs.getCompiledPass("nope")), ReviewRunMissingError);
-    }),
+        const stored = yield* runs.getCompiledPass(started.id);
+        assertEquals(stored.graph, compiled.graph);
+        assertEquals([...stored.plan], [...compiled.plan]);
+        assertEquals(stored.result, { step: "synthesize", type: "summary" });
+        assertInstanceOf(yield* Effect.flip(runs.getCompiledPass("nope")), ReviewRunMissingError);
+      }),
   );
-});
 
-test("ReviewRuns.createRun -- a version outside the workspace fails as missing", async () => {
-  await runInWorkspace((other) =>
+  it.effect("ReviewRuns.createRun -- a version outside the workspace fails as missing", () =>
     Effect.gen(function* () {
       const { file, version, run } = yield* reviewedFile();
       yield* ReviewRuns.use((runs) => runs.failRun(run.id, "done"));
@@ -74,7 +72,9 @@ test("ReviewRuns.createRun -- a version outside the workspace fails as missing",
         reviewPassId: "pass",
         compiled: NOTHING_TO_RUN,
       };
-      const error = yield* Effect.flip(other(ReviewRuns.use((runs) => runs.createRun(input))));
+      const error = yield* Effect.flip(
+        inOtherWorkspace(ReviewRuns.use((runs) => runs.createRun(input))),
+      );
       assertInstanceOf(error, FileMissingError);
       const unknown = { ...input, versionId: "nope" };
       assertInstanceOf(
@@ -83,10 +83,8 @@ test("ReviewRuns.createRun -- a version outside the workspace fails as missing",
       );
     }),
   );
-});
 
-test("ReviewRuns.createRun -- refuses a second running run on a file, naming it", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.createRun -- refuses a second running run on a file, naming it", () =>
     Effect.gen(function* () {
       const { file, version, run } = yield* reviewedFile();
       const error = yield* Effect.flip(
@@ -103,10 +101,8 @@ test("ReviewRuns.createRun -- refuses a second running run on a file, naming it"
       assertEquals(error.runId, run.id);
     }),
   );
-});
 
-test("ReviewRuns.createRun -- another file, or the same file once settled, can start", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.createRun -- another file, or the same file once settled, can start", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const first = yield* reviewedFile("a", "a.md");
@@ -121,10 +117,8 @@ test("ReviewRuns.createRun -- another file, or the same file once settled, can s
       assertEquals(again.status, "running");
     }),
   );
-});
 
-test("ReviewRuns.listRuns -- newest first, by file, within the workspace", async () => {
-  await runInWorkspace((other) =>
+  it.effect("ReviewRuns.listRuns -- newest first, by file, within the workspace", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const a = yield* reviewedFile("a", "a.md");
@@ -138,13 +132,11 @@ test("ReviewRuns.listRuns -- newest first, by file, within the workspace", async
         (yield* runs.listRuns(a.file.id)).map((run) => run.id),
         [a.run.id],
       );
-      assertEquals(yield* other(runs.listRuns()), []);
-    }).pipe(Effect.provide(TestClock.layer())),
+      assertEquals(yield* inOtherWorkspace(runs.listRuns()), []);
+    }),
   );
-});
 
-test("ReviewRuns -- completeRun and failRun settle the run", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns -- completeRun and failRun settle the run", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const a = yield* reviewedFile("a", "a.md");
@@ -160,10 +152,8 @@ test("ReviewRuns -- completeRun and failRun settle the run", async () => {
       assertEquals([bare.status, bare.result], ["completed", Option.none()]);
     }),
   );
-});
 
-test("ReviewRuns -- an unknown run, or one in another workspace, is missing", async () => {
-  await runInWorkspace((other) =>
+  it.effect("ReviewRuns -- an unknown run, or one in another workspace, is missing", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { run } = yield* reviewedFile();
@@ -171,17 +161,15 @@ test("ReviewRuns -- an unknown run, or one in another workspace, is missing", as
         Effect.flip(runs.getRun("nope")),
         Effect.flip(runs.completeRun("nope", summaryOf("ok"))),
         Effect.flip(runs.failRun("nope", "boom")),
-        Effect.flip(other(runs.getRun(run.id))),
-        Effect.flip(other(runs.failRun(run.id, "boom"))),
+        Effect.flip(inOtherWorkspace(runs.getRun(run.id))),
+        Effect.flip(inOtherWorkspace(runs.failRun(run.id, "boom"))),
       ]) {
         assertInstanceOf(yield* failure, ReviewRunMissingError);
       }
     }),
   );
-});
 
-test("ReviewRuns.claimRun -- leases a running run, not one elsewhere or settled", async () => {
-  await runInWorkspace((other) =>
+  it.effect("ReviewRuns.claimRun -- leases a running run, not one elsewhere or settled", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const a = yield* reviewedFile("a", "a.md");
@@ -190,7 +178,10 @@ test("ReviewRuns.claimRun -- leases a running run, not one elsewhere or settled"
         Option.map(claimed, (run) => run.leaseOwner),
         Option.some(Option.some("driver-a")),
       );
-      assertEquals(yield* other(runs.claimRun(a.run.id, lease("driver-b"))), Option.none());
+      assertEquals(
+        yield* inOtherWorkspace(runs.claimRun(a.run.id, lease("driver-b"))),
+        Option.none(),
+      );
       assertEquals(yield* runs.claimRun("nope", lease("driver-a")), Option.none());
 
       const b = yield* reviewedFile("b", "b.md");
@@ -198,10 +189,8 @@ test("ReviewRuns.claimRun -- leases a running run, not one elsewhere or settled"
       assertEquals(yield* runs.claimRun(b.run.id, lease("driver-a")), Option.none());
     }),
   );
-});
 
-test("ReviewRuns.claimRun -- a live lease holds, and goes stale with the clock", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.claimRun -- a live lease holds, and goes stale with the clock", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { run } = yield* reviewedFile();
@@ -222,12 +211,10 @@ test("ReviewRuns.claimRun -- a live lease holds, and goes stale with the clock",
         ),
         Option.some(DateTime.toEpochMillis(yield* DateTime.now)),
       );
-    }).pipe(Effect.provide(TestClock.layer())),
+    }),
   );
-});
 
-test("ReviewRuns.heartbeatRun -- renews only the lease of its owner", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.heartbeatRun -- renews only the lease of its owner", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { run } = yield* reviewedFile();
@@ -238,10 +225,8 @@ test("ReviewRuns.heartbeatRun -- renews only the lease of its owner", async () =
       assertEquals(yield* runs.heartbeatRun("nope", "driver-a"), false);
     }),
   );
-});
 
-test("ReviewRuns -- settling a run releases its lease", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns -- settling a run releases its lease", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const a = yield* reviewedFile("a", "a.md");
@@ -256,10 +241,8 @@ test("ReviewRuns -- settling a run releases its lease", async () => {
       }
     }),
   );
-});
 
-test("ReviewRuns.deleteRun -- deletes the run with its trace and marks", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.deleteRun -- deletes the run with its trace and marks", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { run } = yield* reviewedFile();
@@ -287,10 +270,8 @@ test("ReviewRuns.deleteRun -- deletes the run with its trace and marks", async (
       assertInstanceOf(yield* Effect.flip(runs.deleteRun(run.id)), ReviewRunMissingError);
     }),
   );
-});
 
-test("ReviewRuns.deleteRun -- refuses a running run", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.deleteRun -- refuses a running run", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { run } = yield* reviewedFile();
@@ -298,10 +279,8 @@ test("ReviewRuns.deleteRun -- refuses a running run", async () => {
       assertEquals((yield* runs.getRun(run.id)).status, "running");
     }),
   );
-});
 
-test("ReviewRuns.deleteRuns -- deletes the runs of a file, or of a single version", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.deleteRuns -- deletes the runs of a file, or of a single version", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { file, version, run: first } = yield* reviewedFile();
@@ -329,10 +308,8 @@ test("ReviewRuns.deleteRuns -- deletes the runs of a file, or of a single versio
       );
     }),
   );
-});
 
-test("ReviewRuns.deleteRuns -- a running run in scope refuses and deletes nothing", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.deleteRuns -- a running run in scope refuses and deletes nothing", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { file, version, run: first } = yield* reviewedFile();

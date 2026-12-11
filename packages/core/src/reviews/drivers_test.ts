@@ -1,18 +1,18 @@
+import { expect, layer } from "@effect/vitest";
 import { Effect } from "effect";
-import { expect, test } from "vitest";
 
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { RunDrivers, wakeStaleRuns } from "./drivers.ts";
 import { DEFAULT_REVIEW_PACING, ReviewPacing } from "./pipeline/pacing.ts";
 import { ReviewRuns } from "./service.ts";
-import { reviewedFile, runInWorkspace } from "./testing.ts";
+import { layerTestWorkspace, reviewedFile } from "./testing.ts";
 import type { RunRef } from "./types.ts";
 
-test("wakeStaleRuns -- wakes the runs without a live driver, past a failed wake", async () => {
-  const woken: RunRef[] = [];
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("wakeStaleRuns -- wakes the runs without a live driver, past a failed wake", () =>
     Effect.gen(function* () {
+      const woken: RunRef[] = [];
       const { wsId } = yield* WorkspaceId;
       const first = yield* reviewedFile("one", "one.md");
       const second = yield* reviewedFile("two", "two.md");

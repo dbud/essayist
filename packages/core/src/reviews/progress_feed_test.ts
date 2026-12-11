@@ -1,12 +1,12 @@
+import { layer } from "@effect/vitest";
 import { assertEquals, assertInstanceOf } from "@std/assert";
 import { Effect } from "effect";
-import { test } from "vitest";
 
 import { Files } from "#/files/service.ts";
 
 import { loadProgressFeed } from "./progress_feed.ts";
 import { ReviewRunMissingError, ReviewRuns } from "./service.ts";
-import { runInWorkspace } from "./testing.ts";
+import { layerTestWorkspace } from "./testing.ts";
 import { TraceEvents } from "./trace/service.ts";
 
 /** A running review of two steps, with a trace of the first starting and the second placing a
@@ -47,8 +47,8 @@ const tracedRun = Effect.gen(function* () {
   return run;
 });
 
-test("loadProgressFeed -- folds the stored trace over the steps of the compiled pass", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("loadProgressFeed -- folds the stored trace over the steps of the compiled pass", () =>
     Effect.gen(function* () {
       const run = yield* tracedRun;
 
@@ -64,10 +64,8 @@ test("loadProgressFeed -- folds the stored trace over the steps of the compiled 
       });
     }),
   );
-});
 
-test("loadProgressFeed -- fails for a missing run", async () => {
-  await runInWorkspace(() =>
+  it.effect("loadProgressFeed -- fails for a missing run", () =>
     Effect.gen(function* () {
       assertInstanceOf(yield* Effect.flip(loadProgressFeed({ id: "nope" })), ReviewRunMissingError);
     }),

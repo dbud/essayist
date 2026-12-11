@@ -1,6 +1,6 @@
+import { expect, layer } from "@effect/vitest";
 import { Duration, Effect } from "effect";
 import { TestClock } from "effect/testing";
-import { expect, test } from "vitest";
 
 import { createFakeModel } from "#/model/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
@@ -9,7 +9,7 @@ import { RunDrivers } from "./drivers.ts";
 import { layerLocalDrivers, layerWakeStaleRuns, LocalDrivers } from "./drivers_local.ts";
 import { ReviewPacing } from "./pipeline/pacing.ts";
 import { ReviewRuns } from "./service.ts";
-import { reviewedFile, runInWorkspace } from "./testing.ts";
+import { layerTestWorkspace, reviewedFile } from "./testing.ts";
 
 const PACING = { heartbeatMs: 1_000, staleMs: 3_000, retryMs: 5_000 };
 
@@ -51,8 +51,8 @@ const countingClaims = (counter: { claims: number }, defects = 0) =>
     }),
   );
 
-test("layerLocalDrivers -- a second wake does not start a second drive", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("layerLocalDrivers -- a second wake does not start a second drive", () =>
     Effect.gen(function* () {
       const { run } = yield* reviewedFile();
       yield* claimElsewhere(run.id);
@@ -65,12 +65,10 @@ test("layerLocalDrivers -- a second wake does not start a second drive", async (
         yield* TestClock.adjust(Duration.millis(1));
         expect(counter.claims).toBe(1);
       }).pipe(withDrivers, Effect.provideServiceEffect(ReviewRuns, countingClaims(counter)));
-    }).pipe(Effect.provide(TestClock.layer())),
+    }),
   );
-});
 
-test("layerLocalDrivers -- tries again after a crash", async () => {
-  await runInWorkspace(() =>
+  it.effect("layerLocalDrivers -- tries again after a crash", () =>
     Effect.gen(function* () {
       const { run } = yield* reviewedFile();
       const counter = { claims: 0 };
@@ -83,12 +81,10 @@ test("layerLocalDrivers -- tries again after a crash", async () => {
 
       expect(yield* statusOf(run.id)).toBe("completed");
       expect(counter.claims).toBe(2);
-    }).pipe(Effect.provide(TestClock.layer())),
+    }),
   );
-});
 
-test("layerLocalDrivers -- takes over a run when the lease of another driver expires", async () => {
-  await runInWorkspace(() =>
+  it.effect("layerLocalDrivers -- takes over a run when the lease of another driver expires", () =>
     Effect.gen(function* () {
       const { run } = yield* reviewedFile();
       yield* claimElsewhere(run.id);
@@ -102,12 +98,10 @@ test("layerLocalDrivers -- takes over a run when the lease of another driver exp
       }).pipe(withDrivers);
 
       expect(yield* statusOf(run.id)).toBe("completed");
-    }).pipe(Effect.provide(TestClock.layer())),
+    }),
   );
-});
 
-test("layerLocalDrivers -- stops driving when released", async () => {
-  await runInWorkspace(() =>
+  it.effect("layerLocalDrivers -- stops driving when released", () =>
     Effect.gen(function* () {
       const { run } = yield* reviewedFile();
       yield* claimElsewhere(run.id);
@@ -121,16 +115,14 @@ test("layerLocalDrivers -- stops driving when released", async () => {
 
       expect(counter.claims).toBe(1);
       expect(yield* statusOf(run.id)).toBe("running");
-    }).pipe(Effect.provide(TestClock.layer())),
+    }),
   );
-});
 
-test("LocalDrivers.join -- returns at once for a run without a drive", async () => {
-  await runInWorkspace(() => withDrivers(join("unknown")));
-});
+  it.effect("LocalDrivers.join -- returns at once for a run without a drive", () =>
+    withDrivers(join("unknown")),
+  );
 
-test("layerWakeStaleRuns -- resumes a run once the lease of its last driver expires", async () => {
-  await runInWorkspace(() =>
+  it.effect("layerWakeStaleRuns -- resumes a run once the lease of its last driver expires", () =>
     Effect.gen(function* () {
       const { run } = yield* reviewedFile();
       yield* claimElsewhere(run.id);
@@ -142,6 +134,6 @@ test("layerWakeStaleRuns -- resumes a run once the lease of its last driver expi
         yield* join(run.id);
         expect(yield* statusOf(run.id)).toBe("completed");
       }).pipe(Effect.provide(layerWakeStaleRuns), withDrivers);
-    }).pipe(Effect.provide(TestClock.layer())),
+    }),
   );
 });

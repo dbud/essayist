@@ -1,6 +1,6 @@
+import { layer } from "@effect/vitest";
 import { assert, assertEquals, assertInstanceOf } from "@std/assert";
 import { Effect } from "effect";
-import { test } from "vitest";
 
 import { ReviewConfig } from "#/config/service.ts";
 import { ConfigMissingError, ReviewPass } from "#/config/types.ts";
@@ -11,7 +11,7 @@ import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 import { RunDrivers } from "./drivers.ts";
 import { ReviewRunActiveError, ReviewRuns } from "./service.ts";
 import { startReview } from "./start.ts";
-import { runInWorkspace } from "./testing.ts";
+import { layerTestWorkspace } from "./testing.ts";
 import type { RunRef } from "./types.ts";
 
 const PASS = `
@@ -49,8 +49,8 @@ const draftedFile = Effect.gen(function* () {
 const versionCount = (fileId: string) =>
   Files.use((files) => files.versions(fileId)).pipe(Effect.map((versions) => versions.length));
 
-test("startReview -- saves the draft and wakes a run of the active pass", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("startReview -- saves the draft and wakes a run of the active pass", () =>
     Effect.gen(function* () {
       yield* activatePass(PASS);
       const file = yield* draftedFile;
@@ -66,10 +66,8 @@ test("startReview -- saves the draft and wakes a run of the active pass", async 
       assertEquals(woken, [{ runId: run.id, wsId }]);
     }),
   );
-});
 
-test("startReview -- refuses without saving the draft", async () => {
-  await runInWorkspace(() =>
+  it.effect("startReview -- refuses without saving the draft", () =>
     Effect.gen(function* () {
       const file = yield* draftedFile;
       assertInstanceOf(yield* Effect.flip(start(file.id)), ConfigMissingError);
@@ -82,10 +80,8 @@ test("startReview -- refuses without saving the draft", async () => {
       assertEquals(yield* versionCount(file.id), 1);
     }),
   );
-});
 
-test("startReview -- refuses while the file has a running review, naming it", async () => {
-  await runInWorkspace(() =>
+  it.effect("startReview -- refuses while the file has a running review, naming it", () =>
     Effect.gen(function* () {
       yield* activatePass(PASS);
       const file = yield* draftedFile;

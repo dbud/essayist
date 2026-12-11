@@ -1,23 +1,21 @@
+import { layer } from "@effect/vitest";
 import { assertEquals } from "@std/assert";
 import { Effect } from "effect";
-import { test } from "vitest";
 
-import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
+import { inOtherWorkspace, layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
 
 import { TraceEvents } from "./service.ts";
 import type { TraceEvent } from "./types.ts";
 
-test("TraceEvents -- an unknown run reads as an empty trace", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("TraceEvents -- an unknown run reads as an empty trace", () =>
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
       assertEquals(yield* traces.get("ghost"), []);
     }),
   );
-});
 
-test("TraceEvents -- get orders by seq", async () => {
-  await runInWorkspace(() =>
+  it.effect("TraceEvents -- get orders by seq", () =>
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
       const { run } = yield* reviewedFile();
@@ -38,10 +36,8 @@ test("TraceEvents -- get orders by seq", async () => {
       );
     }),
   );
-});
 
-test("TraceEvents -- get reads the events past a seq", async () => {
-  await runInWorkspace(() =>
+  it.effect("TraceEvents -- get reads the events past a seq", () =>
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
       const { run } = yield* reviewedFile();
@@ -66,10 +62,8 @@ test("TraceEvents -- get reads the events past a seq", async () => {
       assertEquals(yield* traces.get("ghost", 0), []);
     }),
   );
-});
 
-test("TraceEvents -- traces are workspace-scoped", async () => {
-  await runInWorkspace((other) =>
+  it.effect("TraceEvents -- traces are workspace-scoped", () =>
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
       const { run } = yield* reviewedFile();
@@ -85,13 +79,11 @@ test("TraceEvents -- traces are workspace-scoped", async () => {
       const same = yield* traces.get(run.id);
       assertEquals(same?.length, 1);
       // another workspace reads an empty trace, not an absent one
-      assertEquals(yield* other(traces.get(run.id)), []);
+      assertEquals(yield* inOtherWorkspace(traces.get(run.id)), []);
     }),
   );
-});
 
-test("TraceEvents -- an oversized event comes back whole", async () => {
-  await runInWorkspace(() =>
+  it.effect("TraceEvents -- an oversized event comes back whole", () =>
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
       const { run } = yield* reviewedFile();
@@ -113,10 +105,8 @@ test("TraceEvents -- an oversized event comes back whole", async () => {
       assertEquals(entry.event.output, output);
     }),
   );
-});
 
-test("TraceEvents -- escape-heavy content comes back whole", async () => {
-  await runInWorkspace(() =>
+  it.effect("TraceEvents -- escape-heavy content comes back whole", () =>
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
       const { run } = yield* reviewedFile();
@@ -138,10 +128,8 @@ test("TraceEvents -- escape-heavy content comes back whole", async () => {
       assertEquals(entry.event.text, text);
     }),
   );
-});
 
-test("TraceEvents -- appending the same seq again replaces the event", async () => {
-  await runInWorkspace(() =>
+  it.effect("TraceEvents -- appending the same seq again replaces the event", () =>
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
       const { run } = yield* reviewedFile();

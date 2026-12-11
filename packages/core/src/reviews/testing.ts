@@ -4,7 +4,7 @@ import { Context, Effect, Layer, Option } from "effect";
 
 import { ReviewConfig } from "#/config/service.ts";
 import { Category } from "#/config/types.ts";
-import { type CoreServices, layerCoreD1 } from "#/d1/layer.ts";
+import { layerCoreD1 } from "#/d1/layer.ts";
 import { layerSqlite, openSqlite } from "#/d1/sqlite.ts";
 import { testLayerD1 } from "#/d1/testing.ts";
 import { Files } from "#/files/service.ts";
@@ -51,15 +51,6 @@ export const layerTestWorkspace = Layer.mergeAll(
 /** Runs a part of a test in `OtherWorkspace`. */
 export const inOtherWorkspace = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   OtherWorkspace.use((other) => Effect.provideService(effect, WorkspaceId, other));
-
-/** Runs a program over `layerTestWorkspace`, with `inOtherWorkspace` as its argument. */
-export function runInWorkspace<A, E>(
-  program: (
-    other: typeof inOtherWorkspace,
-  ) => Effect.Effect<A, E, CoreServices | WorkspaceId | OtherWorkspace>,
-): Promise<A> {
-  return Effect.runPromise(Effect.provide(program(inOtherWorkspace), layerTestWorkspace));
-}
 
 export const summaryOf = (summary: string): RunResult => ({ type: "summary", data: { summary } });
 

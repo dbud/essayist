@@ -1,29 +1,27 @@
+import { layer } from "@effect/vitest";
 import { assertEquals } from "@std/assert";
 import { Duration, Effect } from "effect";
 import { TestClock } from "effect/testing";
-import { test } from "vitest";
 
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { ReviewRuns } from "./service.ts";
-import { summaryOf, reviewedFile, runInWorkspace } from "./testing.ts";
+import { inOtherWorkspace, layerTestWorkspace, reviewedFile, summaryOf } from "./testing.ts";
 
 const STALE_MS = 15 * 60_000;
 
 const staleRuns = ReviewRuns.use((runs) => runs.staleRuns(STALE_MS));
 
-test("ReviewRuns.staleRuns -- a run that was never claimed is swept", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("ReviewRuns.staleRuns -- a run that was never claimed is swept", () =>
     Effect.gen(function* () {
       const { run } = yield* reviewedFile();
       const { wsId } = yield* WorkspaceId;
       assertEquals(yield* staleRuns, [{ runId: run.id, wsId }]);
     }),
   );
-});
 
-test("ReviewRuns.staleRuns -- a live lease is not swept; it goes stale and settles", async () => {
-  await runInWorkspace(() =>
+  it.effect("ReviewRuns.staleRuns -- a live lease is not swept; it goes stale and settles", () =>
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { run } = yield* reviewedFile();
@@ -38,22 +36,20 @@ test("ReviewRuns.staleRuns -- a live lease is not swept; it goes stale and settl
 
       yield* runs.completeRun(run.id, summaryOf("done"));
       assertEquals(yield* staleRuns, []);
-    }).pipe(Effect.provide(TestClock.layer())),
+    }),
   );
-});
 
-test("ReviewRuns.staleRuns -- the sweep is global across workspaces, oldest first", async () => {
-  await runInWorkspace((other) =>
+  it.effect("ReviewRuns.staleRuns -- the sweep is global across workspaces, oldest first", () =>
     Effect.gen(function* () {
       const a = yield* reviewedFile();
       yield* TestClock.adjust(Duration.minutes(1));
-      const b = yield* other(reviewedFile());
+      const b = yield* inOtherWorkspace(reviewedFile());
       const home = yield* WorkspaceId;
-      const away = yield* other(WorkspaceId);
+      const away = yield* inOtherWorkspace(WorkspaceId);
       assertEquals(yield* staleRuns, [
         { runId: a.run.id, wsId: home.wsId },
         { runId: b.run.id, wsId: away.wsId },
       ]);
-    }).pipe(Effect.provide(TestClock.layer())),
+    }),
   );
 });
