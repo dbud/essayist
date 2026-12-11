@@ -167,14 +167,14 @@ test("ReviewRuns -- an unknown run, or one in another workspace, is missing", as
     Effect.gen(function* () {
       const runs = yield* ReviewRuns;
       const { run } = yield* reviewedFile();
-      for (const effect of [
-        runs.getRun("nope"),
-        runs.completeRun("nope", summaryOf("ok")),
-        runs.failRun("nope", "boom"),
-        other(runs.getRun(run.id)),
-        other(runs.failRun(run.id, "boom")),
+      for (const failure of [
+        Effect.flip(runs.getRun("nope")),
+        Effect.flip(runs.completeRun("nope", summaryOf("ok"))),
+        Effect.flip(runs.failRun("nope", "boom")),
+        Effect.flip(other(runs.getRun(run.id))),
+        Effect.flip(other(runs.failRun(run.id, "boom"))),
       ]) {
-        assertInstanceOf(yield* Effect.flip(effect), ReviewRunMissingError);
+        assertInstanceOf(yield* failure, ReviewRunMissingError);
       }
     }),
   );

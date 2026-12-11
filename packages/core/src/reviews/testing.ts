@@ -1,6 +1,6 @@
 /** Fixtures for tests of the review layers: a database, a workspace, and files under review. */
 
-import { Effect, Layer, Option } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 
 import { ReviewConfig } from "#/config/service.ts";
 import { Category } from "#/config/types.ts";
@@ -34,27 +34,31 @@ export const newWorkspace = (name = "Essays") =>
     return workspace.id;
   });
 
-type InOther = <B, F, R>(
-  effect: Effect.Effect<B, F, R>,
-) => Effect.Effect<B, F, Exclude<R, WorkspaceId>>;
+/** The second workspace of `layerTestWorkspace`. */
+export class OtherWorkspace extends Context.Service<OtherWorkspace, { wsId: string }>()(
+  "@essayist/core/reviews/testing/OtherWorkspace",
+) {}
 
-/**
- * Run a program in a fresh workspace of a fresh database. `other` runs a part of the program in a
- * second workspace.
- */
+const workspaceNamed = (name: string) => Effect.map(newWorkspace(name), (wsId) => ({ wsId }));
+
+/** Core over a new database with two workspaces: the current one and `OtherWorkspace`. */
+export const layerTestWorkspace = Layer.mergeAll(
+  Layer.effectDiscard(seedCategory),
+  Layer.effect(WorkspaceId, workspaceNamed("Essays")),
+  Layer.effect(OtherWorkspace, workspaceNamed("Other")),
+).pipe(Layer.provideMerge(testLayerD1(layerCoreD1)));
+
+/** Runs a part of a test in `OtherWorkspace`. */
+export const inOtherWorkspace = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  OtherWorkspace.use((other) => Effect.provideService(effect, WorkspaceId, other));
+
+/** Runs a program over `layerTestWorkspace`, with `inOtherWorkspace` as its argument. */
 export function runInWorkspace<A, E>(
-  program: (other: InOther) => Effect.Effect<A, E, CoreServices | WorkspaceId>,
+  program: (
+    other: typeof inOtherWorkspace,
+  ) => Effect.Effect<A, E, CoreServices | WorkspaceId | OtherWorkspace>,
 ): Promise<A> {
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      yield* seedCategory;
-      const home = yield* newWorkspace("Essays");
-      const second = yield* newWorkspace("Other");
-      const other: InOther = (effect) =>
-        Effect.provideService(effect, WorkspaceId, { wsId: second });
-      return yield* Effect.provideService(program(other), WorkspaceId, { wsId: home });
-    }).pipe(Effect.provide(testLayerD1(layerCoreD1))),
-  );
+  return Effect.runPromise(Effect.provide(program(inOtherWorkspace), layerTestWorkspace));
 }
 
 export const summaryOf = (summary: string): RunResult => ({ type: "summary", data: { summary } });

@@ -1,8 +1,8 @@
+import { layer } from "@effect/vitest";
 import { assertEquals, assertObjectMatch } from "@std/assert";
 import { Effect } from "effect";
-import { test } from "vitest";
 
-import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
+import { inOtherWorkspace, layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
 
 import { type MarkInput, Marks } from "./service.ts";
 
@@ -21,8 +21,8 @@ const input = (runId: string, fields: Partial<MarkInput> = {}): MarkInput => ({
   ...fields,
 });
 
-test("Marks -- stores a mark of a run", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("Marks -- stores a mark of a run", () =>
     Effect.gen(function* () {
       const runId = yield* newRun;
       const saved = yield* Marks.use((marks) => marks.save(input(runId)));
@@ -31,10 +31,8 @@ test("Marks -- stores a mark of a run", async () => {
       assertObjectMatch(stored[0], { ...input(runId) });
     }),
   );
-});
 
-test("Marks -- saving a mark again returns the stored one, unless something differs", async () => {
-  await runInWorkspace(() =>
+  it.effect("Marks -- saving a mark again returns the stored one, unless something differs", () =>
     Effect.gen(function* () {
       const marks = yield* Marks;
       const runId = yield* newRun;
@@ -53,14 +51,12 @@ test("Marks -- saving a mark again returns the stored one, unless something diff
       );
     }),
   );
-});
 
-test("Marks -- the marks of a run in another workspace read as none", async () => {
-  await runInWorkspace((other) =>
+  it.effect("Marks -- the marks of a run in another workspace read as none", () =>
     Effect.gen(function* () {
       const runId = yield* newRun;
       yield* Marks.use((marks) => marks.save(input(runId)));
-      assertEquals((yield* other(Marks.use((marks) => marks.ofRun(runId)))).length, 0);
+      assertEquals((yield* inOtherWorkspace(Marks.use((marks) => marks.ofRun(runId)))).length, 0);
       assertEquals((yield* Marks.use((marks) => marks.ofRun(runId))).length, 1);
     }),
   );

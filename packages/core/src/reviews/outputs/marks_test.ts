@@ -1,6 +1,6 @@
+import { layer, test } from "@effect/vitest";
 import { assert, assertEquals, assertInstanceOf, assertObjectMatch } from "@std/assert";
 import { Effect, Exit, Result, Schema } from "effect";
-import { test } from "vitest";
 
 import { Files } from "#/files/service.ts";
 import { FileMissingError } from "#/files/types.ts";
@@ -10,7 +10,7 @@ import { isSkipped, skip } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
 import { constant } from "#/reviews/bindings.ts";
 import { ReviewPin } from "#/reviews/pin.ts";
-import { reviewedFile, runInWorkspace } from "#/reviews/testing.ts";
+import { layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
 
 import {
   type CommitEvent,
@@ -39,8 +39,8 @@ const LABELS = ["grammar"];
 const place = (pin: Pin, proposals: readonly MarkProposal[]) =>
   placeMarks(proposals, LABELS).pipe(Effect.provideService(ReviewPin, pin));
 
-test("placeMarks -- places marks on the reviewed version, with their label and line", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("placeMarks -- places marks on the reviewed version, with their label and line", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello\nbrave world");
       yield* Files.use((files) => files.writeAt("essay.md", "a newer version"));
@@ -65,10 +65,8 @@ test("placeMarks -- places marks on the reviewed version, with their label and l
       assertEquals([mark.offset, mark.label], [6, "grammar"]);
     }),
   );
-});
 
-test("placeMarks -- text that is not found keeps its reason", async () => {
-  await runInWorkspace(() =>
+  it.effect("placeMarks -- text that is not found keeps its reason", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const { placed, rejected } = yield* place(pin, [
@@ -78,10 +76,8 @@ test("placeMarks -- text that is not found keeps its reason", async () => {
       assertObjectMatch(rejected[0], { reason: "selected text not found" });
     }),
   );
-});
 
-test("placeMarks -- text not found near a hint gets the numbered lines around it", async () => {
-  await runInWorkspace(() =>
+  it.effect("placeMarks -- text not found near a hint gets the numbered lines around it", () =>
     Effect.gen(function* () {
       const lines = Array.from({ length: 20 }, (_, index) => `line ${index + 1}`);
       const pin = yield* pinOn(lines.join("\n"));
@@ -101,10 +97,8 @@ test("placeMarks -- text not found near a hint gets the numbered lines around it
       assertEquals("context" in rejected[1], false);
     }),
   );
-});
 
-test("placeMarks -- rejects labels outside those of the step", async () => {
-  await runInWorkspace(() =>
+  it.effect("placeMarks -- rejects labels outside those of the step", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const { rejected } = yield* place(pin, [
@@ -116,10 +110,8 @@ test("placeMarks -- rejects labels outside those of the step", async () => {
       assertEquals(yield* Marks.use((marks) => marks.ofRun(pin.runId)), []);
     }),
   );
-});
 
-test("placeMarks -- a missing version fails the step", async () => {
-  await runInWorkspace(() =>
+  it.effect("placeMarks -- a missing version fails the step", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const error = yield* Effect.flip(
@@ -157,8 +149,8 @@ const runCommit = (pin: Pin, inputs: readonly Artifact[]) =>
     return { output, events };
   });
 
-test("marksCommitStep -- writes the placed and the rejected marks, each as a list", async () => {
-  await runInWorkspace(() =>
+layer(layerTestWorkspace, { buildPerTest: true })((it) => {
+  it.effect("marksCommitStep -- writes the placed and the rejected marks, each as a list", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const proposed: Artifact = {
@@ -188,10 +180,8 @@ test("marksCommitStep -- writes the placed and the rejected marks, each as a lis
       );
     }),
   );
-});
 
-test("marksCommitStep -- writes empty lists when nothing was proposed", async () => {
-  await runInWorkspace(() =>
+  it.effect("marksCommitStep -- writes empty lists when nothing was proposed", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const proposed: Artifact = {
@@ -212,10 +202,8 @@ test("marksCommitStep -- writes empty lists when nothing was proposed", async ()
       );
     }),
   );
-});
 
-test("marksCommitStep -- skips when the node before it wrote no proposals", async () => {
-  await runInWorkspace(() =>
+  it.effect("marksCommitStep -- skips when the node before it wrote no proposals", () =>
     Effect.gen(function* () {
       const { output, events } = yield* runCommit(yield* pinOn("hello world"), []);
 
