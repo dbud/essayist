@@ -29,3 +29,18 @@ a5ebad3e65ec0b825cb8fa3ae9d24a5d0c71593f
 
 # test(core): run the pipeline runner tests with @effect/vitest (mostly reindented bodies)
 d25c3ec498cded6b17149e748d46d5b28949df73
+
+# refactor(core): define the files and auth stores with Effect.fn (mostly reindented bodies)
+2c3c27cdbd3e5bba3497c22ead56e8437180feb5
+
+# refactor(core): define the remaining D1 stores with Effect.fn (mostly reindented bodies)
+84f0e60a97b94011f8b67c30068950ecddbb193d
+
+# refactor(core): define the model client and providers with Effect.fn (mostly reindented bodies)
+039c3d77f9d3f7122fbe910fe8823436634be792
+
+# refactor(core): define the review pipeline with Effect.fn (mostly reindented bodies)
+f41299e15cf3a1b50f2692d9cfc43814cb31a047
+
+# refactor(core): define the remaining functions with Effect.fn (mostly reindented bodies)
+32d92bc7f620786ef60db511cf072ef69c7fffa3
