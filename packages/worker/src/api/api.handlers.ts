@@ -1,11 +1,11 @@
-import { captureException } from "@sentry/cloudflare";
-import { Cache, Cause, Effect, ErrorReporter, Layer, Result } from "effect";
+import { Cache, Cause, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import type { WorkerEnv } from "#/env.ts";
 import { logLayer } from "#/log.ts";
 import { runtime, runtimeLayer } from "#/runtime.ts";
+import { layerSentry } from "#/sentry.ts";
 
 import { adminHandlers } from "./admin.handlers.ts";
 import { api } from "./api.ts";
@@ -23,14 +23,6 @@ const layerApi = HttpApiBuilder.layer(api).pipe(
 
 type RequestHandler = (request: Request) => Promise<Response>;
 
-const sentryReporter: ErrorReporter.ErrorReporter = {
-  [ErrorReporter.TypeId]: ErrorReporter.TypeId,
-  report: ({ cause }) => {
-    const defect = Cause.findDefect(cause);
-    if (Result.isSuccess(defect)) captureException(defect.success);
-  },
-};
-
 const handlers = Effect.runSync(
   Cache.make<WorkerEnv, RequestHandler>({
     capacity: Number.MAX_SAFE_INTEGER,
@@ -38,11 +30,7 @@ const handlers = Effect.runSync(
       Effect.sync(
         () =>
           HttpRouter.toWebHandler(
-            layerApi.pipe(
-              Layer.provide(runtimeLayer(e)),
-              Layer.provide(HttpServer.layerServices),
-              Layer.provide(ErrorReporter.layer([sentryReporter])),
-            ),
+            layerApi.pipe(Layer.provide(runtimeLayer(e)), Layer.provide(HttpServer.layerServices)),
             { memoMap: runtime(e).memoMap },
           ).handler,
       ),
@@ -57,16 +45,14 @@ export function apiHandler(request: Request, e: WorkerEnv): Promise<Response> {
       catch: (cause) => cause,
     });
   }).pipe(
+    Effect.withErrorReporting,
     Effect.catchCause((cause) =>
-      Effect.gen(function* () {
-        yield* Effect.logError("api handler failed", { cause: Cause.pretty(cause) });
-        const defect = Cause.findDefect(cause);
-        if (Result.isSuccess(defect)) captureException(defect.success);
-        else captureException(Cause.pretty(cause));
-        return new Response("internal error", { status: 500 });
-      }),
+      Effect.as(
+        Effect.logError("api handler failed", { cause: Cause.pretty(cause) }),
+        new Response("internal error", { status: 500 }),
+      ),
     ),
-    Effect.provide(logLayer),
+    Effect.provide([logLayer, layerSentry]),
   );
   return Effect.runPromise(program);
 }

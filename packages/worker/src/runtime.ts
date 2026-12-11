@@ -12,6 +12,7 @@ import { Layer, LogLevel, ManagedRuntime, References } from "effect";
 import { type GoogleConfig, googleConfigLayer, type WorkerEnv } from "./env.ts";
 import { logLayer } from "./log.ts";
 import { layerRunDrivers } from "./reviews/runDrivers.ts";
+import { layerSentry } from "./sentry.ts";
 
 export type WorkerServices = CoreServices | ReviewPacing | ModelClient | RunDrivers | GoogleConfig;
 
@@ -53,6 +54,7 @@ function cell(env: WorkerEnv): RuntimeCell {
       }),
       googleConfigLayer(e),
       logLayer,
+      layerSentry,
       Layer.succeed(References.MinimumLogLevel, parseLogLevel(e.logLevel)),
     ).pipe(Layer.provide(layerD1(e.db)));
     return { layer, runtime: ManagedRuntime.make(layer) };
