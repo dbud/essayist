@@ -1,7 +1,7 @@
+import { layer } from "@effect/vitest";
 import { assertEquals } from "@std/assert";
 import { Duration, Effect, Layer, Option } from "effect";
 import { TestClock } from "effect/testing";
-import { test } from "vitest";
 
 import { testLayerD1 } from "#/d1/testing.ts";
 import { layerFilesD1 } from "#/files/files_d1.ts";
@@ -13,10 +13,7 @@ import { layerWorkspacesD1 } from "#/workspace/workspaces_d1.ts";
 import { UserState } from "./service.ts";
 import { layerUserStateD1 } from "./user_state_d1.ts";
 
-const layer = testLayerD1(Layer.mergeAll(layerUserStateD1, layerWorkspacesD1, layerFilesD1));
-
-const run = <A, E>(program: Effect.Effect<A, E, UserState | Workspaces | Files>) =>
-  Effect.runPromise(program.pipe(Effect.provide(TestClock.layer()), Effect.provide(layer)));
+const layerTest = testLayerD1(Layer.mergeAll(layerUserStateD1, layerWorkspacesD1, layerFilesD1));
 
 /** A user who owns a workspace for each of the names. */
 const userWith = (email: string, ...names: string[]) =>
@@ -43,8 +40,8 @@ const createFile = (wsId: string, path: string) =>
     Effect.orDie,
   );
 
-test("UserState -- the selected workspace is the one opened last", async () => {
-  await run(
+layer(layerTest, { buildPerTest: true })((it) => {
+  it.effect("UserState -- the selected workspace is the one opened last", () =>
     Effect.gen(function* () {
       const state = yield* UserState;
       const { userId, ids } = yield* userWith("a@example.com", "One", "Two");
@@ -56,10 +53,8 @@ test("UserState -- the selected workspace is the one opened last", async () => {
       assertEquals(yield* state.getSelectedWorkspace(userId), Option.some(ids[0]));
     }),
   );
-});
 
-test("UserState -- leaving the selected workspace selects the one opened before", async () => {
-  await run(
+  it.effect("UserState -- leaving the selected workspace selects the one opened before", () =>
     Effect.gen(function* () {
       const workspaces = yield* Workspaces;
       const { userId: owner, ids } = yield* userWith("owner@example.com", "Shared");
@@ -74,10 +69,8 @@ test("UserState -- leaving the selected workspace selects the one opened before"
       assertEquals(yield* state.getSelectedWorkspace(owner), Option.none());
     }),
   );
-});
 
-test("UserState -- a deleted workspace is never the selected one", async () => {
-  await run(
+  it.effect("UserState -- a deleted workspace is never the selected one", () =>
     Effect.gen(function* () {
       const { userId, ids } = yield* userWith("a@example.com", "Kept", "Gone");
       yield* open(userId, ids[0]);
@@ -89,10 +82,8 @@ test("UserState -- a deleted workspace is never the selected one", async () => {
       );
     }),
   );
-});
 
-test("UserState -- the selected file is kept per workspace", async () => {
-  await run(
+  it.effect("UserState -- the selected file is kept per workspace", () =>
     Effect.gen(function* () {
       const state = yield* UserState;
       const { userId, ids } = yield* userWith("a@example.com", "One", "Two");
@@ -109,10 +100,8 @@ test("UserState -- the selected file is kept per workspace", async () => {
       assertEquals(yield* state.getSelectedFile(userId, ids[0]), Option.some(c));
     }),
   );
-});
 
-test("UserState -- an id with no file in the workspace selects nothing", async () => {
-  await run(
+  it.effect("UserState -- an id with no file in the workspace selects nothing", () =>
     Effect.gen(function* () {
       const state = yield* UserState;
       const { userId, ids } = yield* userWith("a@example.com", "One", "Two");
@@ -124,10 +113,8 @@ test("UserState -- an id with no file in the workspace selects nothing", async (
       assertEquals(yield* state.getSelectedFile(userId, ids[0]), Option.some(a));
     }),
   );
-});
 
-test("UserState -- users are isolated", async () => {
-  await run(
+  it.effect("UserState -- users are isolated", () =>
     Effect.gen(function* () {
       const state = yield* UserState;
       const workspaces = yield* Workspaces;

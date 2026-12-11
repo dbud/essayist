@@ -1,5 +1,5 @@
+import { expect, layer } from "@effect/vitest";
 import { Effect, Option } from "effect";
-import { expect, test } from "vitest";
 
 import { testLayerD1 } from "#/d1/testing.ts";
 
@@ -7,11 +7,8 @@ import { ensureUser, ensureWorkspace } from "./ensure.ts";
 import { Workspaces } from "./service.ts";
 import { layerWorkspacesD1 } from "./workspaces_d1.ts";
 
-const run = <A, E>(program: Effect.Effect<A, E, Workspaces>) =>
-  Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-
-test("ensureUser -- creates a user once and keeps its profile", async () => {
-  await run(
+layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
+  it.effect("ensureUser -- creates a user once and keeps its profile", () =>
     Effect.gen(function* () {
       const first = yield* ensureUser({ email: "a@example.com", name: "First" });
       const second = yield* ensureUser({ email: "a@example.com", name: "Second" });
@@ -20,10 +17,8 @@ test("ensureUser -- creates a user once and keeps its profile", async () => {
       expect(second.user).toEqual(first.user);
     }),
   );
-});
 
-test("ensureUser -- returns the user of a concurrent call", async () => {
-  await run(
+  it.effect("ensureUser -- returns the user of a concurrent call", () =>
     Effect.gen(function* () {
       const workspaces = yield* Workspaces;
       const existing = yield* workspaces.createUser({ email: "a@example.com" });
@@ -45,10 +40,8 @@ test("ensureUser -- returns the user of a concurrent call", async () => {
       expect(created).toBe(false);
     }),
   );
-});
 
-test("ensureWorkspace -- creates a workspace once per name and user", async () => {
-  await run(
+  it.effect("ensureWorkspace -- creates a workspace once per name and user", () =>
     Effect.gen(function* () {
       const a = yield* ensureUser({ email: "a@example.com" });
       const b = yield* ensureUser({ email: "b@example.com" });

@@ -1,6 +1,6 @@
+import { layer } from "@effect/vitest";
 import { assertEquals } from "@std/assert";
 import { Effect, Option } from "effect";
-import { test } from "vitest";
 
 import { testLayerD1 } from "#/d1/testing.ts";
 
@@ -9,11 +9,8 @@ import { DEFAULT_REVIEW_PASS_ID, seedDefaultConfig } from "./defaults.ts";
 import { ReviewConfig } from "./service.ts";
 import { category } from "./testing.ts";
 
-const run = <A, E>(program: Effect.Effect<A, E, ReviewConfig>) =>
-  Effect.runPromise(Effect.provide(program, testLayerD1(layerReviewConfigD1)));
-
-test("seedDefaultConfig -- seeds an empty store with categories and an active pass", async () => {
-  await run(
+layer(testLayerD1(layerReviewConfigD1), { buildPerTest: true })((it) => {
+  it.effect("seedDefaultConfig -- seeds an empty store with categories and an active pass", () =>
     Effect.gen(function* () {
       assertEquals(yield* seedDefaultConfig, true);
       const config = yield* ReviewConfig;
@@ -24,10 +21,8 @@ test("seedDefaultConfig -- seeds an empty store with categories and an active pa
       );
     }),
   );
-});
 
-test("seedDefaultConfig -- a store with any config is left as it is", async () => {
-  await run(
+  it.effect("seedDefaultConfig -- a store with any config is left as it is", () =>
     Effect.gen(function* () {
       const config = yield* ReviewConfig;
       yield* config.saveCategory(category({ id: "mine", label: "mine" }));

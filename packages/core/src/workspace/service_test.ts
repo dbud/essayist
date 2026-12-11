@@ -1,6 +1,6 @@
+import { layer } from "@effect/vitest";
 import { assertEquals, assertInstanceOf } from "@std/assert";
 import { Effect, Option, Result } from "effect";
-import { test } from "vitest";
 
 import { testLayerD1 } from "#/d1/testing.ts";
 
@@ -19,311 +19,299 @@ const roleOf = (wsId: string, userId: string) =>
     Effect.map((members) => members.find((member) => member.userId === userId)?.role),
   );
 
-test("Workspaces -- create + get user", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const user = yield* store.createUser({
-      email: "alice@example.com",
-      name: "Alice",
-      picture: "https://example.com/a.png",
-    });
-    assertEquals(user.email, "alice@example.com");
-    assertEquals(user.name, Option.some("Alice"));
-    assertEquals(user.picture, Option.some("https://example.com/a.png"));
-    assertEquals(user.role, "writer");
+layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
+  it.effect("Workspaces -- create + get user", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const user = yield* store.createUser({
+        email: "alice@example.com",
+        name: "Alice",
+        picture: "https://example.com/a.png",
+      });
+      assertEquals(user.email, "alice@example.com");
+      assertEquals(user.name, Option.some("Alice"));
+      assertEquals(user.picture, Option.some("https://example.com/a.png"));
+      assertEquals(user.role, "writer");
 
-    assertEquals(Option.getOrThrow(yield* store.getUser(user.id)).email, "alice@example.com");
-    assertEquals(Option.getOrThrow(yield* store.getUserByEmail("alice@example.com")).id, user.id);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      assertEquals(Option.getOrThrow(yield* store.getUser(user.id)).email, "alice@example.com");
+      assertEquals(Option.getOrThrow(yield* store.getUserByEmail("alice@example.com")).id, user.id);
+    }),
+  );
 
-test("Workspaces -- updateUser replaces profile fields", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const created = yield* store.createUser({ email: "alice@example.com" });
-    const updated = yield* store.updateUser(created.id, {
-      name: "Alice",
-      picture: "https://example.com/a.png",
-    });
-    assertEquals(updated.name, Option.some("Alice"));
-    assertEquals(Option.getOrThrow(yield* store.getUser(created.id)).name, Option.some("Alice"));
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+  it.effect("Workspaces -- updateUser replaces profile fields", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const created = yield* store.createUser({ email: "alice@example.com" });
+      const updated = yield* store.updateUser(created.id, {
+        name: "Alice",
+        picture: "https://example.com/a.png",
+      });
+      assertEquals(updated.name, Option.some("Alice"));
+      assertEquals(Option.getOrThrow(yield* store.getUser(created.id)).name, Option.some("Alice"));
+    }),
+  );
 
-test("Workspaces -- updateUser clears a missing or empty field", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const created = yield* store.createUser({
-      email: "alice@example.com",
-      name: "Alice",
-      picture: "https://example.com/a.png",
-    });
-    const updated = yield* store.updateUser(created.id, { name: "" });
-    assertEquals(updated.name, Option.none());
-    assertEquals(updated.picture, Option.none());
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+  it.effect("Workspaces -- updateUser clears a missing or empty field", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const created = yield* store.createUser({
+        email: "alice@example.com",
+        name: "Alice",
+        picture: "https://example.com/a.png",
+      });
+      const updated = yield* store.updateUser(created.id, { name: "" });
+      assertEquals(updated.name, Option.none());
+      assertEquals(updated.picture, Option.none());
+    }),
+  );
 
-test("Workspaces -- updating an unknown user fails as missing", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    assertInstanceOf(yield* Effect.flip(store.updateUser("nope", { name: "x" })), UserMissingError);
-    assertInstanceOf(yield* Effect.flip(store.setUserRole("nope", "admin")), UserMissingError);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+  it.effect("Workspaces -- updating an unknown user fails as missing", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      assertInstanceOf(
+        yield* Effect.flip(store.updateUser("nope", { name: "x" })),
+        UserMissingError,
+      );
+      assertInstanceOf(yield* Effect.flip(store.setUserRole("nope", "admin")), UserMissingError);
+    }),
+  );
 
-test("Workspaces -- setUserRole grants admin", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const created = yield* store.createUser({ email: "alice@example.com" });
-    const updated = yield* store.setUserRole(created.id, "admin");
-    assertEquals(updated.role, "admin");
-    assertEquals(Option.getOrThrow(yield* store.getUser(created.id)).role, "admin");
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+  it.effect("Workspaces -- setUserRole grants admin", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const created = yield* store.createUser({ email: "alice@example.com" });
+      const updated = yield* store.setUserRole(created.id, "admin");
+      assertEquals(updated.role, "admin");
+      assertEquals(Option.getOrThrow(yield* store.getUser(created.id)).role, "admin");
+    }),
+  );
 
-test("Workspaces -- a missing user reads as none", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    assertEquals(yield* store.getUser("nope"), Option.none());
-    assertEquals(yield* store.getUserByEmail("nobody@example.com"), Option.none());
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+  it.effect("Workspaces -- a missing user reads as none", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      assertEquals(yield* store.getUser("nope"), Option.none());
+      assertEquals(yield* store.getUserByEmail("nobody@example.com"), Option.none());
+    }),
+  );
 
-test("Workspaces -- a duplicate email is rejected", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    yield* store.createUser({ email: "bob@example.com" });
-    const outcome = yield* Effect.result(store.createUser({ email: "bob@example.com" }));
-    if (Result.isSuccess(outcome)) {
-      throw new Error("a duplicate email was accepted");
-    }
-    assertInstanceOf(outcome.failure, UserEmailTakenError);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+  it.effect("Workspaces -- a duplicate email is rejected", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      yield* store.createUser({ email: "bob@example.com" });
+      const outcome = yield* Effect.result(store.createUser({ email: "bob@example.com" }));
+      if (Result.isSuccess(outcome)) {
+        throw new Error("a duplicate email was accepted");
+      }
+      assertInstanceOf(outcome.failure, UserEmailTakenError);
+    }),
+  );
 
-test("Workspaces -- emails match regardless of case", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const bob = yield* store.createUser({ email: "bob@example.com" });
-    assertEquals(Option.getOrThrow(yield* store.getUserByEmail("Bob@Example.com")).id, bob.id);
-    const outcome = yield* Effect.result(store.createUser({ email: "BOB@example.com" }));
-    if (Result.isSuccess(outcome)) {
-      throw new Error("an email differing only in case was accepted");
-    }
-    assertInstanceOf(outcome.failure, UserEmailTakenError);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+  it.effect("Workspaces -- emails match regardless of case", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const bob = yield* store.createUser({ email: "bob@example.com" });
+      assertEquals(Option.getOrThrow(yield* store.getUserByEmail("Bob@Example.com")).id, bob.id);
+      const outcome = yield* Effect.result(store.createUser({ email: "BOB@example.com" }));
+      if (Result.isSuccess(outcome)) {
+        throw new Error("an email differing only in case was accepted");
+      }
+      assertInstanceOf(outcome.failure, UserEmailTakenError);
+    }),
+  );
 
-// workspaces
-test("Workspaces -- createWorkspace adds the owner membership", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const ws = yield* store.createWorkspace("Essays", owner.id);
-    assertEquals(ws.name, "Essays");
-    assertEquals(ws.createdBy, owner.id);
+  // workspaces
+  it.effect("Workspaces -- createWorkspace adds the owner membership", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const owner = yield* store.createUser({ email: "owner@example.com" });
+      const ws = yield* store.createWorkspace("Essays", owner.id);
+      assertEquals(ws.name, "Essays");
+      assertEquals(ws.createdBy, owner.id);
 
-    assertEquals(yield* roleOf(ws.id, owner.id), "owner");
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      assertEquals(yield* roleOf(ws.id, owner.id), "owner");
+    }),
+  );
 
-test("Workspaces -- listWorkspacesForUser returns memberships", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const alice = yield* store.createUser({ email: "alice@example.com" });
-    const bob = yield* store.createUser({ email: "bob@example.com" });
+  it.effect("Workspaces -- listWorkspacesForUser returns memberships", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const alice = yield* store.createUser({ email: "alice@example.com" });
+      const bob = yield* store.createUser({ email: "bob@example.com" });
 
-    const ws1 = yield* store.createWorkspace("One", alice.id);
-    const ws2 = yield* store.createWorkspace("Two", alice.id);
-    yield* store.createWorkspace("Bobs", bob.id);
+      const ws1 = yield* store.createWorkspace("One", alice.id);
+      const ws2 = yield* store.createWorkspace("Two", alice.id);
+      yield* store.createWorkspace("Bobs", bob.id);
 
-    const forAlice = yield* store.listWorkspacesForUser(alice.id);
-    assertEquals(
-      forAlice.map(({ workspace }) => workspace.id).toSorted(),
-      [ws1.id, ws2.id].toSorted(),
-    );
-    assertEquals(
-      forAlice.map(({ role }) => role),
-      ["owner", "owner"],
-    );
-    assertEquals((yield* store.listWorkspacesForUser(bob.id)).length, 1);
+      const forAlice = yield* store.listWorkspacesForUser(alice.id);
+      assertEquals(
+        forAlice.map(({ workspace }) => workspace.id).toSorted(),
+        [ws1.id, ws2.id].toSorted(),
+      );
+      assertEquals(
+        forAlice.map(({ role }) => role),
+        ["owner", "owner"],
+      );
+      assertEquals((yield* store.listWorkspacesForUser(bob.id)).length, 1);
 
-    yield* store.addMember(ws1.id, bob.id, "editor");
-    const forBob = yield* store.listWorkspacesForUser(bob.id);
-    assertEquals(forBob.find(({ workspace }) => workspace.id === ws1.id)?.role, "editor");
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      yield* store.addMember(ws1.id, bob.id, "editor");
+      const forBob = yield* store.listWorkspacesForUser(bob.id);
+      assertEquals(forBob.find(({ workspace }) => workspace.id === ws1.id)?.role, "editor");
+    }),
+  );
 
-// members
-test("Workspaces -- addMember + getMembers", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const editor = yield* store.createUser({ email: "editor@example.com" });
-    const ws = yield* store.createWorkspace("WS", owner.id);
+  // members
+  it.effect("Workspaces -- addMember + getMembers", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const owner = yield* store.createUser({ email: "owner@example.com" });
+      const editor = yield* store.createUser({ email: "editor@example.com" });
+      const ws = yield* store.createWorkspace("WS", owner.id);
 
-    const member = yield* store.addMember(ws.id, editor.id, "editor");
-    assertEquals(member.role, "editor");
-    const members: ReadonlyArray<WorkspaceMember> = yield* store.getMembers(ws.id);
-    assertEquals(members.length, 2);
-    assertEquals(members.find((m) => m.userId === editor.id)?.role, "editor");
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      const member = yield* store.addMember(ws.id, editor.id, "editor");
+      assertEquals(member.role, "editor");
+      const members: ReadonlyArray<WorkspaceMember> = yield* store.getMembers(ws.id);
+      assertEquals(members.length, 2);
+      assertEquals(members.find((m) => m.userId === editor.id)?.role, "editor");
+    }),
+  );
 
-test("Workspaces -- addMember upserts the role", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const user = yield* store.createUser({ email: "user@example.com" });
-    const ws = yield* store.createWorkspace("WS", owner.id);
+  it.effect("Workspaces -- addMember upserts the role", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const owner = yield* store.createUser({ email: "owner@example.com" });
+      const user = yield* store.createUser({ email: "user@example.com" });
+      const ws = yield* store.createWorkspace("WS", owner.id);
 
-    yield* store.addMember(ws.id, user.id, "editor");
-    yield* store.addMember(ws.id, user.id, "owner");
+      yield* store.addMember(ws.id, user.id, "editor");
+      yield* store.addMember(ws.id, user.id, "owner");
 
-    assertEquals(yield* roleOf(ws.id, user.id), "owner");
-    assertEquals((yield* store.getMembers(ws.id)).length, 2);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      assertEquals(yield* roleOf(ws.id, user.id), "owner");
+      assertEquals((yield* store.getMembers(ws.id)).length, 2);
+    }),
+  );
 
-test("Workspaces -- removeMember", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const user = yield* store.createUser({ email: "user@example.com" });
-    const ws = yield* store.createWorkspace("WS", owner.id);
-    yield* store.addMember(ws.id, user.id, "editor");
+  it.effect("Workspaces -- removeMember", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const owner = yield* store.createUser({ email: "owner@example.com" });
+      const user = yield* store.createUser({ email: "user@example.com" });
+      const ws = yield* store.createWorkspace("WS", owner.id);
+      yield* store.addMember(ws.id, user.id, "editor");
 
-    assertEquals(yield* store.removeMember(ws.id, user.id), true);
-    assertEquals(yield* roleOf(ws.id, user.id), undefined);
-    assertEquals(yield* store.removeMember(ws.id, user.id), false);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      assertEquals(yield* store.removeMember(ws.id, user.id), true);
+      assertEquals(yield* roleOf(ws.id, user.id), undefined);
+      assertEquals(yield* store.removeMember(ws.id, user.id), false);
+    }),
+  );
 
-// access checks
-test("Workspaces -- hasAccess", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const editor = yield* store.createUser({ email: "editor@example.com" });
-    const outsider = yield* store.createUser({ email: "outsider@example.com" });
-    const ws = yield* store.createWorkspace("WS", owner.id);
-    yield* store.addMember(ws.id, editor.id, "editor");
+  // access checks
+  it.effect("Workspaces -- hasAccess", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const owner = yield* store.createUser({ email: "owner@example.com" });
+      const editor = yield* store.createUser({ email: "editor@example.com" });
+      const outsider = yield* store.createUser({ email: "outsider@example.com" });
+      const ws = yield* store.createWorkspace("WS", owner.id);
+      yield* store.addMember(ws.id, editor.id, "editor");
 
-    // Any member has access.
-    assertEquals(yield* store.hasAccess(ws.id, owner.id), true);
-    assertEquals(yield* store.hasAccess(ws.id, editor.id), true);
-    assertEquals(yield* store.hasAccess(ws.id, outsider.id), false);
+      // Any member has access.
+      assertEquals(yield* store.hasAccess(ws.id, owner.id), true);
+      assertEquals(yield* store.hasAccess(ws.id, editor.id), true);
+      assertEquals(yield* store.hasAccess(ws.id, outsider.id), false);
 
-    // Editor requirement: owners and editors both satisfy it.
-    assertEquals(yield* store.hasAccess(ws.id, owner.id, "editor"), true);
-    assertEquals(yield* store.hasAccess(ws.id, editor.id, "editor"), true);
-    assertEquals(yield* store.hasAccess(ws.id, outsider.id, "editor"), false);
+      // Editor requirement: owners and editors both satisfy it.
+      assertEquals(yield* store.hasAccess(ws.id, owner.id, "editor"), true);
+      assertEquals(yield* store.hasAccess(ws.id, editor.id, "editor"), true);
+      assertEquals(yield* store.hasAccess(ws.id, outsider.id, "editor"), false);
 
-    // Owner requirement: only owners satisfy it.
-    assertEquals(yield* store.hasAccess(ws.id, owner.id, "owner"), true);
-    assertEquals(yield* store.hasAccess(ws.id, editor.id, "owner"), false);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      // Owner requirement: only owners satisfy it.
+      assertEquals(yield* store.hasAccess(ws.id, owner.id, "owner"), true);
+      assertEquals(yield* store.hasAccess(ws.id, editor.id, "owner"), false);
+    }),
+  );
 
-// last-owner guard
-test("Workspaces -- the last owner cannot be removed", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const ws = yield* store.createWorkspace("WS", owner.id);
+  // last-owner guard
+  it.effect("Workspaces -- the last owner cannot be removed", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const owner = yield* store.createUser({ email: "owner@example.com" });
+      const ws = yield* store.createWorkspace("WS", owner.id);
 
-    const outcome = yield* Effect.result(store.removeMember(ws.id, owner.id));
-    if (Result.isSuccess(outcome)) {
-      throw new Error("the last owner was removed");
-    }
-    assertInstanceOf(outcome.failure, LastOwnerError);
-    // Owner is still a member.
-    assertEquals(yield* roleOf(ws.id, owner.id), "owner");
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      const outcome = yield* Effect.result(store.removeMember(ws.id, owner.id));
+      if (Result.isSuccess(outcome)) {
+        throw new Error("the last owner was removed");
+      }
+      assertInstanceOf(outcome.failure, LastOwnerError);
+      // Owner is still a member.
+      assertEquals(yield* roleOf(ws.id, owner.id), "owner");
+    }),
+  );
 
-test("Workspaces -- the last owner cannot be demoted via addMember", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const ws = yield* store.createWorkspace("WS", owner.id);
+  it.effect("Workspaces -- the last owner cannot be demoted via addMember", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const owner = yield* store.createUser({ email: "owner@example.com" });
+      const ws = yield* store.createWorkspace("WS", owner.id);
 
-    const outcome = yield* Effect.result(store.addMember(ws.id, owner.id, "editor"));
-    if (Result.isSuccess(outcome)) {
-      throw new Error("the last owner was demoted");
-    }
-    assertInstanceOf(outcome.failure, LastOwnerError);
-    assertEquals(yield* roleOf(ws.id, owner.id), "owner");
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      const outcome = yield* Effect.result(store.addMember(ws.id, owner.id, "editor"));
+      if (Result.isSuccess(outcome)) {
+        throw new Error("the last owner was demoted");
+      }
+      assertInstanceOf(outcome.failure, LastOwnerError);
+      assertEquals(yield* roleOf(ws.id, owner.id), "owner");
+    }),
+  );
 
-test("Workspaces -- an owner can be removed when another owner exists", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const a = yield* store.createUser({ email: "a@example.com" });
-    const b = yield* store.createUser({ email: "b@example.com" });
-    const ws = yield* store.createWorkspace("WS", a.id);
-    yield* store.addMember(ws.id, b.id, "owner");
+  it.effect("Workspaces -- an owner can be removed when another owner exists", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const a = yield* store.createUser({ email: "a@example.com" });
+      const b = yield* store.createUser({ email: "b@example.com" });
+      const ws = yield* store.createWorkspace("WS", a.id);
+      yield* store.addMember(ws.id, b.id, "owner");
 
-    assertEquals(yield* store.removeMember(ws.id, a.id), true);
-    assertEquals(yield* roleOf(ws.id, a.id), undefined);
-    assertEquals(yield* roleOf(ws.id, b.id), "owner");
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      assertEquals(yield* store.removeMember(ws.id, a.id), true);
+      assertEquals(yield* roleOf(ws.id, a.id), undefined);
+      assertEquals(yield* roleOf(ws.id, b.id), "owner");
+    }),
+  );
 
-test("Workspaces -- deleteWorkspace hides the workspace from listings and access", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const editor = yield* store.createUser({ email: "editor@example.com" });
-    const kept = yield* store.createWorkspace("Kept", owner.id);
-    const gone = yield* store.createWorkspace("Gone", owner.id);
-    yield* store.addMember(gone.id, editor.id, "editor");
+  it.effect("Workspaces -- deleteWorkspace hides the workspace from listings and access", () =>
+    Effect.gen(function* () {
+      const store = yield* Workspaces;
+      const owner = yield* store.createUser({ email: "owner@example.com" });
+      const editor = yield* store.createUser({ email: "editor@example.com" });
+      const kept = yield* store.createWorkspace("Kept", owner.id);
+      const gone = yield* store.createWorkspace("Gone", owner.id);
+      yield* store.addMember(gone.id, editor.id, "editor");
 
-    assertEquals(yield* store.deleteWorkspace(gone.id, owner.id), true);
+      assertEquals(yield* store.deleteWorkspace(gone.id, owner.id), true);
 
-    assertEquals(
-      (yield* store.listWorkspacesForUser(owner.id)).map(({ workspace }) => workspace.id),
-      [kept.id],
-    );
-    assertEquals(yield* store.listWorkspacesForUser(editor.id), []);
-    assertEquals(yield* store.hasAccess(gone.id, owner.id), false);
-    assertEquals(yield* store.hasAccess(gone.id, editor.id), false);
-    assertEquals(yield* store.hasAccess(kept.id, owner.id, "owner"), true);
+      assertEquals(
+        (yield* store.listWorkspacesForUser(owner.id)).map(({ workspace }) => workspace.id),
+        [kept.id],
+      );
+      assertEquals(yield* store.listWorkspacesForUser(editor.id), []);
+      assertEquals(yield* store.hasAccess(gone.id, owner.id), false);
+      assertEquals(yield* store.hasAccess(gone.id, editor.id), false);
+      assertEquals(yield* store.hasAccess(kept.id, owner.id, "owner"), true);
 
-    // the memberships stay for a restore
-    assertEquals((yield* store.getMembers(gone.id)).length, 2);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
-});
+      // the memberships stay for a restore
+      assertEquals((yield* store.getMembers(gone.id)).length, 2);
+    }),
+  );
 
-test("Workspaces -- deleteWorkspace is false for a missing or already deleted workspace", async () => {
-  const program = Effect.gen(function* () {
-    const store = yield* Workspaces;
-    const owner = yield* store.createUser({ email: "owner@example.com" });
-    const ws = yield* store.createWorkspace("Gone", owner.id);
+  it.effect(
+    "Workspaces -- deleteWorkspace is false for a missing or already deleted workspace",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* Workspaces;
+        const owner = yield* store.createUser({ email: "owner@example.com" });
+        const ws = yield* store.createWorkspace("Gone", owner.id);
 
-    assertEquals(yield* store.deleteWorkspace("nope", owner.id), false);
-    assertEquals(yield* store.deleteWorkspace(ws.id, owner.id), true);
-    assertEquals(yield* store.deleteWorkspace(ws.id, owner.id), false);
-  });
-  await Effect.runPromise(Effect.provide(program, testLayerD1(layerWorkspacesD1)));
+        assertEquals(yield* store.deleteWorkspace("nope", owner.id), false);
+        assertEquals(yield* store.deleteWorkspace(ws.id, owner.id), true);
+        assertEquals(yield* store.deleteWorkspace(ws.id, owner.id), false);
+      }),
+  );
 });

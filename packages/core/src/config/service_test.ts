@@ -1,6 +1,6 @@
+import { layer } from "@effect/vitest";
 import { assertEquals } from "@std/assert";
 import { Effect, Option } from "effect";
-import { test } from "vitest";
 
 import { testLayerD1 } from "#/d1/testing.ts";
 
@@ -9,17 +9,14 @@ import { ReviewConfig } from "./service.ts";
 import { category } from "./testing.ts";
 import { type ConfigMissingError, ReviewPass } from "./types.ts";
 
-const run = <A, E>(program: Effect.Effect<A, E, ReviewConfig>) =>
-  Effect.runPromise(Effect.provide(program, testLayerD1(layerReviewConfigD1)));
-
 /** The `what` of the ConfigMissingError a lookup fails with. */
 const missing = <A, R>(lookup: Effect.Effect<A, ConfigMissingError, R>) =>
   Effect.map(Effect.flip(lookup), (error) => error.what);
 
 const pass = (id: string, name = "Pass") => new ReviewPass({ id, name, document: `name: ${name}` });
 
-test("ReviewConfig -- saves, reads back, replaces and deletes each kind", async () => {
-  await run(
+layer(testLayerD1(layerReviewConfigD1), { buildPerTest: true })((it) => {
+  it.effect("ReviewConfig -- saves, reads back, replaces and deletes each kind", () =>
     Effect.gen(function* () {
       const config = yield* ReviewConfig;
       yield* config.saveCategory(category({ id: "c", label: "C", color: "teal" }));
@@ -40,10 +37,8 @@ test("ReviewConfig -- saves, reads back, replaces and deletes each kind", async 
       );
     }),
   );
-});
 
-test("ReviewConfig -- lists are ordered by id", async () => {
-  await run(
+  it.effect("ReviewConfig -- lists are ordered by id", () =>
     Effect.gen(function* () {
       const config = yield* ReviewConfig;
       yield* config.saveCategory(category({ id: "b", label: "B" }));
@@ -60,10 +55,8 @@ test("ReviewConfig -- lists are ordered by id", async () => {
       );
     }),
   );
-});
 
-test("ReviewConfig -- getCategories keeps the order, and names every missing id", async () => {
-  await run(
+  it.effect("ReviewConfig -- getCategories keeps the order, and names every missing id", () =>
     Effect.gen(function* () {
       const config = yield* ReviewConfig;
       yield* config.saveCategory(category({ id: "a", label: "A" }));
@@ -79,10 +72,8 @@ test("ReviewConfig -- getCategories keeps the order, and names every missing id"
       assertEquals(yield* config.getCategories([]), []);
     }),
   );
-});
 
-test("ReviewConfig -- a single pass is active at a time", async () => {
-  await run(
+  it.effect("ReviewConfig -- a single pass is active at a time", () =>
     Effect.gen(function* () {
       const config = yield* ReviewConfig;
       yield* config.saveReviewPass(pass("a"));
@@ -101,10 +92,8 @@ test("ReviewConfig -- a single pass is active at a time", async () => {
       assertEquals(yield* config.getActiveReviewPassId(), Option.none());
     }),
   );
-});
 
-test("ReviewConfig -- saving the active pass keeps it; deleting it leaves none", async () => {
-  await run(
+  it.effect("ReviewConfig -- saving the active pass keeps it; deleting it leaves none", () =>
     Effect.gen(function* () {
       const config = yield* ReviewConfig;
       yield* config.saveReviewPass(pass("a"));
