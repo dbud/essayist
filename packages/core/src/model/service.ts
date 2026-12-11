@@ -1,6 +1,6 @@
 /** Structured calls to a model provider, with schema validation, a repair round and retries. */
 
-import { Clock, Context, Effect, Layer, Result, Schema } from "effect";
+import { Clock, Context, Effect, ErrorReporter, Layer, Result, Schema } from "effect";
 
 import { asMessage } from "#/errors.ts";
 import { joinBlocks } from "#/text/markdown.ts";
@@ -39,13 +39,18 @@ export interface StructuredCallOptions {
   onRetry?: (failure: RetryFailure) => Effect.Effect<void>;
 }
 
-/** Neither the reply nor its repair was valid JSON for the schema. */
+/**
+ * Neither the reply nor its repair was valid JSON for the schema. The replies are in the events of
+ * the call, and not in the error, since they can quote the essay.
+ */
 export class StructuredParseError extends Schema.TaggedError<StructuredParseError>()(
   "StructuredParseError",
-  { raw: Schema.String, detail: Schema.String },
+  {},
 ) {
+  override readonly [ErrorReporter.severity] = "Warn";
+
   override get message() {
-    return this.detail;
+    return "the model gave no valid reply, even when asked to repair it";
   }
 }
 
@@ -155,8 +160,7 @@ function buildImpl(provider: typeof ModelProvider.Service) {
     if (Result.isSuccess(first)) return first.success;
     const repaired = yield* ask(repairInput(prompt, first.failure));
     if (Result.isSuccess(repaired)) return repaired.success;
-    const { raw, error } = repaired.failure;
-    return yield* Effect.fail(new StructuredParseError({ raw, detail: error }));
+    return yield* new StructuredParseError();
   });
 
   return ModelClient.of({ callModelStructured });

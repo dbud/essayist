@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { ErrorReporter, Schema } from "effect";
 import { Model } from "effect/schema";
 
 /** The document size cap, in UTF-8 bytes; the tables enforce it too. */
@@ -40,6 +40,9 @@ export class FileMissingError extends Schema.TaggedError<FileMissingError>()("Fi
   fileId: Schema.optionalKey(Schema.String),
   versionId: Schema.optionalKey(Schema.String),
 }) {
+  // a user can delete a file at any time, also during its review
+  override readonly [ErrorReporter.ignore] = true;
+
   override get message() {
     const what = [
       this.path === undefined ? null : `file ${this.path}`,

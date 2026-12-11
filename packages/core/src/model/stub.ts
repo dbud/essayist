@@ -7,10 +7,10 @@
  * are for trying out slow runs and repair rounds.
  */
 
-import { Effect, Result, Schema, SchemaAST } from "effect";
+import { Effect, Schema, SchemaAST } from "effect";
 
 import { annotationsOf } from "./instructions.ts";
-import { type ModelCallRecord, ModelClient, StructuredParseError } from "./service.ts";
+import { type ModelCallRecord, ModelClient } from "./service.ts";
 
 export interface StubModelOptions {
   /** Simulated thinking time per model call, reported as the call duration. */
@@ -174,16 +174,8 @@ export function createStubModelClient(options: StubModelOptions = {}) {
         const call: ModelCallRecord = { model: STUB_MODEL, durationMs: delayMs };
         if (callOptions?.onModelCall) yield* callOptions.onModelCall(call);
         const reply = fake(schema.ast, "value", materialOf(input, faultyProposals), 0);
-        const parsed = Schema.decodeUnknownResult(schema)(reply);
-        if (Result.isFailure(parsed)) {
-          return yield* Effect.fail(
-            new StructuredParseError({
-              raw: JSON.stringify(reply),
-              detail: parsed.failure.message,
-            }),
-          );
-        }
-        return parsed.success;
+        // a reply that does not match is a bug of the stub
+        return yield* Effect.orDie(Schema.decodeUnknownEffect(schema)(reply));
       },
     ),
   });

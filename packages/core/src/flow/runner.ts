@@ -201,12 +201,12 @@ export class FlowRunner<E, R = never> {
         emit: (event) => this.#emit({ type: "custom", nodeId: node.id, event }),
         artifact: (artifactType, data) => encodeArtifact(artifactType, data, node.id),
       };
-      const exit = yield* Effect.exit(step.run(config, context));
+      const exit = yield* step.run(config, context).pipe(Effect.withErrorReporting, Effect.exit);
       const completedAt = yield* Clock.currentTimeMillis;
       const run = finishedRun(node.id, startedAt, completedAt, exit);
       yield* this.#emit({ type: "node_end", nodeId: node.id, run });
       return run;
-    });
+    }).pipe(Effect.annotateLogs({ nodeId: node.id }));
   }
 
   /** A crash of the listener is reported, and the run goes on. */

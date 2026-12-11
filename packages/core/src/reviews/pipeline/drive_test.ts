@@ -1,7 +1,11 @@
 import { expect, layer } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Result } from "effect";
 
-import { createFakeModel } from "#/model/testing.ts";
+import { Files } from "#/files/service.ts";
+import { FileMissingError } from "#/files/types.ts";
+import { createFakeModel, type FakeRound, providerError } from "#/model/testing.ts";
+import { readPass } from "#/reviews/pass/check.ts";
+import { compilePass } from "#/reviews/pass/compile.ts";
 import { ReviewRuns } from "#/reviews/service.ts";
 import { collectReports, layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
@@ -13,12 +17,29 @@ import { DEFAULT_REVIEW_PACING, ReviewPacing } from "./pacing.ts";
 
 const layerTest = Layer.mergeAll(
   layerTestWorkspace,
-  createFakeModel([]).model,
   Layer.succeed(ReviewPacing, DEFAULT_REVIEW_PACING),
 );
 
+const ONE_STEP = compilePass(
+  Result.getOrThrow(
+    readPass(`
+name: One step
+models: [m/a]
+result: summary
+steps:
+  summary:
+    prompt: "Summarize {{essay}}"
+    output: summary
+`),
+  ),
+);
+
 /** Drives a new run, and returns whether it settled and what was reported. */
-const drive = (observer: ReviewObserver, runs: Partial<typeof ReviewRuns.Service> = {}) =>
+const drive = (
+  observer: ReviewObserver,
+  runs: Partial<typeof ReviewRuns.Service> = {},
+  replies: readonly FakeRound[] = [],
+) =>
   Effect.gen(function* () {
     const { run } = yield* reviewedFile();
     const { wsId } = yield* WorkspaceId;
@@ -28,7 +49,7 @@ const drive = (observer: ReviewObserver, runs: Partial<typeof ReviewRuns.Service
         ReviewRuns,
         Effect.map(ReviewRuns, (stored) => ReviewRuns.of({ ...stored, ...runs })),
       ),
-      Effect.provide(layerReports),
+      Effect.provide([layerReports, createFakeModel(replies).model]),
     );
     return { settled, reports, ref: { runId: run.id, wsId } };
   });
@@ -62,6 +83,37 @@ layer(layerTest, { buildPerTest: true })((it) => {
       });
       expect(settled).toBe(true);
       expect(reports).toEqual([["no streams", ref]]);
+    }),
+  );
+
+  it.effect("driveReviewRun -- reports a failed step with its node", () =>
+    Effect.gen(function* () {
+      const { settled, reports, ref } = yield* drive(
+        noopObserver,
+        { getCompiledPass: () => Effect.succeed(ONE_STEP) },
+        [providerError("no credit", { retryable: false })],
+      );
+      expect(settled).toBe(true);
+      expect(reports).toEqual([
+        ["the model call failed: no credit", { ...ref, nodeId: "summary" }],
+      ]);
+    }),
+  );
+
+  it.effect("driveReviewRun -- a file deleted during its review is not reported", () =>
+    Effect.gen(function* () {
+      const { settled, reports } = yield* drive(noopObserver, {
+        getCompiledPass: () => Effect.succeed(ONE_STEP),
+      }).pipe(
+        Effect.provideServiceEffect(
+          Files,
+          Effect.map(Files, (files) =>
+            Files.of({ ...files, read: (fileId) => Effect.fail(new FileMissingError({ fileId })) }),
+          ),
+        ),
+      );
+      expect(settled).toBe(true);
+      expect(reports).toEqual([]);
     }),
   );
 });

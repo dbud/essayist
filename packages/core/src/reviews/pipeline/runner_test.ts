@@ -351,7 +351,10 @@ layer(layerTest, { buildPerTest: true })((it) => {
       const run = yield* review(FULL, "hello world").pipe(Effect.provide(model));
 
       assertEquals(run.status, "failed");
-      assert(Option.getOrUndefined(run.error)?.includes("not valid JSON"));
+      assertEquals(
+        run.error,
+        Option.some("the model gave no valid reply, even when asked to repair it"),
+      );
       const trace = yield* traceOf(run.id);
       const grouped = byNode(trace);
       // Both replies are invalid, so there are two calls, each followed by the reason in a repair
