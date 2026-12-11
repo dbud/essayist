@@ -3,12 +3,7 @@ import { Effect, Result, Schema } from "effect";
 import { artifactType } from "#/flow/artifact.ts";
 import { skip, step } from "#/flow/step.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
-import {
-  type ModelCallError,
-  ModelCallRecord,
-  ModelClient,
-  type StructuredParseError,
-} from "#/model/service.ts";
+import { ModelCallRecord, ModelClient } from "#/model/service.ts";
 import { Bindings, type Lookup, resolveBindings } from "#/reviews/bindings.ts";
 import { renderTemplate, TemplateError } from "#/text/template.ts";
 
@@ -45,31 +40,24 @@ export interface CallStructuredOptions<T extends Schema.Codec<unknown, Schema.Js
   schema: T;
 }
 
-/** Call the model for a structured output, delivering the events to
- * onEvent as they happen and ending with the output event. */
-export function callStructured<T extends Schema.Codec<unknown, Schema.Json>>(
-  options: CallStructuredOptions<T>,
-): Effect.Effect<T["Type"], StructuredParseError | ModelCallError, ModelClient> {
-  return Effect.gen(function* () {
-    const client = yield* ModelClient;
-    const output = yield* client.callModelStructured(
-      options.input,
-      options.schema,
-      options.models,
-      {
-        onPrompt: (text) => options.onEvent({ type: "prompt", text }),
-        onModelCall: (call) => options.onEvent({ type: "model_call", call }),
-        onReasoning: (text) => options.onEvent({ type: "reasoning", text }),
-        onRepair: (repair) => options.onEvent({ type: "repair", ...repair }),
-        onRetry: (failure) => options.onEvent({ type: "retry", ...failure }),
-      },
-    );
-    // The trace stores the encoded output. Encoding a value that was just decoded can't fail.
-    const encoded = yield* Effect.orDie(Schema.encodeEffect(options.schema)(output));
-    yield* options.onEvent({ type: "output", output: encoded });
-    return output;
+/** Calls the model for a structured output. The events go to `onEvent` as they happen, ending with
+ * `output`. */
+export const callStructured = Effect.fn("callStructured")(function* <
+  T extends Schema.Codec<unknown, Schema.Json>,
+>(options: CallStructuredOptions<T>) {
+  const client = yield* ModelClient;
+  const output = yield* client.callModelStructured(options.input, options.schema, options.models, {
+    onPrompt: (text) => options.onEvent({ type: "prompt", text }),
+    onModelCall: (call) => options.onEvent({ type: "model_call", call }),
+    onReasoning: (text) => options.onEvent({ type: "reasoning", text }),
+    onRepair: (repair) => options.onEvent({ type: "repair", ...repair }),
+    onRetry: (failure) => options.onEvent({ type: "retry", ...failure }),
   });
-}
+  // The trace stores the encoded output. Encoding a value that was just decoded can't fail.
+  const encoded = yield* Effect.orDie(Schema.encodeEffect(options.schema)(output));
+  yield* options.onEvent({ type: "output", output: encoded });
+  return output;
+});
 
 export class PromptRenderError extends Schema.TaggedError<PromptRenderError>()(
   "PromptRenderError",
@@ -84,20 +72,19 @@ export class PromptRenderError extends Schema.TaggedError<PromptRenderError>()(
  * `writes`. */
 export const callStep = step<CallEvent>()({
   config: CallConfig,
-  run: (config, { inputs, artifact, emit }) =>
-    Effect.gen(function* () {
-      const lookup = resolveBindings(config.bindings, inputs);
-      if (Result.isFailure(lookup)) return skip(`nothing for ${lookup.failure}`);
-      const schema = yield* Effect.fromResult(fromJsonSchema(config.schema));
-      const input = yield* Effect.fromResult(renderPrompt(config, lookup.success));
-      const output = yield* callStructured({
-        onEvent: emit,
-        input,
-        models: config.models,
-        schema,
-      });
-      return [yield* artifact(artifactType(config.writes, schema), output)];
-    }),
+  run: Effect.fn("callStep")(function* (config, { inputs, artifact, emit }) {
+    const lookup = resolveBindings(config.bindings, inputs);
+    if (Result.isFailure(lookup)) return skip(`nothing for ${lookup.failure}`);
+    const schema = yield* Effect.fromResult(fromJsonSchema(config.schema));
+    const input = yield* Effect.fromResult(renderPrompt(config, lookup.success));
+    const output = yield* callStructured({
+      onEvent: emit,
+      input,
+      models: config.models,
+      schema,
+    });
+    return [yield* artifact(artifactType(config.writes, schema), output)];
+  }),
 });
 
 function renderPrompt(

@@ -11,11 +11,10 @@ export const content = artifactType("content", Schema.String);
 /** The essay of the pinned version, with numbered lines. */
 export const sourceStep = step()({
   config: Schema.Struct({}),
-  run: (_, { artifact }) =>
-    Effect.gen(function* () {
-      const { fileId, versionId } = yield* ReviewPin;
-      const files = yield* Files;
-      const snapshot = yield* files.read(fileId, versionId);
-      return [yield* artifact(content, numberLines(snapshot.content))];
-    }),
+  run: Effect.fn("sourceStep")(function* (_, { artifact }) {
+    const { fileId, versionId } = yield* ReviewPin;
+    const files = yield* Files;
+    const snapshot = yield* files.read(fileId, versionId);
+    return [yield* artifact(content, numberLines(snapshot.content))];
+  }),
 });

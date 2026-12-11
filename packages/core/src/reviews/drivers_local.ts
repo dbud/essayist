@@ -39,11 +39,10 @@ export const layerLocalDrivers: Layer.Layer<RunDrivers | LocalDrivers, never, Dr
           startImmediately: false,
         }).pipe(Effect.asVoid);
 
-      const join = (runId: string) =>
-        Effect.gen(function* () {
-          const drive = yield* FiberMap.get(drives, runId);
-          if (Option.isSome(drive)) yield* Fiber.await(drive.value);
-        });
+      const join = Effect.fn("LocalDrivers.join")(function* (runId: string) {
+        const drive = yield* FiberMap.get(drives, runId);
+        if (Option.isSome(drive)) yield* Fiber.await(drive.value);
+      });
 
       return Context.make(RunDrivers, { wake }).pipe(Context.add(LocalDrivers, { join }));
     }),
