@@ -1,18 +1,13 @@
-/** AuthStore on an in-memory database, with a fake Clock so expiry and TTL are deterministic. */
+import { expect, layer } from "@effect/vitest";
+import { DateTime, Duration, Effect, Layer, Option } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
+import { TestClock } from "effect/testing";
 
-import type { DatabaseSync } from "node:sqlite";
-
-import { Clock, DateTime, Effect, Layer, Option } from "effect";
-import { expect, test } from "vitest";
-
-import { layerSqlite, openSqlite } from "#/d1/sqlite.ts";
+import { layerSqliteAt } from "#/d1/sqlite.ts";
 
 import { layerAuthD1 } from "./auth_d1.ts";
-import { AuthStore, type Interface } from "./service.ts";
+import { AuthStore } from "./service.ts";
 import { type SessionTokens } from "./types.ts";
-
-const BASE_TIME = 1_700_000_000_000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const tokens: SessionTokens = {
   accessToken: "at",
@@ -22,84 +17,50 @@ const tokens: SessionTokens = {
   expiresAt: 12345,
 };
 
-// Each test gets its own database and a fake Clock set to BASE_TIME.
-const makeHarness = () => {
-  let now = BASE_TIME;
-  const tick = (ms: number) => {
-    now += ms;
-  };
-  const clock: Clock.Clock = {
-    currentTimeMillisUnsafe: () => now,
-    currentTimeMillis: Effect.sync(() => now),
-    currentTimeNanosUnsafe: () => BigInt(now) * 1_000_000n,
-    currentTimeNanos: Effect.sync(() => BigInt(now) * 1_000_000n),
-    monotonicTimeNanosUnsafe: () => BigInt(now),
-    monotonicTimeNanos: Effect.sync(() => BigInt(now)),
-    sleep: () => Effect.void,
-  };
-  const db = openSqlite(":memory:");
-  // owner of the sessions and the refresh token
-  db.prepare("INSERT INTO users (id, email, createdAt) VALUES (?, ?, ?)").run(
-    "user-1",
-    "user-1@example.com",
-    new Date(BASE_TIME).toISOString(),
-  );
-  const run = (
-    body: (test: {
-      auth: Interface;
-      tick: (ms: number) => void;
-      db: DatabaseSync;
-    }) => Effect.Effect<void, unknown>,
-  ) =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        const auth = yield* AuthStore;
-        yield* body({ auth: auth, tick: tick, db: db });
-      }).pipe(
-        Effect.provideService(Clock.Clock, clock),
-        Effect.provide(Layer.provide(layerAuthD1, layerSqlite(db))),
-      ),
-    ).finally(() => {
-      db.close();
-    });
-  return { run: run };
-};
+/** The owner of the sessions and the refresh token. */
+const insertUser = SqlClient.use(
+  (sql) => sql`INSERT INTO users (id, email, createdAt)
+    VALUES ('user-1', 'user-1@example.com', '2026-01-01T00:00:00.000Z')`,
+);
 
-test("create and read a session without tokens", async () => {
-  await makeHarness().run((t) =>
+const layerTest = Layer.merge(layerAuthD1, Layer.effectDiscard(insertUser)).pipe(
+  Layer.provideMerge(layerSqliteAt(":memory:")),
+);
+
+layer(layerTest, { buildPerTest: true })((it) => {
+  it.effect("create and read a session without tokens", () =>
     Effect.gen(function* () {
-      yield* t.auth.createSession("s1", "user-1");
-      const session = Option.getOrThrow(yield* t.auth.getSession("s1"));
+      const auth = yield* AuthStore;
+      yield* auth.createSession("s1", "user-1");
+      const session = Option.getOrThrow(yield* auth.getSession("s1"));
       expect(session.tokens).toEqual(Option.none());
       expect(session.id).toBe("s1");
       expect(session.userId).toBe("user-1");
       expect(DateTime.isDateTime(session.expiresAt)).toBe(true);
-      expect(yield* t.auth.getSession("missing")).toEqual(Option.none());
+      expect(yield* auth.getSession("missing")).toEqual(Option.none());
     }),
   );
-});
 
-test("tokens round trip", async () => {
-  await makeHarness().run((t) =>
+  it.effect("tokens round trip", () =>
     Effect.gen(function* () {
-      yield* t.auth.createSession("s1", "user-1", tokens);
-      const session = Option.getOrThrow(yield* t.auth.getSession("s1"));
+      const auth = yield* AuthStore;
+      yield* auth.createSession("s1", "user-1", tokens);
+      const session = Option.getOrThrow(yield* auth.getSession("s1"));
       expect(session.tokens).toEqual(Option.some(tokens));
     }),
   );
-});
 
-test("a token blob with absent optional fields reads as unset", async () => {
-  await makeHarness().run((t) =>
+  it.effect("a token blob with absent optional fields reads as unset", () =>
     Effect.gen(function* () {
-      yield* t.auth.createSession("s1", "user-1", {
+      const auth = yield* AuthStore;
+      yield* auth.createSession("s1", "user-1", {
         accessToken: "at",
         tokenType: undefined,
         expiresIn: undefined,
         refreshToken: undefined,
         expiresAt: 12345,
       });
-      const session = Option.getOrThrow(yield* t.auth.getSession("s1"));
+      const session = Option.getOrThrow(yield* auth.getSession("s1"));
       const stored = Option.getOrUndefined(session.tokens);
       expect(stored?.accessToken).toBe("at");
       expect(stored?.tokenType).toBeUndefined();
@@ -107,67 +68,61 @@ test("a token blob with absent optional fields reads as unset", async () => {
       expect(stored?.expiresIn).toBeUndefined();
     }),
   );
-});
 
-test("update rewrites tokens and slides the TTL", async () => {
-  await makeHarness().run((t) =>
+  it.effect("update rewrites tokens and slides the TTL", () =>
     Effect.gen(function* () {
-      yield* t.auth.createSession("s1", "user-1", tokens);
-      t.tick(3_600_000);
+      const auth = yield* AuthStore;
+      yield* auth.createSession("s1", "user-1", tokens);
+      yield* TestClock.adjust(Duration.hours(1));
       const refreshed = { ...tokens, accessToken: "at2" };
-      yield* t.auth.updateSessionTokens("s1", refreshed);
-      const session = Option.getOrThrow(yield* t.auth.getSession("s1"));
+      yield* auth.updateSessionTokens("s1", refreshed);
+      const session = Option.getOrThrow(yield* auth.getSession("s1"));
       expect(session.tokens).toEqual(Option.some(refreshed));
-      const row = t.db.prepare("SELECT expiresAt FROM auth_session WHERE id = 's1'").get() as {
-        expiresAt: string;
-      };
-      expect(row.expiresAt).toBe(new Date(BASE_TIME + 3_600_000 + 90 * DAY_MS).toISOString());
+      const now = yield* DateTime.now;
+      expect(session.expiresAt).toEqual(DateTime.addDuration(now, Duration.days(90)));
     }),
   );
-});
 
-test("a session past expiry reads as missing", async () => {
-  await makeHarness().run((t) =>
+  it.effect("a session past expiry reads as missing", () =>
     Effect.gen(function* () {
-      yield* t.auth.createSession("s1", "user-1", tokens);
-      t.tick(90 * DAY_MS + 1);
-      expect(yield* t.auth.getSession("s1")).toEqual(Option.none());
+      const auth = yield* AuthStore;
+      yield* auth.createSession("s1", "user-1", tokens);
+      yield* TestClock.adjust(Duration.days(90));
+      expect(yield* auth.getSession("s1")).toEqual(Option.none());
     }),
   );
-});
 
-test("delete session and refresh token upsert", async () => {
-  await makeHarness().run((t) =>
+  it.effect("delete session and refresh token upsert", () =>
     Effect.gen(function* () {
-      expect(yield* t.auth.getRefreshToken("user-1")).toEqual(Option.none());
-      yield* t.auth.setRefreshToken("user-1", "rt-old");
-      expect(yield* t.auth.getRefreshToken("user-1")).toEqual(Option.some("rt-old"));
-      yield* t.auth.setRefreshToken("user-1", "rt-new");
-      expect(yield* t.auth.getRefreshToken("user-1")).toEqual(Option.some("rt-new"));
-      yield* t.auth.deleteRefreshToken("user-1");
-      expect(yield* t.auth.getRefreshToken("user-1")).toEqual(Option.none());
+      const auth = yield* AuthStore;
+      expect(yield* auth.getRefreshToken("user-1")).toEqual(Option.none());
+      yield* auth.setRefreshToken("user-1", "rt-old");
+      expect(yield* auth.getRefreshToken("user-1")).toEqual(Option.some("rt-old"));
+      yield* auth.setRefreshToken("user-1", "rt-new");
+      expect(yield* auth.getRefreshToken("user-1")).toEqual(Option.some("rt-new"));
+      yield* auth.deleteRefreshToken("user-1");
+      expect(yield* auth.getRefreshToken("user-1")).toEqual(Option.none());
       // deleting a token twice is fine
-      yield* t.auth.deleteRefreshToken("user-1");
+      yield* auth.deleteRefreshToken("user-1");
 
-      yield* t.auth.createSession("s1", "user-1");
-      yield* t.auth.deleteSession("s1");
-      expect(yield* t.auth.getSession("s1")).toEqual(Option.none());
+      yield* auth.createSession("s1", "user-1");
+      yield* auth.deleteSession("s1");
+      expect(yield* auth.getSession("s1")).toEqual(Option.none());
 
       // Updating the tokens of a deleted session changes nothing.
-      yield* t.auth.updateSessionTokens("s1", tokens);
-      expect(yield* t.auth.getSession("s1")).toEqual(Option.none());
+      yield* auth.updateSessionTokens("s1", tokens);
+      expect(yield* auth.getSession("s1")).toEqual(Option.none());
     }),
   );
-});
 
-test("deleting a user deletes their sessions and refresh token", async () => {
-  await makeHarness().run((t) =>
+  it.effect("deleting a user deletes their sessions and refresh token", () =>
     Effect.gen(function* () {
-      yield* t.auth.createSession("s1", "user-1", tokens);
-      yield* t.auth.setRefreshToken("user-1", "rt");
-      t.db.prepare("DELETE FROM users WHERE id = 'user-1'").run();
-      expect(yield* t.auth.getSession("s1")).toEqual(Option.none());
-      expect(yield* t.auth.getRefreshToken("user-1")).toEqual(Option.none());
+      const auth = yield* AuthStore;
+      yield* auth.createSession("s1", "user-1", tokens);
+      yield* auth.setRefreshToken("user-1", "rt");
+      yield* SqlClient.use((sql) => sql`DELETE FROM users WHERE id = 'user-1'`);
+      expect(yield* auth.getSession("s1")).toEqual(Option.none());
+      expect(yield* auth.getRefreshToken("user-1")).toEqual(Option.none());
     }),
   );
 });
