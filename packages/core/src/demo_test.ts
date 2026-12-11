@@ -22,7 +22,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     "seedDemoFiles -- labels every demo mark, all but one with a category of the default config",
     () =>
       Effect.gen(function* () {
-        // the default config seeds only an empty store, so the category of the harness goes first
+        // the default config is seeded only into an empty store
         yield* ReviewConfig.use((config) => config.deleteCategory("grammar"));
         assertEquals(yield* seedDefaultConfig, true);
         yield* seedDemoFiles();
