@@ -1,5 +1,16 @@
 import { distinct } from "@std/collections";
-import { type Cause, Clock, Effect, Exit, Fiber, Option, Queue, Result, Schema } from "effect";
+import {
+  type Cause,
+  Clock,
+  Effect,
+  Fiber,
+  Option,
+  Queue,
+  Result,
+  Schedule,
+  Schema,
+  Stream,
+} from "effect";
 
 import { asMessage } from "#/errors.ts";
 import type { Artifact } from "#/flow/artifact.ts";
@@ -71,21 +82,19 @@ const heartbeatLoop = Effect.fn("heartbeatLoop")(function* (
   heartbeatMs: number,
 ) {
   let warnedLeaseLost = false;
-  while (true) {
-    // The write cannot be interrupted, so stopping the loop never cuts a heartbeat short.
-    const held = yield* Effect.exit(
-      Effect.uninterruptible(
-        Effect.provideService(runs.heartbeatRun(runId, owner), WorkspaceId, { wsId }),
-      ).pipe(Effect.withErrorReporting),
-    );
-    if (Exit.isFailure(held)) {
-      yield* Effect.logError("review run heartbeat failed", held.cause);
-    } else if (!held.value && !warnedLeaseLost) {
+  // The write cannot be interrupted, so stopping the loop never cuts a heartbeat short.
+  const beat = Effect.uninterruptible(
+    Effect.provideService(runs.heartbeatRun(runId, owner), WorkspaceId, { wsId }),
+  ).pipe(
+    Effect.withErrorReporting,
+    Effect.flatMap((held) => {
+      if (held || warnedLeaseLost) return Effect.void;
       warnedLeaseLost = true;
-      yield* Effect.logWarning("review run lease lost");
-    }
-    yield* Effect.sleep(heartbeatMs);
-  }
+      return Effect.logWarning("review run lease lost");
+    }),
+    Effect.catchCause((cause) => Effect.logError("review run heartbeat failed", cause)),
+  );
+  return yield* Effect.repeat(beat, Schedule.spaced(heartbeatMs));
 });
 
 const execute = Effect.fn("execute")(function* (
@@ -114,15 +123,11 @@ const execute = Effect.fn("execute")(function* (
 
   /** Stores events and passes them to the observer until the queue ends. A storage fault is raised
    * again when the writer is joined. */
-  const writer = Effect.gen(function* () {
-    while (true) {
-      const next = yield* Effect.result(Queue.take(queue));
-      if (Result.isFailure(next)) break;
-      yield* Effect.uninterruptible(
-        Effect.andThen(traces.append(run.id, next.success), observer.onTrace(next.success)),
-      );
-    }
-  });
+  const writer = Stream.fromQueue(queue).pipe(
+    Stream.runForEach((event) =>
+      Effect.uninterruptible(Effect.andThen(traces.append(run.id, event), observer.onTrace(event))),
+    ),
+  );
 
   // The first heartbeat is written at once.
   const fiber = yield* Effect.forkChild(heartbeatLoop(runs, wsId, run.id, owner, heartbeatMs));
