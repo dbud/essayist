@@ -10,12 +10,13 @@ export const ensureUser = Effect.fn("ensureUser")(function* (input: UserInput) {
   if (Option.isSome(found)) return { user: found.value, created: false };
   return yield* workspaces.createUser(input).pipe(
     Effect.map((user) => ({ user, created: true })),
-    // a concurrent call created the user first
+    // a concurrent call created the user first, so it exists
     Effect.catchTag("UserEmailTakenError", () =>
-      Effect.map(workspaces.getUserByEmail(input.email), (user) => ({
-        user: Option.getOrThrow(user),
-        created: false,
-      })),
+      workspaces.getUserByEmail(input.email).pipe(
+        Effect.flatMap(Effect.fromOption),
+        Effect.orDie,
+        Effect.map((user) => ({ user, created: false })),
+      ),
     ),
   );
 });

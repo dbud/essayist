@@ -52,7 +52,7 @@ export const layerLocalDrivers: Layer.Layer<RunDrivers | LocalDrivers, never, Dr
 export const layerWakeStaleRuns: Layer.Layer<never, never, RunDrivers | ReviewPacing | ReviewRuns> =
   wakeStaleRuns.pipe(
     Effect.withErrorReporting,
-    Effect.catchCause((cause) => Effect.logError("waking stale review runs failed", { cause })),
+    Effect.catchCause((cause) => Effect.logError("waking stale review runs failed", cause)),
     Effect.repeat(Schedule.spaced(Duration.seconds(15))),
     Effect.forkScoped,
     Layer.effectDiscard,
