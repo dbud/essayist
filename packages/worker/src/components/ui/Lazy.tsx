@@ -1,6 +1,7 @@
 import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
+import { reportError } from "#/utils/reportError.ts";
 import { whenIdle } from "#/utils/whenIdle.ts";
 
 export interface LazyProps {
@@ -32,7 +33,7 @@ export default function Lazy({
         if (live) setContent(() => module.default);
       })
       .catch((error) => {
-        console.error("[Lazy] the loader failed:", error);
+        reportError(error, "lazy loading");
         if (live && error instanceof Error) setContent(() => <div>{error.message}</div>);
       });
     return () => {

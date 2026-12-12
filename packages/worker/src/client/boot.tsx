@@ -1,4 +1,3 @@
-import "./sentry.ts";
 import { assert } from "@std/assert";
 import { type ComponentChild, hydrate } from "preact";
 
@@ -6,6 +5,8 @@ import { AppProviders } from "#/app/providers.tsx";
 import { APP_STATE_SCRIPT_ID, PAGE_DATA_SCRIPT_ID } from "#/app/seeds.tsx";
 import { type AppState } from "#/app/state.ts";
 import { type Preferences, preferencesFromCookie } from "#/models/preferences.ts";
+
+import { setupSentry } from "./sentry.ts";
 
 function parseSeed<T>(id: string, fallback?: T): T {
   const text = document.getElementById(id)?.textContent;
@@ -25,6 +26,8 @@ export interface BootInput<Data> {
 
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the generic types the seed parse with the page's declared data type
 export async function boot<Data>(page: (input: BootInput<Data>) => ComponentChild): Promise<void> {
+  setupSentry();
+
   if (import.meta.env.DEV) {
     await import("preact/debug");
     const ms = Number(new URLSearchParams(location.search).get("hydrationDelay"));

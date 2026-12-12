@@ -3,6 +3,8 @@ import { RotateCcw, TriangleAlert } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useErrorBoundary } from "preact/hooks";
 
+import { reportError } from "#/utils/reportError.ts";
+
 import Melt from "./ui/Melt.tsx";
 
 interface ErrorBoundaryProps {
@@ -14,7 +16,7 @@ export default function ErrorBoundary({ children }: ErrorBoundaryProps) {
 
   useEffect(() => {
     if (!error) return;
-    void import("@sentry/browser").then((Sentry) => Sentry.captureException(error));
+    reportError(error, "render");
   }, [error]);
 
   if (error && import.meta.env.SSR) throw error;

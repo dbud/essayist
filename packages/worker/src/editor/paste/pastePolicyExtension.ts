@@ -7,6 +7,8 @@ import {
 import { $generateNodesFromDOM } from "@lexical/html";
 import { $getEditor, configExtension, defineExtension } from "lexical";
 
+import { reportError } from "#/utils/reportError.ts";
+
 import { HtmlSanitizer } from "./htmlSanitizer.ts";
 import { JsonSanitizer } from "./jsonSanitizer.ts";
 import { defaultPastePolicy, type PastePolicy } from "./policy.ts";
@@ -46,7 +48,7 @@ function createHtmlImporter(policy: PastePolicy): ImportMimeTypeFunction {
       $insertGeneratedNodes(editor, nodes, selection);
       return true;
     } catch (error) {
-      console.error("[paste] html import failed, delegating:", error);
+      reportError(error, "paste");
       return $next();
     }
   };

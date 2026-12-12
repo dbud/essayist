@@ -1,5 +1,7 @@
 import { effect, type ReadonlySignal, type Signal, signal } from "@preact/signals";
 
+import { reportError } from "#/utils/reportError.ts";
+
 import { deepComputed } from "./deepComputed.ts";
 
 /**
@@ -74,7 +76,7 @@ export function asyncComputed<D, T>(
           stale.value = false;
           return;
         }
-        console.error("asyncComputed: compute threw:", err);
+        reportError(err, "asyncComputed");
         if (runSeq === seq) stale.value = false;
       });
   }
