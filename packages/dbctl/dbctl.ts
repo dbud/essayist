@@ -9,6 +9,7 @@ import { runMain } from "@essayist/cli";
 import { Command, Flag } from "effect/cli";
 
 import { grantRole } from "./commands/grant-role.ts";
+import { invite, listInvites, uninvite } from "./commands/invites.ts";
 import { listUsers } from "./commands/list-users.ts";
 import { exportPass, importPass } from "./commands/passes.ts";
 import { runs } from "./commands/runs.ts";
@@ -34,6 +35,9 @@ const dbctl = Command.make("dbctl").pipe(
     sql,
     listUsers,
     grantRole,
+    invite,
+    uninvite,
+    listInvites,
     runs,
     trace,
     wipeRuns,
