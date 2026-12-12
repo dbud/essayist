@@ -7,10 +7,11 @@ import Page from "./page.tsx";
 
 export default new Hono<{ Bindings: Cloudflare.Env }>().get("/", (c) => {
   const next = safeNext(c.req.query("next") ?? null);
+  const uninvited = c.req.query("uninvited");
   const { googleClientId } = env(c.env);
-  return c.render(<Page googleClientId={googleClientId} next={next} />, {
+  return c.render(<Page googleClientId={googleClientId} next={next} uninvited={uninvited} />, {
     title: "Sign in",
     client: "login",
-    data: { googleClientId, next },
+    data: { googleClientId, next, uninvited },
   });
 });

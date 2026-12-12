@@ -1,5 +1,6 @@
 export { layerAuthD1 } from "#/auth/auth_d1.ts";
 export { AuthStore } from "#/auth/service.ts";
+export { NotInvitedError, signInUser } from "#/auth/signIn.ts";
 export { SessionTokens } from "#/auth/types.ts";
 export { DEFAULT_REVIEW_PASS_ID, seedDefaultConfig } from "#/config/defaults.ts";
 export { ReviewConfig } from "#/config/service.ts";

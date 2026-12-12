@@ -4,5 +4,10 @@ import type { LoginData } from "#/pages/login/data.ts";
 import Page from "#/pages/login/page.tsx";
 
 void boot<LoginData>(({ data }) => (
-  <Page googleClientId={data.googleClientId} next={data.next} loadGsi={loadGsi} />
+  <Page
+    googleClientId={data.googleClientId}
+    next={data.next}
+    uninvited={data.uninvited}
+    loadGsi={loadGsi}
+  />
 ));

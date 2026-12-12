@@ -9,10 +9,12 @@ import GoogleSigninLink from "#/components/GoogleSigninLink.tsx";
 export default function Page({
   googleClientId,
   next,
+  uninvited,
   loadGsi,
 }: {
   readonly googleClientId?: string;
   readonly next: string;
+  readonly uninvited?: string;
   /** Browser-only; the client entry supplies it. */
   readonly loadGsi?: () => Promise<void>;
 }) {
@@ -37,9 +39,12 @@ export default function Page({
             formRef.current?.submit();
           },
         });
-        // Arriving from /oauth/signout: clear the auto selection remembered by GSI so the user is
-        // not silently signed back in.
-        if (new URLSearchParams(globalThis.location.search).has("signedout")) {
+        // Arriving from /oauth/signout or a refused sign-in: clear the auto selection remembered by
+        // GSI so the user is not signed in again at once.
+        if (
+          uninvited !== undefined ||
+          new URLSearchParams(globalThis.location.search).has("signedout")
+        ) {
           google.accounts.id.disableAutoSelect();
         }
         google.accounts.id.renderButton(buttonRef.current, {
@@ -50,7 +55,7 @@ export default function Page({
           shape: "rectangular",
           logo_alignment: "left",
         });
-        google.accounts.id.prompt();
+        if (uninvited === undefined) google.accounts.id.prompt();
       })
       .catch(() => {
         if (!cancelled) setGsiFailed(true);
@@ -58,13 +63,16 @@ export default function Page({
     return () => {
       cancelled = true;
     };
-  }, [googleClientId]);
+  }, [googleClientId, uninvited]);
 
   return (
     <main class="flex-1 min-h-0 flex flex-col @container">
       <div class="content-layout min-h-full">
         <div class="content-main py-5 flex flex-col gap-5">
           <h1 class="text-lg">Sign in to Essayist</h1>
+          {uninvited !== undefined && (
+            <p>Essayist is invite-only for now, and {uninvited} is not invited.</p>
+          )}
           {googleClientId === undefined ? (
             <p>Google sign-in is not configured</p>
           ) : gsiFailed ? (

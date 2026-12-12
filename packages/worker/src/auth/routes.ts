@@ -5,10 +5,10 @@
  * the session.
  */
 
-import { asMessage, AuthStore, randomId, type SessionTokens } from "@essayist/core";
+import { asMessage, AuthStore, randomId, type SessionTokens, signInUser } from "@essayist/core";
 import { googleAuth } from "@hono/oauth-providers/google";
-import { Clock, Effect, Option } from "effect";
-import { Hono } from "hono";
+import { Clock, Effect, Option, Result } from "effect";
+import { type Context, Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 
 import { env } from "#/env.ts";
@@ -23,7 +23,6 @@ import {
   siteSessionCookieName,
 } from "./session.ts";
 import { refreshTokensForUser } from "./token.ts";
-import { resolveGoogleUser } from "./user.ts";
 
 // `drive.file` grants access only to files the user explicitly picks in the app, never their whole
 // Drive.
@@ -33,6 +32,10 @@ const SCOPES = ["openid", "email", "profile", "https://www.googleapis.com/auth/d
 // post-sign-in redirect target.
 const NEXT_COOKIE = "oauth-next";
 const NEXT_COOKIE_MAX_AGE = 600;
+
+/** Redirects to the login page, which says that `email` is not invited. */
+const notInvited = (c: Context, email: string) =>
+  c.redirect(`/login?${new URLSearchParams({ uninvited: email })}`, 303);
 
 const notConfigured = (client_id: string | undefined, client_secret: string | undefined): boolean =>
   client_id === undefined || client_secret === undefined;
@@ -90,14 +93,10 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     }
     const { email, name, picture } = googleUser;
 
-    const sessionId = await runtime(env(c.env)).runPromise(
+    const signedIn = await runtime(env(c.env)).runPromise(
       Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
-        const user = yield* resolveGoogleUser({
-          email: email,
-          name: name,
-          picture: picture,
-        });
+        const user = yield* signInUser({ email, name, picture });
         const tokens: SessionTokens = {
           accessToken: token.token,
           tokenType: undefined,
@@ -112,11 +111,12 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
           yield* auth.setRefreshToken(user.id, tokens.refreshToken);
         }
         return id;
-      }),
+      }).pipe(Effect.result),
     );
+    if (Result.isFailure(signedIn)) return notInvited(c, signedIn.failure.email);
 
     const response = c.redirect(next, 303);
-    response.headers.append("Set-Cookie", siteSessionCookie(new URL(c.req.url), sessionId));
+    response.headers.append("Set-Cookie", siteSessionCookie(new URL(c.req.url), signedIn.success));
     response.headers.append("Set-Cookie", expiredCookie(new URL(c.req.url), NEXT_COOKIE));
     return response;
   })
@@ -152,9 +152,9 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       return c.text(`Invalid Google credential: ${message}`, 401);
     }
 
-    const sessionId = await runtime(env(c.env)).runPromise(
+    const signedIn = await runtime(env(c.env)).runPromise(
       Effect.gen(function* () {
-        const user = yield* resolveGoogleUser({
+        const user = yield* signInUser({
           email: claims.email,
           name: claims.name,
           picture: claims.picture,
@@ -165,11 +165,12 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
           auth.createSession(id, user.id, Option.getOrUndefined(tokens)),
         );
         return id;
-      }),
+      }).pipe(Effect.result),
     );
+    if (Result.isFailure(signedIn)) return notInvited(c, signedIn.failure.email);
 
     const response = c.redirect(safeNext(typeof next === "string" ? next : null), 303);
     const url = new URL(c.req.url);
-    response.headers.append("Set-Cookie", siteSessionCookie(url, sessionId));
+    response.headers.append("Set-Cookie", siteSessionCookie(url, signedIn.success));
     return response;
   });
