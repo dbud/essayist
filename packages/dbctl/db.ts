@@ -15,7 +15,7 @@ const layerDatabase = (remote: boolean) =>
         configPath: path("./wrangler.jsonc"),
         ...(remote
           ? { persist: false }
-          : { remoteBindings: false, persist: { path: path("../worker/.wrangler/state/v3") } }),
+          : { remoteBindings: false, persist: { path: `${workerDir}/.wrangler/state/v3` } }),
       }),
     ),
     (proxy) => Effect.promise(() => proxy.dispose()),
@@ -25,6 +25,10 @@ const layerDatabase = (remote: boolean) =>
   );
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+
+/** The worker package: its dev state holds the local database, and its wrangler config the
+/** migrations. */
+export const workerDir = path("../worker");
 
 /** The core services and `SqlClient`, over the local or the deployed database. */
 export const layerStore = (remote: boolean) =>

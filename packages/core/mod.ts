@@ -7,6 +7,7 @@ export { ReviewConfig } from "#/config/service.ts";
 export { layerReviewConfigD1 } from "#/config/config_d1.ts";
 export { Category, ConfigMissingError, ReviewPass } from "#/config/types.ts";
 export { type CoreServices, layerCoreD1, layerD1 } from "#/d1/layer.ts";
+export { dropTables } from "#/d1/drop.ts";
 export { demoFiles, seedDemoFiles } from "#/demo.ts";
 export { asMessage } from "#/errors.ts";
 export { layerFilesD1 } from "#/files/files_d1.ts";
