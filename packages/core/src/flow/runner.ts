@@ -1,5 +1,5 @@
 import { distinct, sortBy } from "@std/collections";
-import { Clock, Deferred, Effect, Exit, Result, Schema } from "effect";
+import { Clock, Effect, Exit, Queue, Result, Schema } from "effect";
 
 import { asMessage, describeCause } from "#/errors.ts";
 
@@ -114,9 +114,9 @@ export class FlowRunner<E, R = never> {
       const committed = new Map<string, readonly Artifact[]>();
       const artifacts: Artifact[] = [];
       const nodeRuns: NodeRun[] = [];
-      // Each node completes its deferred once its outcome is recorded; the scheduler wakes on the
-      // node id.
-      const pending = new Map<string, Deferred.Deferred<string>>();
+      // A node offers its id once its outcome is recorded, which wakes the scheduler.
+      const finished = yield* Queue.unbounded<string>();
+      let running = 0;
       const errors = new Map<string, string>();
 
       const commit = (entry: WiredNode<E, R>, produced: readonly Artifact[]): void => {
@@ -135,38 +135,32 @@ export class FlowRunner<E, R = never> {
         entry.launched = true;
       }
 
-      const launch = (entry: WiredNode<E, R>) =>
-        Effect.gen({ self: this }, function* () {
-          entry.launched = true;
-          const waker = yield* Deferred.make<string>();
-          pending.set(entry.node.id, waker);
-          const inputs = entry.consumes.flatMap((dep) => committed.get(dep) ?? []);
-          // State changes happen on the fiber of the node, in completion order: record, commit,
-          // then wake the scheduler.
-          yield* Effect.forkChild(
-            Effect.gen({ self: this }, function* () {
-              const run = yield* this.#execute(entry, inputs);
-              nodeRuns.push(run);
-              if (run.status === "completed") commit(entry, run.artifacts);
-              else if (run.status === "skipped") commit(entry, []);
-              else errors.set(entry.node.id, run.error);
-              yield* Deferred.succeed(waker, entry.node.id);
-            }),
-          );
-        });
+      const launch = (entry: WiredNode<E, R>) => {
+        entry.launched = true;
+        running += 1;
+        const inputs = entry.consumes.flatMap((dep) => committed.get(dep) ?? []);
+        // State changes happen on the fiber of the node, in completion order: record, commit, then
+        // wake the scheduler.
+        return Effect.forkChild(
+          Effect.gen({ self: this }, function* () {
+            const run = yield* this.#execute(entry, inputs);
+            nodeRuns.push(run);
+            if (run.status === "completed") commit(entry, run.artifacts);
+            else if (run.status === "skipped") commit(entry, []);
+            else errors.set(entry.node.id, run.error);
+            yield* Queue.offer(finished, entry.node.id);
+          }),
+        );
+      };
 
       while (true) {
         for (const entry of wired.values()) {
-          if (pending.size >= this.#maxConcurrency) break;
-          if (!entry.launched && entry.remaining === 0) {
-            yield* launch(entry);
-          }
+          if (running >= this.#maxConcurrency) break;
+          if (!entry.launched && entry.remaining === 0) yield* launch(entry);
         }
-        if (pending.size === 0) break;
-        const doneId = yield* Effect.raceAll(
-          [...pending.values()].map((waker) => Deferred.await(waker)),
-        );
-        pending.delete(doneId);
+        if (running === 0) break;
+        yield* Queue.take(finished);
+        running -= 1;
       }
 
       for (const entry of wired.values().filter((candidate) => !candidate.launched)) {
