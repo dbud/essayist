@@ -75,11 +75,11 @@ function resolveUserSession(
     if (sessionId === undefined) {
       return yield* Effect.fail(new HttpApiError.Unauthorized({}));
     }
-    const session = yield* AuthStore.use((store) => store.getSession(sessionId));
-    if (Option.isNone(session)) {
+    const userId = yield* AuthStore.use((store) => store.getSessionUserId(sessionId));
+    if (Option.isNone(userId)) {
       return yield* Effect.fail(new HttpApiError.Unauthorized({}));
     }
-    const user = yield* Workspaces.use((store) => store.getUser(session.value.userId));
+    const user = yield* Workspaces.use((store) => store.getUser(userId.value));
     if (Option.isNone(user)) {
       return yield* Effect.fail(new HttpApiError.Unauthorized({}));
     }

@@ -95,11 +95,9 @@ export const getValidAccessToken = (
 ): Effect.Effect<Option.Option<string>, TokenRefreshError, AuthStore> =>
   Effect.gen(function* () {
     const auth = yield* AuthStore;
-    const found = yield* auth.getSession(sessionId);
+    const found = yield* auth.getSessionTokens(sessionId);
     if (Option.isNone(found)) return Option.none();
-    const session = found.value;
-    if (Option.isNone(session.tokens)) return Option.none();
-    const tokens = session.tokens.value;
+    const { userId, tokens } = found.value;
 
     const now = yield* Clock.currentTimeMillis;
     if (expiresAtValid(tokens, now)) return Option.some(tokens.accessToken);
@@ -107,10 +105,10 @@ export const getValidAccessToken = (
     // The session-level refresh token first, the user-level store as the fallback: Google returns a
     // refresh token only on the first authorization.
     const refreshToken =
-      tokens.refreshToken ?? Option.getOrUndefined(yield* auth.getRefreshToken(session.userId));
+      tokens.refreshToken ?? Option.getOrUndefined(yield* auth.getRefreshToken(userId));
     if (refreshToken === undefined) {
       yield* Effect.logWarning("google token refresh skipped: no refresh token stored", {
-        sessionId: session.id,
+        sessionId,
       });
       // The stored token is expired or inside the refresh buffer.
       return Option.none();
@@ -124,9 +122,9 @@ export const getValidAccessToken = (
               ...tokens,
               refreshToken: undefined,
             });
-            yield* auth.deleteRefreshToken(session.userId);
+            yield* auth.deleteRefreshToken(userId);
             yield* Effect.logWarning("google refresh token revoked; cleared stored tokens", {
-              sessionId: session.id,
+              sessionId,
             });
             return undefined;
           }),
@@ -142,9 +140,9 @@ export const getValidAccessToken = (
       expiresAt: now + fresh.expires_in * 1000,
     };
     yield* auth.updateSessionTokens(sessionId, refreshed);
-    yield* auth.setRefreshToken(session.userId, nextRefreshToken);
+    yield* auth.setRefreshToken(userId, nextRefreshToken);
     yield* Effect.logInfo("google access token refreshed", {
-      sessionId: session.id,
+      sessionId,
       expiresIn: fresh.expires_in,
     });
     return Option.some(refreshed.accessToken);

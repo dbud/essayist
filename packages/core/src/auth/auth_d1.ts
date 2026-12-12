@@ -1,10 +1,10 @@
 import * as D1Client from "@effect/sql-d1/D1Client";
-import { Cause, DateTime, Duration, Effect, Layer, Option } from "effect";
+import { Cause, DateTime, Duration, Effect, Layer, Option, Schema } from "effect";
 import { SqlModel, SqlSchema } from "effect/sql";
 import { SqlClient } from "effect/sql/SqlClient";
 
 import { AuthStore } from "./service.ts";
-import { type SessionTokens, AuthRefreshToken, AuthSession } from "./types.ts";
+import { AuthRefreshToken, AuthSession, SessionTokens } from "./types.ts";
 
 // Idle session lifetime; re-applied at every token refresh.
 const SESSION_TTL = Duration.days(90);
@@ -21,6 +21,27 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
         ON CONFLICT (userId) DO UPDATE SET
           refreshToken = excluded.refreshToken,
           updatedAt = excluded.updatedAt`,
+      });
+
+      // expiresAt is stored in a single ISO format, so comparing it as text compares the times
+      const LiveSessionRequest = Schema.Struct({
+        id: Schema.String,
+        now: Schema.DateTimeUtcFromString,
+      });
+      const findSessionUser = SqlSchema.findOneOption({
+        Request: LiveSessionRequest,
+        Result: Schema.Struct({ userId: Schema.String }),
+        execute: ({ id, now }) =>
+          client`SELECT userId FROM auth_session WHERE id = ${id} AND expiresAt > ${now}`,
+      });
+      const findSessionTokens = SqlSchema.findOneOption({
+        Request: LiveSessionRequest,
+        Result: Schema.Struct({
+          userId: Schema.String,
+          tokens: Schema.OptionFromNullOr(Schema.fromJsonString(SessionTokens)),
+        }),
+        execute: ({ id, now }) =>
+          client`SELECT userId, tokens FROM auth_session WHERE id = ${id} AND expiresAt > ${now}`,
       });
 
       const sessions = yield* SqlModel.makeRepository(AuthSession, {
@@ -43,14 +64,15 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
         yield* Effect.orDie(sessions.insertVoid({ id, userId, expiresAt, tokens }));
       });
 
-      const getSession = Effect.fn("AuthStore.getSession")(function* (id: string) {
-        const now = yield* DateTime.now;
-        return yield* sessions.findById(id).pipe(
-          Effect.map((session) =>
-            DateTime.isGreaterThan(session.expiresAt, now) ? Option.some(session) : Option.none(),
-          ),
-          Effect.catchTag("NoSuchElementError", () => Effect.succeedNone),
-          Effect.orDie,
+      const getSessionUserId = Effect.fn("AuthStore.getSessionUserId")(function* (id: string) {
+        const found = yield* Effect.orDie(findSessionUser({ id, now: yield* DateTime.now }));
+        return Option.map(found, ({ userId }) => userId);
+      });
+
+      const getSessionTokens = Effect.fn("AuthStore.getSessionTokens")(function* (id: string) {
+        const found = yield* Effect.orDie(findSessionTokens({ id, now: yield* DateTime.now }));
+        return Option.flatMap(found, ({ userId, tokens }) =>
+          Option.map(tokens, (value) => ({ userId, tokens: value })),
         );
       });
 
@@ -95,7 +117,8 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
 
       return AuthStore.of({
         createSession,
-        getSession,
+        getSessionUserId,
+        getSessionTokens,
         updateSessionTokens,
         deleteSession,
         setRefreshToken,

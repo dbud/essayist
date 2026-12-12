@@ -1,5 +1,5 @@
 import { expect, layer } from "@effect/vitest";
-import { DateTime, Duration, Effect, Layer, Option } from "effect";
+import { Duration, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
@@ -28,16 +28,14 @@ const layerTest = Layer.effectDiscard(insertUser).pipe(
 );
 
 layer(layerTest, { buildPerTest: true })((it) => {
-  it.effect("create and read a session without tokens", () =>
+  it.effect("a session reads as its user, and without tokens as none", () =>
     Effect.gen(function* () {
       const auth = yield* AuthStore;
       yield* auth.createSession("s1", "user-1");
-      const session = Option.getOrThrow(yield* auth.getSession("s1"));
-      expect(session.tokens).toEqual(Option.none());
-      expect(session.id).toBe("s1");
-      expect(session.userId).toBe("user-1");
-      expect(DateTime.isDateTime(session.expiresAt)).toBe(true);
-      expect(yield* auth.getSession("missing")).toEqual(Option.none());
+      expect(yield* auth.getSessionUserId("s1")).toEqual(Option.some("user-1"));
+      expect(yield* auth.getSessionTokens("s1")).toEqual(Option.none());
+      expect(yield* auth.getSessionUserId("missing")).toEqual(Option.none());
+      expect(yield* auth.getSessionTokens("missing")).toEqual(Option.none());
     }),
   );
 
@@ -45,8 +43,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const auth = yield* AuthStore;
       yield* auth.createSession("s1", "user-1", tokens);
-      const session = Option.getOrThrow(yield* auth.getSession("s1"));
-      expect(session.tokens).toEqual(Option.some(tokens));
+      expect(yield* auth.getSessionTokens("s1")).toEqual(Option.some({ userId: "user-1", tokens }));
     }),
   );
 
@@ -60,8 +57,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
         refreshToken: undefined,
         expiresAt: 12345,
       });
-      const session = Option.getOrThrow(yield* auth.getSession("s1"));
-      const stored = Option.getOrUndefined(session.tokens);
+      const stored = Option.getOrUndefined(yield* auth.getSessionTokens("s1"))?.tokens;
       expect(stored?.accessToken).toBe("at");
       expect(stored?.tokenType).toBeUndefined();
       expect(stored?.refreshToken).toBeUndefined();
@@ -73,13 +69,14 @@ layer(layerTest, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const auth = yield* AuthStore;
       yield* auth.createSession("s1", "user-1", tokens);
-      yield* TestClock.adjust(Duration.hours(1));
+      yield* TestClock.adjust(Duration.days(30));
       const refreshed = { ...tokens, accessToken: "at2" };
       yield* auth.updateSessionTokens("s1", refreshed);
-      const session = Option.getOrThrow(yield* auth.getSession("s1"));
-      expect(session.tokens).toEqual(Option.some(refreshed));
-      const now = yield* DateTime.now;
-      expect(session.expiresAt).toEqual(DateTime.addDuration(now, Duration.days(90)));
+      // 100 days after the start, 70 after the update
+      yield* TestClock.adjust(Duration.days(70));
+      expect(yield* auth.getSessionTokens("s1")).toEqual(
+        Option.some({ userId: "user-1", tokens: refreshed }),
+      );
     }),
   );
 
@@ -88,7 +85,8 @@ layer(layerTest, { buildPerTest: true })((it) => {
       const auth = yield* AuthStore;
       yield* auth.createSession("s1", "user-1", tokens);
       yield* TestClock.adjust(Duration.days(90));
-      expect(yield* auth.getSession("s1")).toEqual(Option.none());
+      expect(yield* auth.getSessionUserId("s1")).toEqual(Option.none());
+      expect(yield* auth.getSessionTokens("s1")).toEqual(Option.none());
     }),
   );
 
@@ -107,11 +105,11 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
       yield* auth.createSession("s1", "user-1");
       yield* auth.deleteSession("s1");
-      expect(yield* auth.getSession("s1")).toEqual(Option.none());
+      expect(yield* auth.getSessionUserId("s1")).toEqual(Option.none());
 
       // Updating the tokens of a deleted session changes nothing.
       yield* auth.updateSessionTokens("s1", tokens);
-      expect(yield* auth.getSession("s1")).toEqual(Option.none());
+      expect(yield* auth.getSessionUserId("s1")).toEqual(Option.none());
     }),
   );
 
@@ -121,7 +119,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
       yield* auth.createSession("s1", "user-1", tokens);
       yield* auth.setRefreshToken("user-1", "rt");
       yield* SqlClient.use((sql) => sql`DELETE FROM users WHERE id = 'user-1'`);
-      expect(yield* auth.getSession("s1")).toEqual(Option.none());
+      expect(yield* auth.getSessionUserId("s1")).toEqual(Option.none());
       expect(yield* auth.getRefreshToken("user-1")).toEqual(Option.none());
     }),
   );

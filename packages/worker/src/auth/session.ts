@@ -78,14 +78,14 @@ export const resolveSession: MiddlewareHandler = async (c, next) => {
     }
     const sessionId = readSiteSession(c);
     if (sessionId !== undefined) {
-      const session = await runEffect(
+      const userId = await runEffect(
         c.env,
-        AuthStore.use((store) => store.getSession(sessionId)),
+        AuthStore.use((store) => store.getSessionUserId(sessionId)),
       );
-      if (Option.isSome(session)) {
+      if (Option.isSome(userId)) {
         const user = await runEffect(
           c.env,
-          Workspaces.use((store) => store.getUser(session.value.userId)),
+          Workspaces.use((store) => store.getUser(userId.value)),
         );
         if (Option.isSome(user)) {
           c.set("auth-session-id", sessionId);
