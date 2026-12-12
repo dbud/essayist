@@ -18,9 +18,6 @@ export const streamRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
 
     const allowed = await rt.runPromise(Workspaces.use((store) => store.hasAccess(wsId, user.id)));
     if (!allowed) return c.text("forbidden", 403);
-    // The raw trace holds prompts, model output, and reasoning; admins only.
-    const detail = c.req.query("detail") === "trace" ? "trace" : "progress";
-    if (detail === "trace" && user.role !== "admin") return c.text("forbidden", 403);
 
     const run = await rt.runPromise(
       ReviewRuns.use((store) => store.getRun(runId)).pipe(
@@ -30,11 +27,7 @@ export const streamRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     );
     if (run === undefined) return c.text("Review run not found", 404);
 
-    // the browser sends its position when it reconnects; the first time, the trace is sent whole
-    const last = c.req.header("last-event-id");
-    const lastSeq = last !== undefined && /^\d+$/.test(last) ? Number(last) : -1;
-
-    const body = await e.runDriver.getByName(runId).stream({ wsId, runId }, lastSeq, detail);
+    const body = await e.runDriver.getByName(runId).stream({ wsId, runId });
     return new Response(body, {
       headers: {
         "content-type": "text/event-stream; charset=utf-8",

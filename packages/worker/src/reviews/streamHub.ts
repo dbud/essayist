@@ -3,7 +3,7 @@ import {
   loadProgressFeed,
   ReviewRun,
   ReviewRuns,
-  TraceEvents,
+  type TraceEvents,
   WorkspaceId,
   type ProgressFeed,
   type ReviewObserver,
@@ -12,7 +12,6 @@ import {
 } from "@essayist/core";
 import { Effect, Fiber, Option, Queue, Schema, Semaphore } from "effect";
 
-import type { ReviewStreamDetail } from "#/models/reviewRuns.data.ts";
 import type { WorkerRuntime } from "#/runtime.ts";
 
 const KEEPALIVE_MS = 15_000;
@@ -24,7 +23,6 @@ const frameEncoder = new TextEncoder();
 const CLOSE_FRAME = "\u0000";
 
 interface Sink {
-  readonly detail: ReviewStreamDetail;
   readonly queue: Queue.Queue<string>;
   readonly drainFiber: Fiber.Fiber<void>;
   readonly pingFiber: Fiber.Fiber<void>;
@@ -39,20 +37,15 @@ export class StreamHub {
   constructor(private readonly rt: WorkerRuntime) {}
 
   /**
-   * Opens a stream of the run. A trace stream first replays the trace past `lastSeq`. Every stream
-   * then gets the current progress, and live frames until the run settles, the time limit is
-   * reached, or the client goes away.
+   * Opens a stream of the run: the current progress, then live frames until the run settles, the
+   * time limit is reached, or the client goes away.
    */
-  async stream(
-    ref: RunRef,
-    lastSeq: number,
-    detail: ReviewStreamDetail,
-  ): Promise<ReadableStream<Uint8Array>> {
+  async stream(ref: RunRef): Promise<ReadableStream<Uint8Array>> {
     const sinkId = this.#nextSinkId++;
     return new ReadableStream<Uint8Array>({
       start: (controller) =>
         this.rt.runPromise(
-          this.#attach(sinkId, controller, ref, lastSeq, detail).pipe(
+          this.#attach(sinkId, controller, ref).pipe(
             Effect.withErrorReporting,
             Effect.catchCause((cause) =>
               Effect.andThen(
@@ -79,12 +72,8 @@ export class StreamHub {
     };
   }
 
-  #traceFrame(event: TraceEvent): string {
-    return `event: trace\ndata: ${JSON.stringify(event)}\nid: ${event.seq}\n\n`;
-  }
-
-  #progressFrame({ progress, seq }: ProgressFeed): string {
-    return `event: progress\ndata: ${JSON.stringify(progress)}\nid: ${seq}\n\n`;
+  #progressFrame({ progress }: ProgressFeed): string {
+    return `event: progress\ndata: ${JSON.stringify(progress)}\n\n`;
   }
 
   #doneFrame(run: ReviewRun): string {
@@ -92,16 +81,15 @@ export class StreamHub {
     return `event: done\ndata: ${JSON.stringify(encoded)}\n\n`;
   }
 
-  /** Under the mutex, so replay and live frames land on each stream in seq order. */
+  /** Under the mutex, so a new stream gets its first progress frame before any live frame. */
   #publish(frame: string): Effect.Effect<void> {
     return this.#mutex.withPermits(1)(this.#offerAll(frame));
   }
 
-  /** Sends the trace frame, and a progress frame when the event changes the progress. */
+  /** Sends a progress frame when the event changes the progress. */
   #onTrace(event: TraceEvent): Effect.Effect<void> {
     return this.#mutex.withPermits(1)(
       Effect.gen({ self: this }, function* () {
-        yield* this.#offerAll(this.#traceFrame(event), "trace");
         if (this.#feed === undefined) return;
         const next = feedTraceEvent(this.#feed, event);
         if (next.progress !== this.#feed.progress) {
@@ -112,19 +100,18 @@ export class StreamHub {
     );
   }
 
-  /** Callers hold the mutex. With `only`, the frame reaches only streams of that detail. */
-  #offerAll(frame: string, only?: ReviewStreamDetail): Effect.Effect<void> {
-    const sinks = this.#sinks.values().filter((sink) => only === undefined || sink.detail === only);
-    return Effect.forEach(sinks, (sink) => Queue.offer(sink.queue, frame), { discard: true });
+  /** Callers hold the mutex. */
+  #offerAll(frame: string): Effect.Effect<void> {
+    return Effect.forEach(this.#sinks.values(), (sink) => Queue.offer(sink.queue, frame), {
+      discard: true,
+    });
   }
 
-  /** Holds the mutex, so no live frame can interleave with the replay. */
+  /** Holds the mutex, so no live frame comes before the first progress frame. */
   #attach(
     sinkId: number,
     controller: ReadableStreamDefaultController<Uint8Array>,
     { wsId, runId }: RunRef,
-    lastSeq: number,
-    detail: ReviewStreamDetail,
   ): Effect.Effect<void, never, TraceEvents | ReviewRuns> {
     return this.#mutex.withPermits(1)(
       Effect.gen({ self: this }, function* () {
@@ -132,16 +119,8 @@ export class StreamHub {
         // Forked on the runtime's root scope, so the fibers outlive this program.
         const drainFiber = this.rt.runFork(this.#drain(queue, controller));
         const pingFiber = this.rt.runFork(this.#keepalive(queue));
-        const sink: Sink = { detail, queue, drainFiber, pingFiber };
+        const sink: Sink = { queue, drainFiber, pingFiber };
         this.#sinks.set(sinkId, sink);
-
-        if (detail === "trace") {
-          const traces = yield* TraceEvents;
-          const events = yield* traces.get(runId, lastSeq);
-          for (const event of events) {
-            yield* Queue.offer(sink.queue, this.#traceFrame(event));
-          }
-        }
 
         const runs = yield* ReviewRuns;
         const stored = yield* Effect.all([

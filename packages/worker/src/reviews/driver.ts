@@ -3,7 +3,6 @@ import { DurableObject } from "cloudflare:workers";
 import { Effect } from "effect";
 
 import { env } from "#/env.ts";
-import type { ReviewStreamDetail } from "#/models/reviewRuns.data.ts";
 import { runtime, type WorkerRuntime } from "#/runtime.ts";
 
 import { StreamHub } from "./streamHub.ts";
@@ -47,12 +46,8 @@ export class ReviewRunDriver extends DurableObject {
     return this.#rt.runPromise(storageEffect(() => this.ctx.storage.getAlarm()));
   }
 
-  async stream(
-    ref: RunRef,
-    lastSeq: number,
-    detail: ReviewStreamDetail,
-  ): Promise<ReadableStream<Uint8Array>> {
-    return this.#hub.stream(ref, lastSeq, detail);
+  async stream(ref: RunRef): Promise<ReadableStream<Uint8Array>> {
+    return this.#hub.stream(ref);
   }
 
   override async alarm(): Promise<void> {

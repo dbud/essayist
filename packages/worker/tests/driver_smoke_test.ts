@@ -113,40 +113,15 @@ test("wakeStaleRuns resumes a run without a driver", async () => {
   );
 });
 
-test("a stream replays the trace past its cursor and stays open while the run runs", async () => {
+test("a stream sends the progress and stays open while the run runs", async () => {
   const { wsId, run } = await startRun("stream-smoke.md");
-  await inWorkspace(
-    wsId,
-    Effect.gen(function* () {
-      const traces = yield* TraceEvents;
-      for (const seq of [1, 2, 3]) {
-        yield* traces.append(run.id, {
-          seq,
-          at: seq,
-          type: "node_start",
-          nodeId: `n${seq}`,
-        });
-      }
-    }),
-  );
 
   const driver = env.RUN_DRIVER.getByName(run.id);
-  const reader = (await driver.stream({ wsId, runId: run.id }, 0, "trace")).getReader();
-  const replayed = await readFrames(reader, 3);
-  for (const seq of [1, 2, 3]) {
-    expect(replayed).toContain(`event: trace`);
-    expect(replayed).toContain(`id: ${seq}`);
-    expect(replayed).toContain(`"seq":${seq}`);
-  }
-  expect(replayed).not.toContain("event: done");
+  const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
+  const frames = await readFrames(reader, 1);
+  expect(frames).toContain("event: progress");
+  expect(frames).not.toContain("event: done");
   await reader.cancel();
-
-  // A late attach resumes past its cursor instead of replaying from the top.
-  const resumed = (await driver.stream({ wsId, runId: run.id }, 2, "trace")).getReader();
-  const tail = await readFrames(resumed, 1);
-  expect(tail).toContain(`id: 3`);
-  expect(tail).not.toContain(`id: 2`);
-  await resumed.cancel();
 });
 
 test("a stream ends with a done frame once the run settles", async () => {
@@ -159,7 +134,7 @@ test("a stream ends with a done frame once the run settles", async () => {
   );
 
   const driver = env.RUN_DRIVER.getByName(run.id);
-  const reader = (await driver.stream({ wsId, runId: run.id }, 0, "progress")).getReader();
+  const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
   const frames = await readFrames(reader, 2);
   expect(frames).toContain("event: progress");
   expect(frames).toContain("event: done");
@@ -174,11 +149,11 @@ test("a stream that fails to attach ends without a frame", async () => {
   await env.DB.prepare("UPDATE review_runs SET compiled = '{}' WHERE id = ?").bind(run.id).run();
 
   const driver = env.RUN_DRIVER.getByName(run.id);
-  const stream = await driver.stream({ wsId, runId: run.id }, -1, "progress");
+  const stream = await driver.stream({ wsId, runId: run.id });
   expect(await new Response(stream).text()).toBe("");
 });
 
-test("a progress stream sends a snapshot of the stored trace and none of its text", async () => {
+test("a stream sends a snapshot of the stored trace and none of its text", async () => {
   const { wsId, run } = await startRun("progress-smoke.md");
   await inWorkspace(
     wsId,
@@ -216,15 +191,13 @@ test("a progress stream sends a snapshot of the stored trace and none of its tex
   );
 
   const driver = env.RUN_DRIVER.getByName(run.id);
-  const reader = (await driver.stream({ wsId, runId: run.id }, -1, "progress")).getReader();
+  const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
   const frames = await readFrames(reader, 1);
-  expect(frames).not.toContain("event: trace");
   expect(frames).not.toContain("thinking out loud");
   // a run with nothing to run has no units; placed marks still count
   expect(frames).toContain("event: progress");
   expect(frames).toContain('"units":[]');
   expect(frames).toContain('"marksPlaced":2');
-  expect(frames).toContain("id: 2");
   await reader.cancel();
 });
 
