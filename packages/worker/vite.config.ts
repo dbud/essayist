@@ -43,8 +43,8 @@ const sentryMaps = sentryVitePlugin({
   errorHandler: (error) => console.warn(error),
   sourcemaps: {
     assets: [
-      "dist/worker/assets/*.js",
-      "dist/worker/assets/*.js.map",
+      "dist/worker/**/*.js",
+      "dist/worker/**/*.js.map",
       "dist/client/assets/*.js",
       "dist/client/assets/*.js.map",
     ],
