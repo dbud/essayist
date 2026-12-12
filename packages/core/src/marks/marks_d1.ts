@@ -44,7 +44,6 @@ export const layerMarksD1: Layer.Layer<Marks, never, D1Client.D1Client> = Layer.
         ORDER BY m.createdAt, m.rowid`,
     });
 
-    // TODO -- check that the run is in the current workspace, as ofRun does
     const save = Effect.fn("Marks.save")(function* (input: MarkInput) {
       const { runId, offset, length, label, comment } = input;
       const same = yield* Effect.orDie(findSameMark({ runId, offset, length, label, comment }));
