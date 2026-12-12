@@ -12,7 +12,7 @@ import { type Context, Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 
 import { env } from "#/env.ts";
-import { runtime } from "#/runtime.ts";
+import { runEffect } from "#/runtime.ts";
 
 import { type GoogleIdTokenClaims, verifyGoogleIdToken } from "./googleIdToken.ts";
 import { safeNext } from "./nextUrl.ts";
@@ -44,7 +44,8 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
   .get("/signout", async (c) => {
     const sessionId = readSiteSession(c);
     if (sessionId !== undefined) {
-      await runtime(env(c.env)).runPromise(
+      await runEffect(
+        c.env,
         AuthStore.use((store) => store.deleteSession(sessionId)),
       );
     }
@@ -93,7 +94,8 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     }
     const { email, name, picture } = googleUser;
 
-    const signedIn = await runtime(env(c.env)).runPromise(
+    const signedIn = await runEffect(
+      c.env,
       Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
         const user = yield* signInUser({ email, name, picture });
@@ -152,7 +154,8 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       return c.text(`Invalid Google credential: ${message}`, 401);
     }
 
-    const signedIn = await runtime(env(c.env)).runPromise(
+    const signedIn = await runEffect(
+      c.env,
       Effect.gen(function* () {
         const user = yield* signInUser({
           email: claims.email,

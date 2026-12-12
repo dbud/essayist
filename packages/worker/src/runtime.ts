@@ -7,9 +7,9 @@ import {
   ReviewPacing,
   type RunDrivers,
 } from "@essayist/core";
-import { Layer, LogLevel, ManagedRuntime, References } from "effect";
+import { type Effect, Layer, LogLevel, ManagedRuntime, References } from "effect";
 
-import { type GoogleConfig, googleConfigLayer, type WorkerEnv } from "./env.ts";
+import { env, type GoogleConfig, googleConfigLayer, type WorkerEnv } from "./env.ts";
 import { logLayer } from "./log.ts";
 import { layerRunDrivers } from "./reviews/runDrivers.ts";
 import { layerSentry } from "./sentry.ts";
@@ -35,8 +35,8 @@ const cells = new Map<WorkerEnv, RuntimeCell>();
 
 // One cell per env snapshot. env() memoizes the snapshot per isolate, so a cell builds once per
 // isolate: its layer, its runtime, and the D1 client inside the layer.
-function cell(env: WorkerEnv): RuntimeCell {
-  return cells.getOrInsertComputed(env, (e) => {
+function cell(workerEnv: WorkerEnv): RuntimeCell {
+  return cells.getOrInsertComputed(workerEnv, (e) => {
     const layer: RuntimeLayer = Layer.mergeAll(
       layerCoreD1,
       Layer.succeed(
@@ -67,4 +67,12 @@ export function runtimeLayer(e: WorkerEnv): RuntimeLayer {
 
 export function runtime(e: WorkerEnv): WorkerRuntime {
   return cell(e).runtime;
+}
+
+/** Runs `effect` with the services of the worker, for a request or a cron job. */
+export function runEffect<A, E>(
+  bindings: Cloudflare.Env,
+  effect: Effect.Effect<A, E, WorkerServices>,
+): Promise<A> {
+  return runtime(env(bindings)).runPromise(effect);
 }

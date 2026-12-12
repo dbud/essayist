@@ -7,8 +7,7 @@ import { Option } from "effect";
 import type { Context, MiddlewareHandler } from "hono";
 import { generateCookie, getCookie } from "hono/cookie";
 
-import { env } from "#/env.ts";
-import { runtime } from "#/runtime.ts";
+import { runEffect } from "#/runtime.ts";
 
 import { DEV_SESSION_ID, resolveDevUser } from "./devUser.ts";
 
@@ -79,11 +78,13 @@ export const resolveSession: MiddlewareHandler = async (c, next) => {
     }
     const sessionId = readSiteSession(c);
     if (sessionId !== undefined) {
-      const session = await runtime(env(c.env)).runPromise(
+      const session = await runEffect(
+        c.env,
         AuthStore.use((store) => store.getSession(sessionId)),
       );
       if (Option.isSome(session)) {
-        const user = await runtime(env(c.env)).runPromise(
+        const user = await runEffect(
+          c.env,
           Workspaces.use((store) => store.getUser(session.value.userId)),
         );
         if (Option.isSome(user)) {

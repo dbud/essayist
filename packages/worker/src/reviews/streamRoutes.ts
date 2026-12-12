@@ -4,7 +4,7 @@ import { Hono } from "hono";
 
 import { requireUser, resolveSession } from "#/auth/session.ts";
 import { env } from "#/env.ts";
-import { runtime } from "#/runtime.ts";
+import { runEffect } from "#/runtime.ts";
 
 export const streamRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
   .use("*", resolveSession)
@@ -14,12 +14,15 @@ export const streamRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     if (user === undefined) return c.redirect("/", 303);
     const { wsId, runId } = c.req.param();
     const e = env(c.env);
-    const rt = runtime(e);
 
-    const allowed = await rt.runPromise(Workspaces.use((store) => store.hasAccess(wsId, user.id)));
+    const allowed = await runEffect(
+      c.env,
+      Workspaces.use((store) => store.hasAccess(wsId, user.id)),
+    );
     if (!allowed) return c.text("forbidden", 403);
 
-    const run = await rt.runPromise(
+    const run = await runEffect(
+      c.env,
       ReviewRuns.use((store) => store.getRun(runId)).pipe(
         Effect.provideService(WorkspaceId, { wsId }),
         Effect.catchTag("ReviewRunMissingError", () => Effect.succeed(undefined)),

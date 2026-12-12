@@ -2,8 +2,7 @@ import { type User, Workspaces } from "@essayist/core";
 import { Option } from "effect";
 import type { Context } from "hono";
 
-import { env } from "#/env.ts";
-import { runtime } from "#/runtime.ts";
+import { runEffect } from "#/runtime.ts";
 
 /**
  * The dev-only identity override: a request names the user it acts as through the `x-dev-user`
@@ -20,7 +19,8 @@ export const DEV_SESSION_ID = "dev-session";
 export async function resolveDevUser(c: Context): Promise<Option.Option<User>> {
   const email = c.req.header(DEV_USER_HEADER)?.trim();
   if (email === undefined) return Option.none();
-  return await runtime(env(c.env)).runPromise(
+  return await runEffect(
+    c.env,
     Workspaces.use((store) => store.getUserByEmail(email)),
   );
 }

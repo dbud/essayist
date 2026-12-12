@@ -1,8 +1,7 @@
 import { wakeStaleRuns } from "@essayist/core";
 import { Effect } from "effect";
 
-import { env } from "./env.ts";
-import { runtime, type WorkerServices } from "./runtime.ts";
+import { runEffect, type WorkerServices } from "./runtime.ts";
 
 type ScheduledJob = Effect.Effect<void, never, WorkerServices>;
 
@@ -13,7 +12,8 @@ export function scheduled(
   _controller: ScheduledController,
   workerEnv: Cloudflare.Env,
 ): Promise<void> {
-  return runtime(env(workerEnv)).runPromise(
+  return runEffect(
+    workerEnv,
     Effect.forEach(
       jobs,
       (job) =>
