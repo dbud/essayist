@@ -173,7 +173,7 @@ export function createStubModelClient(options: StubModelOptions = {}) {
         if (delayMs > 0) yield* Effect.sleep(delayMs);
         const call: ModelCallRecord = { model: STUB_MODEL, durationMs: delayMs };
         if (callOptions?.onModelCall) yield* callOptions.onModelCall(call);
-        const reply = fake(schema.ast, "value", materialOf(input, faultyProposals), 0);
+        const reply = fake(schema.ast, "value", materialOf(input.prompt, faultyProposals), 0);
         // a reply that does not match is a bug of the stub
         return yield* Effect.orDie(Schema.decodeUnknownEffect(schema)(reply));
       },

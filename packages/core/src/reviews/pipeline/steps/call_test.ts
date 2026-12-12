@@ -5,6 +5,7 @@ import { test } from "vitest";
 import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { inputsOf } from "#/flow/inputs.ts";
 import { skip } from "#/flow/step.ts";
+import type { Prompt } from "#/model/provider.ts";
 import { ModelClient } from "#/model/service.ts";
 import { constant, local, upstream } from "#/reviews/bindings.ts";
 
@@ -34,7 +35,7 @@ const INPUTS: readonly Artifact[] = [
 ];
 
 const runCall = (config: CallConfig, inputs: readonly Artifact[]) => {
-  const prompts: string[] = [];
+  const prompts: Prompt[] = [];
   const events: CallEvent[] = [];
   const client = Layer.succeed(
     ModelClient,
@@ -65,12 +66,14 @@ test("callStep -- renders the blocks from constants and inputs and writes the ou
     { type: "summary", data: { text: "Done." }, producedBy: "synthesize" },
   ]);
   assertEquals(prompts, [
-    [
-      "You are an editor.",
-      "Labels:\n- grammar: Grammar",
-      "Thesis: Cities need trees.",
-      "Marks:\n- comment: a\n- comment: b",
-    ].join("\n\n"),
+    {
+      system: "You are an editor.",
+      prompt: [
+        "Labels:\n- grammar: Grammar",
+        "Thesis: Cities need trees.",
+        "Marks:\n- comment: a\n- comment: b",
+      ].join("\n\n"),
+    },
   ]);
   assertEquals(events, [{ type: "output", output: { text: "Done." } }]);
 });
@@ -106,7 +109,7 @@ test("callStep -- fills a local from the inputs of its artifact type", () => {
   ]);
 
   assert(Exit.isSuccess(exit));
-  assertEquals(prompts, ["Repair these:\n- comment: c"]);
+  assertEquals(prompts, [{ system: "", prompt: "Repair these:\n- comment: c" }]);
 });
 
 test("callStep -- skips without calling the model when a local has no items", () => {
@@ -129,5 +132,5 @@ test("callStep -- renders an upstream list without items as an empty list", () =
   ]);
 
   assert(Exit.isSuccess(exit));
-  assertEquals(prompts, ["Marks: []"]);
+  assertEquals(prompts, [{ system: "", prompt: "Marks: []" }]);
 });

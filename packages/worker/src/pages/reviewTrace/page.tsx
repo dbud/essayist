@@ -86,12 +86,21 @@ function SectionHeader({
   );
 }
 
-function PromptRow({ text }: { text: string }) {
+function PromptRow({ system, prompt }: { system: string; prompt: string }) {
+  return (
+    <>
+      {system !== "" && <TextRow label="system" text={system} />}
+      <TextRow label="prompt" text={prompt} />
+    </>
+  );
+}
+
+function TextRow({ label, text }: { label: string; text: string }) {
   return (
     <>
       <div class="swiss-cell--data">
         <Type size={14} />
-        prompt
+        {label}
       </div>
       <div class="swiss-cell--data col-span-2 min-w-0 max-h-72 overflow-y-auto break-words">
         <MarkdownView content={text} class="code-wrap min-w-0" />
@@ -228,7 +237,7 @@ type NodeEvent = TraceNodeView["events"][number];
 function EventRow({ event }: { event: NodeEvent }) {
   switch (event.type) {
     case "prompt":
-      return <PromptRow text={event.text} />;
+      return <PromptRow system={event.system} prompt={event.prompt} />;
     case "reasoning":
       return <ReasoningRow text={event.text} />;
     case "output":

@@ -116,7 +116,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         at: 1,
         type: "custom",
         nodeId: "analyze",
-        event: { type: "prompt", text },
+        event: { type: "prompt", system: "", prompt: text },
       };
 
       yield* traces.append(run.id, event);
@@ -125,7 +125,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       if (entry?.type !== "custom" || entry.event.type !== "prompt") {
         throw new Error("expected a custom prompt event");
       }
-      assertEquals(entry.event.text, text);
+      assertEquals(entry.event.prompt, text);
     }),
   );
 

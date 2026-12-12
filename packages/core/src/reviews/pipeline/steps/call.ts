@@ -3,13 +3,15 @@ import { Effect, Result, Schema } from "effect";
 import { artifactType } from "#/flow/artifact.ts";
 import { skip, step } from "#/flow/step.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
+import type { Prompt } from "#/model/provider.ts";
 import { ModelCallRecord, ModelClient } from "#/model/service.ts";
 import { Bindings, type Lookup, resolveBindings } from "#/reviews/bindings.ts";
+import { joinBlocks } from "#/text/markdown.ts";
 import { renderTemplate, TemplateError } from "#/text/template.ts";
 
 /** `callStructured` delivers them in order and ends with `output`. */
 export const CallEvent = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("prompt"), text: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("prompt"), system: Schema.String, prompt: Schema.String }),
   Schema.Struct({ type: Schema.Literal("reasoning"), text: Schema.String }),
   Schema.Struct({ type: Schema.Literal("repair"), raw: Schema.String, error: Schema.String }),
   Schema.Struct({ type: Schema.Literal("retry"), attempt: Schema.Int, error: Schema.String }),
@@ -35,7 +37,7 @@ export type CallConfig = typeof CallConfig.Type;
 
 export interface CallStructuredOptions<T extends Schema.Codec<unknown, Schema.Json>> {
   onEvent: (event: CallEvent) => Effect.Effect<void>;
-  input: string;
+  input: Prompt;
   models: readonly string[];
   schema: T;
 }
@@ -47,7 +49,7 @@ export const callStructured = Effect.fn("callStructured")(function* <
 >(options: CallStructuredOptions<T>) {
   const client = yield* ModelClient;
   const output = yield* client.callModelStructured(options.input, options.schema, options.models, {
-    onPrompt: (text) => options.onEvent({ type: "prompt", text }),
+    onPrompt: (prompt) => options.onEvent({ type: "prompt", ...prompt }),
     onModelCall: (call) => options.onEvent({ type: "model_call", call }),
     onReasoning: (text) => options.onEvent({ type: "reasoning", text }),
     onRepair: (repair) => options.onEvent({ type: "repair", ...repair }),
@@ -68,8 +70,9 @@ export class PromptRenderError extends Schema.TaggedError<PromptRenderError>()(
   }
 }
 
-/** Renders `system` and the blocks of `prompt`, calls the model, and writes the output as
- * `writes`. */
+/**
+ * Renders `system` and the blocks of `prompt`, calls the model, and writes the output as `writes`.
+ */
 export const callStep = step<CallEvent>()({
   config: CallConfig,
   run: Effect.fn("callStep")(function* (config, { inputs, artifact, emit }) {
@@ -90,9 +93,9 @@ export const callStep = step<CallEvent>()({
 function renderPrompt(
   { system, prompt }: CallConfig,
   lookup: Lookup,
-): Result.Result<string, PromptRenderError> {
-  const template = [system, ...prompt].filter((block) => block !== "").join("\n\n");
-  return renderTemplate(template, lookup).pipe(
-    Result.mapError((errors) => new PromptRenderError({ errors })),
-  );
+): Result.Result<Prompt, PromptRenderError> {
+  return Result.all({
+    system: renderTemplate(system, lookup),
+    prompt: renderTemplate(joinBlocks(...prompt), lookup),
+  }).pipe(Result.mapError((errors) => new PromptRenderError({ errors })));
 }

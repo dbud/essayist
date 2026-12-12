@@ -64,7 +64,8 @@ function logCustom(nodeId: string, event: ReviewNodeEvent): Effect.Effect<void> 
     case "prompt":
       return Effect.logDebug("prompt", {
         node: nodeId,
-        text: event.text,
+        system: event.system,
+        prompt: event.prompt,
       });
     case "reasoning":
       return Effect.logDebug("reasoning", {

@@ -33,7 +33,7 @@ const answer = <A>(
   schema: Schema.Codec<A, Schema.Json>,
   prompt: string,
   options?: StubModelOptions,
-) => createStubModelClient(options).callModelStructured(prompt, schema, ["stub"]);
+) => createStubModelClient(options).callModelStructured({ system: "", prompt }, schema, ["stub"]);
 
 it.effect(
   "stub -- quotes prose lines of the prompt, with their numbers and the listed labels",
@@ -148,9 +148,14 @@ it.effect("stub -- reports the delay as the call duration", () =>
   Effect.gen(function* () {
     const calls: ModelCallRecord[] = [];
     const fiber = yield* Effect.forkChild(
-      createStubModelClient({ delayMs: 5 }).callModelStructured(PROMPT, MarkProposals, ["stub"], {
-        onModelCall: (call) => Effect.sync(() => void calls.push(call)),
-      }),
+      createStubModelClient({ delayMs: 5 }).callModelStructured(
+        { system: "", prompt: PROMPT },
+        MarkProposals,
+        ["stub"],
+        {
+          onModelCall: (call) => Effect.sync(() => void calls.push(call)),
+        },
+      ),
     );
     yield* TestClock.adjust(5);
     yield* Fiber.join(fiber);

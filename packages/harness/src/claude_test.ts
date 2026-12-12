@@ -55,7 +55,7 @@ const ask = (prompt = "Read it.") =>
   Effect.gen(function* () {
     const executable = join(yield* FakeClaude, "claude");
     return yield* ModelProvider.use((provider) =>
-      provider.complete({ models: ["sonnet"], prompt }),
+      provider.complete({ models: ["sonnet"], system: "", prompt }),
     ).pipe(Effect.provide(layerClaude({ executable })));
   });
 
@@ -175,7 +175,9 @@ layer(layerTest, { buildPerTest: true, excludeTestServices: true })((it) => {
       const executable = join(yield* FakeClaude, "claude");
       yield* ModelProvider.use((provider) =>
         Effect.all(
-          Array.from({ length: 5 }, () => provider.complete({ models: ["sonnet"], prompt: "Hi" })),
+          Array.from({ length: 5 }, () =>
+            provider.complete({ models: ["sonnet"], system: "", prompt: "Hi" }),
+          ),
           { concurrency: "unbounded" },
         ),
       ).pipe(Effect.provide(layerClaude({ executable })));

@@ -19,7 +19,7 @@ test("groupTraceNodes -- groups custom events under their node", () => {
       {
         type: "custom",
         nodeId: "analyze",
-        event: { type: "prompt", text: "read" },
+        event: { type: "prompt", system: "", prompt: "read" },
       },
       {
         type: "custom",
@@ -184,7 +184,7 @@ test("groupTraceNodes -- orphans a custom event with no node", () => {
       {
         type: "custom",
         nodeId: "ghost",
-        event: { type: "prompt", text: "stray" },
+        event: { type: "prompt", system: "", prompt: "stray" },
       },
     ]),
   );

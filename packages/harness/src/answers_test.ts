@@ -16,7 +16,9 @@ const REPLY: ModelReply = {
 const PROMPT = `  indented\n\n${"long ".repeat(60)}\ntrailing  \n\ttab: "quoted" # not a comment\n\n`;
 
 const ask = (model = "opus") =>
-  ModelProvider.use((provider) => provider.complete({ models: [model], prompt: PROMPT }));
+  ModelProvider.use((provider) =>
+    provider.complete({ models: [model], system: "", prompt: PROMPT }),
+  );
 
 /** Puts stored answers in front of a provider that gives these replies, in order. */
 const withReplies = (replies: Effect.Effect<ModelReply, ModelProviderError>[]) => {

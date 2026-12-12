@@ -6,7 +6,7 @@ import { asMessage } from "#/errors.ts";
 import { joinBlocks } from "#/text/markdown.ts";
 
 import { generateInstructions, stripMarkdownFences } from "./instructions.ts";
-import { ModelCallUsage, ModelProvider } from "./provider.ts";
+import { ModelCallUsage, ModelProvider, type Prompt } from "./provider.ts";
 
 /** A model call that got a reply, for the trace. */
 export const ModelCallRecord = Schema.Struct({
@@ -32,7 +32,7 @@ export interface RetryFailure {
 
 /** Callbacks for the events of a structured call, run as the events happen. */
 export interface StructuredCallOptions {
-  onPrompt?: (text: string) => Effect.Effect<void>;
+  onPrompt?: (prompt: Prompt) => Effect.Effect<void>;
   onModelCall?: (call: ModelCallRecord) => Effect.Effect<void>;
   onReasoning?: (text: string) => Effect.Effect<void>;
   onRepair?: (repair: RepairAttempt) => Effect.Effect<void>;
@@ -70,7 +70,7 @@ export interface Interface {
    * the provider are retried before failing with {@linkcode ModelCallError}.
    */
   callModelStructured<T extends Schema.ConstraintDecoder<unknown>>(
-    input: string,
+    input: Prompt,
     schema: T,
     models: readonly string[],
     options?: StructuredCallOptions,
@@ -93,15 +93,15 @@ export const ROUND_RETRY_DELAY_MS = 1_000;
 function buildImpl(provider: typeof ModelProvider.Service) {
   const callModelStructured = Effect.fn("ModelClient.callModelStructured")(function* <
     T extends Schema.ConstraintDecoder<unknown>,
-  >(input: string, schema: T, models: readonly string[], options?: StructuredCallOptions) {
-    const prompt = `${input}\n\n${generateInstructions(schema)}`;
+  >(input: Prompt, schema: T, models: readonly string[], options?: StructuredCallOptions) {
+    const formatted: Prompt = {
+      system: input.system,
+      prompt: `${input.prompt}\n\n${generateInstructions(schema)}`,
+    };
 
-    const post = Effect.fn("post")(function* (requestText: string) {
+    const post = Effect.fn("post")(function* (request: Prompt) {
       const startedAt = yield* Clock.currentTimeMillis;
-      const { text, reasoning, model, usage } = yield* provider.complete({
-        models,
-        prompt: requestText,
-      });
+      const { text, reasoning, model, usage } = yield* provider.complete({ models, ...request });
       const durationMs = (yield* Clock.currentTimeMillis) - startedAt;
       const call: ModelCallRecord = {
         model,
@@ -112,13 +112,13 @@ function buildImpl(provider: typeof ModelProvider.Service) {
     });
 
     /** Posts a prompt. Retryable errors are retried, waiting longer after each attempt. */
-    const attempted = Effect.fn("attempted")(function* (requestText: string) {
+    const attempted = Effect.fn("attempted")(function* (request: Prompt) {
       for (let attempt = 1; ; attempt++) {
         yield* Effect.logInfo("structured call dispatched", {
           attempt,
           models,
         });
-        const outcome = yield* Effect.result(post(requestText));
+        const outcome = yield* Effect.result(post(request));
         if (Result.isSuccess(outcome)) {
           yield* Effect.logInfo("structured call settled", { models });
           return outcome.success;
@@ -139,9 +139,9 @@ function buildImpl(provider: typeof ModelProvider.Service) {
     });
 
     /** Sends a prompt and parses the reply, reporting each event. */
-    const ask = Effect.fn("ask")(function* (requestText: string) {
-      if (options?.onPrompt) yield* options.onPrompt(requestText);
-      const { text, reasoning, call } = yield* attempted(requestText);
+    const ask = Effect.fn("ask")(function* (request: Prompt) {
+      if (options?.onPrompt) yield* options.onPrompt(request);
+      const { text, reasoning, call } = yield* attempted(request);
       if (options?.onModelCall) yield* options.onModelCall(call);
       if (reasoning !== undefined && options?.onReasoning) {
         yield* options.onReasoning(reasoning);
@@ -156,9 +156,12 @@ function buildImpl(provider: typeof ModelProvider.Service) {
       return parsed;
     });
 
-    const first = yield* ask(prompt);
+    const first = yield* ask(formatted);
     if (Result.isSuccess(first)) return first.success;
-    const repaired = yield* ask(repairInput(prompt, first.failure));
+    const repaired = yield* ask({
+      ...formatted,
+      prompt: repairInput(formatted.prompt, first.failure),
+    });
     if (Result.isSuccess(repaired)) return repaired.success;
     return yield* new StructuredParseError();
   });

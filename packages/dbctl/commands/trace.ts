@@ -43,6 +43,7 @@ function summarise(event: TraceEvent): string {
       case "output":
         return `keys=${Object.keys(inner.output ?? {}).join(",")}`;
       case "prompt":
+        return `system=${inner.system.length} len=${inner.prompt.length}`;
       case "reasoning":
         return `len=${inner.text.length}`;
       case "repair":

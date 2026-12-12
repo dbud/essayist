@@ -19,9 +19,13 @@ const layerProvider: Layer.Layer<ModelProvider, never, OpenRouterClient> = Layer
     const client = yield* OpenRouterClient;
     return ModelProvider.of({
       complete: Effect.fn("ModelProvider.complete")(
-        function* ({ models, prompt }) {
+        function* ({ models, system, prompt }) {
+          const messages = [
+            ...(system === "" ? [] : [{ role: "system" as const, content: system }]),
+            { role: "user" as const, content: prompt },
+          ];
           const [body] = yield* client
-            .createChatCompletion({ models, messages: [{ role: "user", content: prompt }] })
+            .createChatCompletion({ models, messages })
             .pipe(Effect.timeout(REQUEST_TIMEOUT_MS));
           const message = body.choices[0]?.message;
           const text = contentOf(message);

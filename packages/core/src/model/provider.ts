@@ -11,10 +11,14 @@ export const ModelCallUsage = Schema.Struct({
 });
 export type ModelCallUsage = typeof ModelCallUsage.Type;
 
-export interface ModelRequest {
+export interface Prompt {
+  readonly system: string;
+  readonly prompt: string;
+}
+
+export interface ModelRequest extends Prompt {
   /** In order of preference. */
   readonly models: readonly string[];
-  readonly prompt: string;
 }
 
 export interface ModelReply {

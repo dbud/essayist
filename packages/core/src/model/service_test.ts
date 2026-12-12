@@ -1,8 +1,9 @@
 import { it } from "@effect/vitest";
 import { assert, assertEquals, assertInstanceOf } from "@std/assert";
-import { Duration, Effect, Fiber, Schema } from "effect";
+import { Duration, Effect, Fiber, Layer, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
+import { ModelProvider } from "./provider.ts";
 import {
   ModelCallError,
   type ModelCallRecord,
@@ -23,7 +24,12 @@ function structured<T extends Schema.ConstraintDecoder<unknown>>(
 ) {
   return Effect.gen(function* () {
     const client = yield* ModelClient;
-    return yield* client.callModelStructured("ping", schema, ["m/a"], options);
+    return yield* client.callModelStructured(
+      { system: "", prompt: "ping" },
+      schema,
+      ["m/a"],
+      options,
+    );
   });
 }
 
@@ -99,6 +105,29 @@ it.effect("ModelClient.callModelStructured -- an invalid reply triggers the re-a
   }),
 );
 
+it.effect("ModelClient.callModelStructured -- sends the system part with both requests", () =>
+  Effect.gen(function* () {
+    const systems: string[] = [];
+    const replies = ["not json", '{"ok":true}'];
+    const provider = Layer.succeed(ModelProvider, {
+      complete: ({ system }) => {
+        systems.push(system);
+        return Effect.succeed({ model: "m/a", text: replies[systems.length - 1] });
+      },
+    });
+    const call = ModelClient.use((client) =>
+      client.callModelStructured(
+        { system: "You are an editor.", prompt: "ping" },
+        Schema.Struct({ ok: Schema.Boolean }),
+        ["m/a"],
+      ),
+    );
+
+    yield* Effect.provide(call, Layer.provide(ModelClient.layer, provider));
+    assertEquals(systems, ["You are an editor.", "You are an editor."]);
+  }),
+);
+
 it.effect("ModelClient.callModelStructured -- reports the events of both requests in order", () =>
   Effect.gen(function* () {
     const { model, prompts } = createFakeModel([
@@ -111,7 +140,8 @@ it.effect("ModelClient.callModelStructured -- reports the events of both request
     yield* Effect.provide(
       Effect.result(
         structured(Schema.Struct({ ok: Schema.Boolean }), {
-          onPrompt: (text) => record(`prompt ${prompts.length} ${text.includes("wrong once")}`),
+          onPrompt: ({ prompt }) =>
+            record(`prompt ${prompts.length} ${prompt.includes("wrong once")}`),
           onModelCall: () => record("model call"),
           onReasoning: (text) => record(`reasoning ${text}`),
           onRepair: ({ raw }) => record(`repair ${raw}`),

@@ -4,12 +4,12 @@ import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { layerOpenRouter } from "./openrouter.ts";
-import { ModelProvider } from "./provider.ts";
+import { type ModelRequest, ModelProvider } from "./provider.ts";
 
-const REQUEST = { models: ["m/a", "m/b"], prompt: "Read it." };
+const REQUEST = { models: ["m/a", "m/b"], system: "", prompt: "Read it." };
 
-const complete = (fetch: typeof globalThis.fetch) =>
-  ModelProvider.use((provider) => provider.complete(REQUEST)).pipe(
+const complete = (fetch: typeof globalThis.fetch, request: ModelRequest = REQUEST) =>
+  ModelProvider.use((provider) => provider.complete(request)).pipe(
     Effect.provide(layerOpenRouter("key")),
     Effect.provideService(FetchHttpClient.Fetch, fetch),
   );
@@ -73,6 +73,24 @@ it.effect("layerOpenRouter -- joins the text parts of a reply", () =>
     ];
     const reply = yield* complete(async () => chatResult({ content }));
     expect(reply).toEqual({ text: "One. Two.", model: "m/b" });
+  }),
+);
+
+it.effect("layerOpenRouter -- sends the system part as a system message", () =>
+  Effect.gen(function* () {
+    const requests: Request[] = [];
+    yield* complete(
+      async (input, init) => {
+        requests.push(new Request(input, init));
+        return chatResult({ content: "Done." });
+      },
+      { ...REQUEST, system: "You are an editor." },
+    );
+    const body = yield* Effect.promise(() => requests[0].json());
+    expect(body.messages).toEqual([
+      { role: "system", content: "You are an editor." },
+      { role: "user", content: REQUEST.prompt },
+    ]);
   }),
 );
 
