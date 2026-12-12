@@ -10,8 +10,8 @@ import { workspaceIdOf, workspaceParam } from "#/pages/editor/workspaceParam.ts"
 
 import { setupSelectionPersist, setupUnloadGuard } from "./editor/persist.ts";
 
-void boot<EditorData>(({ data, preferences, state }) => {
-  const models = createModels(data, state.user);
+void boot<EditorData>(({ data, preferences }) => {
+  const models = createModels(data);
   const { selected, workspaces, fileTrees, fileVersions, fileContents } = models;
 
   setupSelectionPersist(selected);

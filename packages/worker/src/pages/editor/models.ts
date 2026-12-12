@@ -1,4 +1,3 @@
-import type { UserData } from "#/app/state.ts";
 import { CategoriesModel } from "#/models/categories.ts";
 import { FileContentsModel } from "#/models/fileContents.ts";
 import { FileReviewByKeyModel } from "#/models/fileReviewByKey.ts";
@@ -14,14 +13,13 @@ import { WorkspacesModel } from "#/models/workspaces.ts";
 
 import type { EditorData } from "./data.ts";
 
-export default function createModels(data: EditorData, user: UserData | undefined) {
+export default function createModels(data: EditorData) {
   const workspaces = new WorkspacesModel(data.workspaces);
   const fileTrees = new FileTreesModel(workspaces.selectedId, data.fileTrees);
   const selected = createFileSelection(workspaces, fileTrees);
   const fileContents = new FileContentsModel(selected, fileTrees, data.fileView?.content);
   const fileVersions = new FileVersionsByKeyModel(selected, data.fileView?.versions);
-  const streamDetail = user?.role === "admin" ? "trace" : "progress";
-  const reviewRuns = new ReviewRunsByKeyModel(selected, streamDetail, data.reviewRuns ?? undefined);
+  const reviewRuns = new ReviewRunsByKeyModel(selected, data.reviewRuns ?? undefined);
   const reviews = new FileReviewByKeyModel(selected, reviewRuns.current, data.fileView?.review);
   const categories = new CategoriesModel(data.categories);
   const writable = createFileWritability(selected, fileVersions);
