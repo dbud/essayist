@@ -9,6 +9,8 @@ import { layerReviewConfigD1 } from "#/config/config_d1.ts";
 import type { ReviewConfig } from "#/config/service.ts";
 import { layerFilesD1 } from "#/files/files_d1.ts";
 import type { Files } from "#/files/service.ts";
+import { layerInvitesD1 } from "#/invites/invites_d1.ts";
+import type { Invites } from "#/invites/service.ts";
 import { layerMarksD1 } from "#/marks/marks_d1.ts";
 import type { Marks } from "#/marks/service.ts";
 import { layerReviewRunsD1 } from "#/reviews/runs_d1.ts";
@@ -23,6 +25,7 @@ import { layerWorkspacesD1 } from "#/workspace/workspaces_d1.ts";
 export type CoreServices =
   | AuthStore
   | Files
+  | Invites
   | Marks
   | ReviewConfig
   | ReviewRuns
@@ -35,6 +38,7 @@ export const layerCoreD1: Layer.Layer<CoreServices, never, D1Client.D1Client | S
   Layer.mergeAll(
     layerAuthD1,
     layerFilesD1,
+    layerInvitesD1,
     layerMarksD1,
     layerReviewConfigD1,
     layerReviewRunsD1,

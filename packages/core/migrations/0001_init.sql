@@ -7,6 +7,11 @@ CREATE TABLE users (
   createdAt TEXT NOT NULL CHECK (createdAt IS strftime('%FT%R:%fZ', createdAt))
 ) STRICT;
 
+CREATE TABLE invites (
+  email TEXT PRIMARY KEY NOT NULL COLLATE NOCASE,
+  createdAt TEXT NOT NULL CHECK (createdAt IS strftime('%FT%R:%fZ', createdAt))
+) STRICT;
+
 CREATE TABLE workspaces (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
