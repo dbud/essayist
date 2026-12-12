@@ -44,6 +44,7 @@ export {
   ModelProviderError,
   type ModelReply,
   type ModelRequest,
+  type Prompt,
 } from "#/model/provider.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
 export { type CheckedPass, readPass, withModel } from "#/reviews/pass/check.ts";

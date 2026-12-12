@@ -51,11 +51,11 @@ const install = (call: string, authMethod = "claude.ai") =>
 
 const print = (text: string) => `cat <<'END'\n${text}\nEND`;
 
-const ask = (prompt = "Read it.") =>
+const ask = (prompt = "Read it.", system = "") =>
   Effect.gen(function* () {
     const executable = join(yield* FakeClaude, "claude");
     return yield* ModelProvider.use((provider) =>
-      provider.complete({ models: ["sonnet"], system: "", prompt }),
+      provider.complete({ models: ["sonnet"], system, prompt }),
     ).pipe(Effect.provide(layerClaude({ executable })));
   });
 
@@ -108,23 +108,25 @@ layer(layerTest, { buildPerTest: true, excludeTestServices: true })((it) => {
     }),
   );
 
-  it.effect("a call has no tools, settings, MCP servers or system prompt", () =>
-    Effect.gen(function* () {
-      yield* install(`printf '%s\\n' "$@" > "$dir/args"\n${print(reply({}))}`);
-      yield* ask();
-      expect((yield* read("args")).trim().split("\n")).toEqual([
-        "-p",
-        "--output-format=json",
-        "--no-session-persistence",
-        "--strict-mcp-config",
-        "--disable-slash-commands",
-        "--tools=",
-        "--setting-sources=",
-        "--system-prompt=",
-        '--settings={"switchModelsOnFlag":false}',
-        "--model=sonnet",
-      ]);
-    }),
+  it.effect(
+    "a call has no tools, settings or MCP servers, and the system prompt of the request",
+    () =>
+      Effect.gen(function* () {
+        yield* install(`printf '%s\\n' "$@" > "$dir/args"\n${print(reply({}))}`);
+        yield* ask("Read it.", "You are an editor.");
+        expect((yield* read("args")).trim().split("\n")).toEqual([
+          "-p",
+          "--output-format=json",
+          "--no-session-persistence",
+          "--strict-mcp-config",
+          "--disable-slash-commands",
+          "--tools=",
+          "--setting-sources=",
+          '--settings={"switchModelsOnFlag":false}',
+          "--system-prompt=You are an editor.",
+          "--model=sonnet",
+        ]);
+      }),
   );
 
   it.effect("a login other than a Claude plan is refused before the call", () =>

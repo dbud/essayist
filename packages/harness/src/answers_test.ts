@@ -15,10 +15,8 @@ const REPLY: ModelReply = {
 
 const PROMPT = `  indented\n\n${"long ".repeat(60)}\ntrailing  \n\ttab: "quoted" # not a comment\n\n`;
 
-const ask = (model = "opus") =>
-  ModelProvider.use((provider) =>
-    provider.complete({ models: [model], system: "", prompt: PROMPT }),
-  );
+const ask = (model = "opus", system = "") =>
+  ModelProvider.use((provider) => provider.complete({ models: [model], system, prompt: PROMPT }));
 
 /** Puts stored answers in front of a provider that gives these replies, in order. */
 const withReplies = (replies: Effect.Effect<ModelReply, ModelProviderError>[]) => {
@@ -29,7 +27,7 @@ const withReplies = (replies: Effect.Effect<ModelReply, ModelProviderError>[]) =
 };
 
 const answerPath = Effect.map(TestRoot, (root) =>
-  join(root, "answers", `${answerId("opus", PROMPT)}.yaml`),
+  join(root, "answers", `${answerId("opus", { system: "", prompt: PROMPT })}.yaml`),
 );
 
 layer(layerTestFolder, { buildPerTest: true })((it) => {
@@ -50,6 +48,13 @@ layer(layerTestFolder, { buildPerTest: true })((it) => {
         Effect.succeed({ ...REPLY, model: "claude-sonnet-5-5" }),
       ]),
     ),
+  );
+
+  it.effect("another system prompt is asked again", () =>
+    Effect.gen(function* () {
+      yield* ask();
+      expect((yield* ask("opus", "You are an editor.")).text).toBe("again");
+    }).pipe(withReplies([Effect.succeed(REPLY), Effect.succeed({ ...REPLY, text: "again" })])),
   );
 
   it.effect("a failed call is not stored", () =>
@@ -80,7 +85,9 @@ layer(layerTestFolder, { buildPerTest: true })((it) => {
       yield* fs.writeFileString(yield* answerPath, "model: opus");
       const error = yield* Effect.flip(ask());
       expect(error.retryable).toBe(false);
-      expect(error.message).toContain(`invalid answers/${answerId("opus", PROMPT)}.yaml`);
+      expect(error.message).toContain(
+        `invalid answers/${answerId("opus", { system: "", prompt: PROMPT })}.yaml`,
+      );
     }).pipe(withReplies([])),
   );
 });

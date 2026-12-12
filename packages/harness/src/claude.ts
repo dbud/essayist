@@ -1,11 +1,16 @@
-import { type ModelCallUsage, ModelProvider, ModelProviderError } from "@essayist/core";
+import {
+  type ModelCallUsage,
+  ModelProvider,
+  ModelProviderError,
+  type Prompt,
+} from "@essayist/core";
 import { Effect, FileSystem, Layer, type PlatformError, Schema, Semaphore, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const MAX_CALLS = 2;
 const CALL_TIMEOUT = "10 minutes";
 
-/** No tools, settings, MCP servers or saved sessions, and an empty system prompt. */
+/** No tools, settings, MCP servers or saved sessions. The system prompt comes from the request. */
 const CALL_ARGS = [
   "-p",
   "--output-format=json",
@@ -14,7 +19,6 @@ const CALL_ARGS = [
   "--disable-slash-commands",
   "--tools=",
   "--setting-sources=",
-  "--system-prompt=",
   // refuse a flagged prompt instead of sending it to another model
   `--settings=${JSON.stringify({ switchModelsOnFlag: false })}`,
 ];
@@ -84,9 +88,10 @@ export function layerClaude({ executable = "claude" }: ClaudeOptions = {}): Laye
         if (authMethod !== "claude.ai") return yield* failure(NOT_SIGNED_IN);
       });
 
-      const call = Effect.fn("claude")(function* (model: string, prompt: string) {
+      const call = Effect.fn("claude")(function* (model: string, { system, prompt }: Prompt) {
         yield* checkLogin;
-        const output = yield* claude([...CALL_ARGS, `--model=${model}`], prompt);
+        const args = [...CALL_ARGS, `--system-prompt=${system}`, `--model=${model}`];
+        const output = yield* claude(args, prompt);
         const reply = yield* decodeOutput(CallResult, output);
         if (reply.is_error) {
           return yield* failure(reply.result, (reply.api_error_status ?? 0) >= 500);
@@ -96,7 +101,7 @@ export function layerClaude({ executable = "claude" }: ClaudeOptions = {}): Laye
       });
 
       return ModelProvider.of({
-        complete: ({ models: [model], prompt }) =>
+        complete: ({ models: [model], ...prompt }) =>
           call(model, prompt).pipe(
             Effect.timeout(CALL_TIMEOUT),
             Effect.catchTags({
