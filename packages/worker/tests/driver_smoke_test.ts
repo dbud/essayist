@@ -124,6 +124,19 @@ test("a stream sends the progress and stays open while the run runs", async () =
   await reader.cancel();
 });
 
+test("an open stream gets the done frame when its run settles", async () => {
+  const { wsId, run } = await startRun("live-smoke.md");
+
+  const driver = env.RUN_DRIVER.getByName(run.id);
+  const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
+  expect(await readFrames(reader, 1)).toContain("event: progress");
+
+  await driver.wake({ runId: run.id, wsId });
+  const rest = await readRest(reader);
+  expect(rest).toContain("event: done");
+  expect(rest).toContain('"status":"completed"');
+});
+
 test("a stream ends with a done frame once the run settles", async () => {
   const { wsId, run } = await startRun("settle-smoke.md");
   await inWorkspace(
@@ -216,4 +229,14 @@ async function readFrames(
     counts -= text.split("event: ").length - 1;
   }
   return seen.join("");
+}
+
+/** The text of the stream from where `reader` is, up to the end. */
+async function readRest(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    text += decoder.decode(read.value);
+  }
+  return text;
 }

@@ -3,200 +3,122 @@ import {
   loadProgressFeed,
   ReviewRun,
   ReviewRuns,
-  type TraceEvents,
   WorkspaceId,
   type ProgressFeed,
   type ReviewObserver,
   type RunRef,
-  type TraceEvent,
 } from "@essayist/core";
-import { Effect, Fiber, Option, Queue, Schema, Semaphore } from "effect";
+import { Cause, Effect, Option, Schema, Semaphore, Stream, SubscriptionRef } from "effect";
 
 import type { WorkerRuntime } from "#/runtime.ts";
 
 const KEEPALIVE_MS = 15_000;
 const KEEPALIVE_TICKS = 120;
 
-const frameEncoder = new TextEncoder();
-
-/** Put in the queue of a stream to end it. Must not reach the browser. */
-const CLOSE_FRAME = "\u0000";
-
-interface Sink {
-  readonly queue: Queue.Queue<string>;
-  readonly drainFiber: Fiber.Fiber<void>;
-  readonly pingFiber: Fiber.Fiber<void>;
+interface RunState {
+  readonly feed: ProgressFeed;
+  readonly settled: Option.Option<ReviewRun>;
 }
 
 export class StreamHub {
-  #mutex = Semaphore.makeUnsafe(1);
-  #sinks = new Map<number, Sink>();
-  #nextSinkId = 1;
-  #feed: ProgressFeed | undefined;
+  #loading = Semaphore.makeUnsafe(1);
+  #state: SubscriptionRef.SubscriptionRef<RunState> | undefined;
 
   constructor(private readonly rt: WorkerRuntime) {}
 
   /**
-   * Opens a stream of the run: the current progress, then live frames until the run settles, the
-   * time limit is reached, or the client goes away.
+   * Opens a stream of the run: its progress, then the progress again whenever it changes, until the
+   * run settles, the time limit is reached, or the client goes away.
    */
-  async stream(ref: RunRef): Promise<ReadableStream<Uint8Array>> {
-    const sinkId = this.#nextSinkId++;
-    return new ReadableStream<Uint8Array>({
-      start: (controller) =>
-        this.rt.runPromise(
-          this.#attach(sinkId, controller, ref).pipe(
-            Effect.withErrorReporting,
-            Effect.catchCause((cause) =>
-              Effect.andThen(
-                Effect.logError("attaching a review stream failed", cause),
-                this.#endSink(sinkId),
-              ),
-            ),
-            Effect.annotateLogs({ ...ref }),
-          ),
-        ),
-      cancel: () => this.rt.runPromise(this.#cancelSink(sinkId)),
-    });
+  stream(ref: RunRef): Promise<ReadableStream<Uint8Array>> {
+    const frames = Stream.unwrap(
+      this.#stateOf(ref).pipe(
+        Effect.withErrorReporting,
+        Effect.map(Option.match({ onNone: () => Stream.empty, onSome: framesOf })),
+      ),
+    ).pipe(
+      Stream.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Stream.empty
+          : Stream.fromEffectDrain(Effect.logError("attaching a review stream failed", cause)),
+      ),
+      Stream.encodeText,
+    );
+    return this.rt.runPromise(
+      Stream.toReadableStreamEffect(frames).pipe(Effect.annotateLogs({ ...ref })),
+    );
   }
 
   /** Sends the events of a drive to the open streams, and ends them when the run settles. */
   observer(): ReviewObserver {
     return {
-      onTrace: (event) => this.#onTrace(event),
-      onSettled: (run) =>
-        Effect.gen({ self: this }, function* () {
-          yield* this.#publish(this.#doneFrame(run));
-          yield* this.#closeSinks();
-        }),
+      onTrace: (event) =>
+        this.#update((state) => ({ ...state, feed: feedTraceEvent(state.feed, event) })),
+      onSettled: (run) => this.#update((state) => ({ ...state, settled: Option.some(run) })),
     };
   }
 
-  #progressFrame({ progress }: ProgressFeed): string {
-    return `event: progress\ndata: ${JSON.stringify(progress)}\n\n`;
-  }
-
-  #doneFrame(run: ReviewRun): string {
-    const encoded = Schema.encodeSync(ReviewRun.json)(run);
-    return `event: done\ndata: ${JSON.stringify(encoded)}\n\n`;
-  }
-
-  /** Under the mutex, so a new stream gets its first progress frame before any live frame. */
-  #publish(frame: string): Effect.Effect<void> {
-    return this.#mutex.withPermits(1)(this.#offerAll(frame));
-  }
-
-  /** Sends a progress frame when the event changes the progress. */
-  #onTrace(event: TraceEvent): Effect.Effect<void> {
-    return this.#mutex.withPermits(1)(
-      Effect.gen({ self: this }, function* () {
-        if (this.#feed === undefined) return;
-        const next = feedTraceEvent(this.#feed, event);
-        if (next.progress !== this.#feed.progress) {
-          yield* this.#offerAll(this.#progressFrame(next));
-        }
-        this.#feed = next;
-      }),
+  /**
+   * Waits while the first stream reads the stored trace, so that an event stored during the read
+   * still reaches the state. Before any stream opens, nobody listens, and the update is dropped.
+   */
+  #update(f: (state: RunState) => RunState): Effect.Effect<void> {
+    return this.#loading.withPermits(1)(
+      Effect.suspend(() =>
+        this.#state === undefined ? Effect.void : SubscriptionRef.update(this.#state, f),
+      ),
     );
   }
 
-  /** Callers hold the mutex. */
-  #offerAll(frame: string): Effect.Effect<void> {
-    return Effect.forEach(this.#sinks.values(), (sink) => Queue.offer(sink.queue, frame), {
-      discard: true,
-    });
-  }
-
-  /** Holds the mutex, so no live frame comes before the first progress frame. */
-  #attach(
-    sinkId: number,
-    controller: ReadableStreamDefaultController<Uint8Array>,
-    { wsId, runId }: RunRef,
-  ): Effect.Effect<void, never, TraceEvents | ReviewRuns> {
-    return this.#mutex.withPermits(1)(
+  /** The state of the run, read from storage by the first stream. None when there is no run. */
+  #stateOf({ wsId, runId }: RunRef) {
+    return this.#loading.withPermits(1)(
       Effect.gen({ self: this }, function* () {
-        const queue = yield* Queue.unbounded<string>();
-        // Forked on the runtime's root scope, so the fibers outlive this program.
-        const drainFiber = this.rt.runFork(this.#drain(queue, controller));
-        const pingFiber = this.rt.runFork(this.#keepalive(queue));
-        const sink: Sink = { queue, drainFiber, pingFiber };
-        this.#sinks.set(sinkId, sink);
-
+        if (this.#state !== undefined) return Option.some(this.#state);
         const runs = yield* ReviewRuns;
         const stored = yield* Effect.all([
           runs.getRun(runId),
-          this.#feed === undefined ? loadProgressFeed({ id: runId }) : Effect.succeed(this.#feed),
+          loadProgressFeed({ id: runId }),
         ]).pipe(
           Effect.map(Option.some),
-          Effect.catchTag("ReviewRunMissingError", () => Effect.succeed(Option.none())),
+          Effect.catchTag("ReviewRunMissingError", () => Effect.succeedNone),
         );
-        if (Option.isNone(stored)) {
-          yield* Queue.offer(sink.queue, CLOSE_FRAME);
-          return;
-        }
-
+        if (Option.isNone(stored)) return Option.none();
         const [run, feed] = stored.value;
-        this.#feed = feed;
-        yield* Queue.offer(sink.queue, this.#progressFrame(feed));
-        if (run.status !== "running") {
-          yield* Queue.offer(sink.queue, this.#doneFrame(run));
-          yield* Queue.offer(sink.queue, CLOSE_FRAME);
-        }
+        const settled = run.status === "running" ? Option.none() : Option.some(run);
+        this.#state = yield* SubscriptionRef.make<RunState>({ feed, settled });
+        return Option.some(this.#state);
       }).pipe(Effect.provideService(WorkspaceId, { wsId })),
     );
   }
+}
 
-  /** Ends all streams. Called after the done frame, which is then their last. */
-  #closeSinks(): Effect.Effect<void> {
-    return this.#mutex.withPermits(1)(
-      Effect.gen({ self: this }, function* () {
-        for (const sinkId of this.#sinks.keys()) yield* this.#endSink(sinkId);
+/** A frame for each change of the progress, the done frame last, and pings until the time limit. */
+function framesOf(state: SubscriptionRef.SubscriptionRef<RunState>): Stream.Stream<string> {
+  const changes = SubscriptionRef.changes(state).pipe(
+    Stream.changesWith((a, b) => a.feed.progress === b.feed.progress && a.settled === b.settled),
+    Stream.takeUntil(({ settled }) => Option.isSome(settled)),
+    Stream.map(({ feed, settled }) =>
+      Option.match(settled, {
+        onNone: () => progressFrame(feed),
+        onSome: (run) => progressFrame(feed) + doneFrame(run),
       }),
-    );
-  }
+    ),
+  );
+  // Stream.tick emits at once, so the first tick is not a ping
+  const pings = Stream.tick(KEEPALIVE_MS).pipe(
+    Stream.drop(1),
+    Stream.take(KEEPALIVE_TICKS),
+    Stream.as(": ping\n\n"),
+  );
+  return Stream.merge(changes, pings, { haltStrategy: "either" });
+}
 
-  /** Ends a stream after the frames already in its queue. */
-  #endSink(sinkId: number): Effect.Effect<void> {
-    return Effect.gen({ self: this }, function* () {
-      const sink = this.#sinks.get(sinkId);
-      if (sink === undefined) return;
-      this.#sinks.delete(sinkId);
-      yield* Fiber.interrupt(sink.pingFiber);
-      yield* Queue.offer(sink.queue, CLOSE_FRAME);
-    });
-  }
+function progressFrame({ progress }: ProgressFeed): string {
+  return `event: progress\ndata: ${JSON.stringify(progress)}\n\n`;
+}
 
-  #cancelSink(sinkId: number): Effect.Effect<void> {
-    return Effect.gen({ self: this }, function* () {
-      const sink = this.#sinks.get(sinkId);
-      if (sink === undefined) return;
-      this.#sinks.delete(sinkId);
-      yield* Fiber.interrupt(sink.pingFiber);
-      yield* Fiber.interrupt(sink.drainFiber);
-    });
-  }
-
-  /** Pings until the time limit, and then ends the stream. The browser connects again by itself. */
-  #keepalive(queue: Queue.Queue<string>): Effect.Effect<void> {
-    return Effect.gen(function* () {
-      for (let tick = 0; tick < KEEPALIVE_TICKS; tick++) {
-        yield* Effect.sleep(KEEPALIVE_MS);
-        yield* Queue.offer(queue, ": ping\n\n");
-      }
-      yield* Queue.offer(queue, CLOSE_FRAME);
-    });
-  }
-
-  #drain(queue: Queue.Queue<string>, controller: ReadableStreamDefaultController<Uint8Array>) {
-    return Effect.gen(function* () {
-      while (true) {
-        const frame = yield* Queue.take(queue);
-        if (frame === CLOSE_FRAME) {
-          controller.close();
-          return;
-        }
-        controller.enqueue(frameEncoder.encode(frame));
-      }
-    });
-  }
+function doneFrame(run: ReviewRun): string {
+  const encoded = Schema.encodeSync(ReviewRun.json)(run);
+  return `event: done\ndata: ${JSON.stringify(encoded)}\n\n`;
 }
