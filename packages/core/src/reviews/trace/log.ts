@@ -6,8 +6,9 @@ import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
 import type { TraceEvent } from "./types.ts";
 
 /**
- * Log a trace event. Failures and model calls are logged at info, since a prod run without a trace
- * is the only record of them. Event content is logged in full at debug.
+ * Logs a trace event. Failures and model calls are logged at info, since a prod run without a trace
+ * is the only record of them. Text from the essay or the model is logged at debug only: Sentry
+ * attaches the recent log lines to an error, and prod logs at info.
  */
 export function logTraceEvent(event: TraceEvent): Effect.Effect<void> {
   switch (event.type) {
@@ -72,8 +73,9 @@ function logCustom(nodeId: string, event: ReviewNodeEvent): Effect.Effect<void> 
       });
     case "repair":
       return Effect.gen(function* () {
-        yield* Effect.logInfo("repair", { node: nodeId, error: event.error });
-        yield* Effect.logDebug("repair", { node: nodeId, raw: event.raw });
+        // the error can quote the reply, and so the essay
+        yield* Effect.logInfo("repair", { node: nodeId });
+        yield* Effect.logDebug("repair", { node: nodeId, error: event.error, raw: event.raw });
       });
     case "retry":
       return Effect.logInfo("retry", {
