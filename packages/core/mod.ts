@@ -10,6 +10,7 @@ export { type CoreServices, layerCoreD1, layerD1 } from "#/d1/layer.ts";
 export { dropTables } from "#/d1/drop.ts";
 export { demoFiles, seedDemoFiles } from "#/demo.ts";
 export { asMessage } from "#/errors.ts";
+export { Brief } from "#/files/brief.ts";
 export { layerFilesD1 } from "#/files/files_d1.ts";
 export { Files } from "#/files/service.ts";
 export {

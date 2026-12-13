@@ -175,7 +175,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const files = yield* Files;
       const { file, version: first } = yield* files.createAt("essay.md", "one");
-      yield* files.writeDraft(file.id, first.id, "one, edited");
+      yield* files.writeDraftContent(file.id, first.id, "one, edited");
 
       const unchanged = yield* files.writeAt("essay.md", "one");
       assertEquals(unchanged, { file, version: first, created: false });
@@ -224,7 +224,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const { file, version } = yield* files.createAt("essay.md", "small");
       assertInstanceOf(yield* failure(files.writeAt("essay.md", big)), FileTooLargeError);
       assertInstanceOf(
-        yield* failure(files.writeDraft(file.id, version.id, big)),
+        yield* failure(files.writeDraftContent(file.id, version.id, big)),
         FileTooLargeError,
       );
     }),
@@ -236,7 +236,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const { file, version } = yield* files.createAt("essay.md", "one");
       assertEquals(yield* files.promoteDraft(file.id), { version, promoted: false });
 
-      yield* files.writeDraft(file.id, version.id, "one, edited");
+      yield* files.writeDraftContent(file.id, version.id, "one, edited");
       const draft = yield* files.readDraft(file.id);
       assertEquals(
         Option.map(draft, (d) => d.content),
@@ -255,7 +255,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const files = yield* Files;
       const { file, version } = yield* files.createAt("essay.md", "one");
-      yield* files.writeDraft(file.id, version.id, "draft");
+      yield* files.writeDraftContent(file.id, version.id, "draft");
       yield* files.writeAt("essay.md", "two");
       assertEquals(yield* files.readDraft(file.id), Option.none());
     }),
@@ -265,12 +265,69 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const files = yield* Files;
       const { file, version } = yield* files.createAt("essay.md", "one");
-      yield* files.writeDraft(file.id, version.id, "one, edited");
-      yield* files.writeDraft(file.id, version.id, "one");
+      yield* files.writeDraftContent(file.id, version.id, "one, edited");
+      yield* files.writeDraftContent(file.id, version.id, "one");
 
       assertEquals(yield* files.promoteDraft(file.id), { version, promoted: false });
       assertEquals(yield* files.readDraft(file.id), Option.none());
       assertEquals((yield* files.versions(file.id)).length, 1);
+    }),
+  );
+
+  it.effect("Files -- a draft starts as a copy of the latest version, edit by edit", () =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const brief = { genre: "op-ed" };
+      const essay = yield* files.writeAt("essay.md", "one", brief);
+      const notes = yield* files.writeAt("notes.md", "two", brief);
+
+      const contentFirst = yield* files.writeDraftContent(
+        essay.file.id,
+        essay.version.id,
+        "edited",
+      );
+      assertEquals(contentFirst.brief, brief);
+      const briefFirst = yield* files.writeDraftBrief(notes.file.id, notes.version.id, {
+        genre: "op-ed",
+        wants: "the ending",
+      });
+      assertEquals(briefFirst.content, "two");
+
+      const both = yield* files.writeDraftContent(notes.file.id, notes.version.id, "two, edited");
+      assertEquals(
+        [both.content, both.brief],
+        ["two, edited", { genre: "op-ed", wants: "the ending" }],
+      );
+    }),
+  );
+
+  it.effect("Files -- a new brief on the same text is a new version", () =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const { file, version } = yield* files.createAt("essay.md", "one");
+      assertEquals((yield* files.read(file.id)).brief, {});
+
+      yield* files.writeDraftBrief(file.id, version.id, { stage: "rough draft" });
+      const promoted = yield* files.promoteDraft(file.id);
+      assertEquals(promoted.promoted, true);
+      const latest = yield* files.read(file.id);
+      assertEquals([latest.content, latest.brief], ["one", { stage: "rough draft" }]);
+    }),
+  );
+
+  it.effect("Files -- a save keeps the brief of the latest version unless given one", () =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      yield* files.writeAt("essay.md", "one", { audience: "students" });
+      yield* files.writeAt("essay.md", "two");
+      assertEquals((yield* files.read((yield* files.fileAt("essay.md")).id)).brief, {
+        audience: "students",
+      });
+
+      const unchanged = yield* files.writeAt("essay.md", "two", { audience: "students" });
+      assertEquals(unchanged.version.seq, 2);
+      const changed = yield* files.writeAt("essay.md", "two", { audience: "teachers" });
+      assertEquals(changed.version.seq, 3);
     }),
   );
 
@@ -292,7 +349,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const files = yield* Files;
       const { file, version } = yield* files.createAt("essay.md", "one");
-      yield* files.writeDraft(file.id, version.id, "draft on one");
+      yield* files.writeDraftContent(file.id, version.id, "draft on one");
       const { version: saved } = yield* files.writeAt("essay.md", "two, from another tab");
       const promoted = yield* files.promoteDraft(file.id);
       assertEquals(promoted, { version: saved, promoted: false });
@@ -304,7 +361,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const files = yield* Files;
       const first = yield* files.writeAt("essay.md", "one");
-      yield* files.writeDraft(first.file.id, first.version.id, "a draft");
+      yield* files.writeDraftContent(first.file.id, first.version.id, "a draft");
       const second = yield* files.writeAt("essay.md", "two");
       assertEquals([first.created, second.created], [true, false]);
       assertEquals(second.file.id, first.file.id);
@@ -333,7 +390,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const files = yield* Files;
       const { file, version } = yield* files.createAt("essay.md", "one");
-      yield* files.writeDraft(file.id, version.id, "two");
+      yield* files.writeDraftContent(file.id, version.id, "two");
       const promoted = yield* files.promoteDraft(file.id);
       assertEquals(promoted.promoted, true);
       assertEquals(yield* files.readDraft(file.id), Option.none());
@@ -346,11 +403,11 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const { file, version: first } = yield* files.createAt("essay.md", "one");
       const { version: second } = yield* files.writeAt("essay.md", "two, from another tab");
       assertInstanceOf(
-        yield* failure(files.writeDraft(file.id, first.id, "edited from one")),
+        yield* failure(files.writeDraftContent(file.id, first.id, "edited from one")),
         DraftStaleError,
       );
       assertEquals(yield* files.readDraft(file.id), Option.none());
-      const saved = yield* files.writeDraft(file.id, second.id, "edited from two");
+      const saved = yield* files.writeDraftContent(file.id, second.id, "edited from two");
       assertEquals(saved.content, "edited from two");
     }),
   );
@@ -358,10 +415,13 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
   it.effect("Files -- a draft of a missing file is refused as missing", () =>
     Effect.gen(function* () {
       const files = yield* Files;
-      assertInstanceOf(yield* failure(files.writeDraft("nope", "nope", "x")), FileMissingError);
+      assertInstanceOf(
+        yield* failure(files.writeDraftContent("nope", "nope", "x")),
+        FileMissingError,
+      );
       const { file, version } = yield* files.createAt("essay.md", "one");
       assertInstanceOf(
-        yield* inOtherWorkspace(failure(files.writeDraft(file.id, version.id, "x"))),
+        yield* inOtherWorkspace(failure(files.writeDraftContent(file.id, version.id, "x"))),
         FileMissingError,
       );
     }),

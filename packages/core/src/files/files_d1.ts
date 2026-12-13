@@ -6,13 +6,14 @@
  */
 
 import * as D1Client from "@effect/sql-d1/D1Client";
-import { DateTime, Effect, Layer, Option, Schema } from "effect";
+import { DateTime, Effect, Layer, Option, Schema, Struct } from "effect";
 import { SqlSchema, type Statement } from "effect/sql";
 
 import { required } from "#/d1/required.ts";
 import { Ids } from "#/idsRef.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
+import type { Brief } from "./brief.ts";
 import { Files } from "./service.ts";
 import {
   DraftStaleError,
@@ -115,21 +116,41 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       client`(SELECT id FROM file_versions WHERE fileId = ${fileId} ORDER BY seq DESC LIMIT 1)`;
 
     // runs on every autosave, so the checks are part of the statement: a file of the workspace that
-    // is not deleted, and a base that is still the latest version
-    const upsertDraft = SqlSchema.findOne({
+    // is not deleted, and a base that is still the latest version. A new draft copies the base.
+    const draftBaseOf = (wsId: string, fileId: string, baseVersionId: string) =>
+      client`FROM file_versions
+        WHERE id = ${baseVersionId} AND fileId = ${fileId}
+          AND EXISTS (SELECT 1 FROM files WHERE ${existingById(wsId, fileId)})
+          AND ${latestVersionIdOf(fileId)} = ${baseVersionId}`;
+
+    const upsertDraftContent = SqlSchema.findOne({
       Request: Schema.Struct({
         wsId: Schema.String,
         baseVersionId: Schema.String,
-        ...FileDraft.fields,
+        ...Struct.pick(FileDraft.fields, ["fileId", "content", "updatedAt"]),
       }),
       Result: FileDraft,
       execute: ({ wsId, fileId, baseVersionId, content, updatedAt }) =>
-        client`INSERT INTO file_drafts (fileId, content, updatedAt)
-        SELECT ${fileId}, ${content}, ${updatedAt}
-        WHERE EXISTS (SELECT 1 FROM files WHERE ${existingById(wsId, fileId)})
-          AND ${latestVersionIdOf(fileId)} = ${baseVersionId}
+        client`INSERT INTO file_drafts (fileId, content, brief, updatedAt)
+        SELECT fileId, ${content}, brief, ${updatedAt} ${draftBaseOf(wsId, fileId, baseVersionId)}
         ON CONFLICT (fileId) DO UPDATE SET
           content = excluded.content,
+          updatedAt = excluded.updatedAt
+        RETURNING *`,
+    });
+
+    const upsertDraftBrief = SqlSchema.findOne({
+      Request: Schema.Struct({
+        wsId: Schema.String,
+        baseVersionId: Schema.String,
+        ...Struct.pick(FileDraft.fields, ["fileId", "brief", "updatedAt"]),
+      }),
+      Result: FileDraft,
+      execute: ({ wsId, fileId, baseVersionId, brief, updatedAt }) =>
+        client`INSERT INTO file_drafts (fileId, content, brief, updatedAt)
+        SELECT fileId, content, ${brief}, ${updatedAt} ${draftBaseOf(wsId, fileId, baseVersionId)}
+        ON CONFLICT (fileId) DO UPDATE SET
+          brief = excluded.brief,
           updatedAt = excluded.updatedAt
         RETURNING *`,
     });
@@ -144,9 +165,14 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
     const nextSeqOf = (fileId: string | Statement.Fragment) =>
       client`COALESCE((SELECT max(seq) FROM file_versions WHERE fileId = ${fileId}), 0) + 1`;
 
-    /** The content of the latest version; `fileId` as in `nextSeqOf`. */
-    const latestContentOf = (fileId: string | Statement.Fragment) =>
-      client`(SELECT content FROM file_versions WHERE fileId = ${fileId} ORDER BY seq DESC LIMIT 1)`;
+    /** The content and brief of the latest version, as a row value; `fileId` as in `nextSeqOf`. */
+    const latestDocumentOf = (fileId: string | Statement.Fragment) =>
+      client`(SELECT content, brief FROM file_versions
+        WHERE fileId = ${fileId} ORDER BY seq DESC LIMIT 1)`;
+
+    /** The brief of the latest version; `fileId` as in `nextSeqOf`. */
+    const latestBriefOf = (fileId: string | Statement.Fragment) =>
+      client`(SELECT brief FROM file_versions WHERE fileId = ${fileId} ORDER BY seq DESC LIMIT 1)`;
 
     // a deleted file keeps its rows, so every operation by id checks the file first
     const fileById = Effect.fn("Files.file")(function* (fileId: string) {
@@ -222,6 +248,7 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
         seq: 1,
         createdAt: file.createdAt,
         content,
+        brief: {},
       });
       const fileRow = yield* Effect.orDie(Schema.encodeEffect(File)(file));
       const versionRow = yield* Effect.orDie(Schema.encodeEffect(FileSnapshot)(snapshot));
@@ -236,9 +263,16 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       return { file, version: new FileVersion(snapshot) };
     });
 
-    const writeAt = Effect.fn("Files.writeAt")(function* (path: string, content: string) {
+    const writeAt = Effect.fn("Files.writeAt")(function* (
+      path: string,
+      content: string,
+      brief?: Brief,
+    ) {
       yield* checkPath(path);
       yield* checkSize(content);
+      const briefJson = yield* Effect.orDie(
+        Schema.encodeEffect(Schema.NullOr(FileSnapshot.fields.brief))(brief ?? null),
+      );
       const { wsId } = yield* WorkspaceId;
       const ids = yield* Ids;
       const candidate = yield* newFile(path);
@@ -248,14 +282,17 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       // only when no file holds the path, and the version goes to whichever file does. The version
       // is read in the same batch, before any later write.
       const target = client`SELECT id FROM files WHERE ${existingAtPath(wsId, path)}`;
+      // the given brief, else that of the latest version; a new file starts with an empty one
+      const newBrief = client`COALESCE(${briefJson}, ${latestBriefOf(client`files.id`)}, '{}')`;
       const rows = yield* Effect.orDie(
         client.batch([
           client`INSERT INTO files ${client.insert([fileRow])}
             ON CONFLICT (wsId, path) WHERE deletedAt IS NULL DO NOTHING`,
-          client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
-            SELECT ${versionId}, id, ${nextSeqOf(client`files.id`)}, ${fileRow.createdAt}, ${content}
+          client`INSERT INTO file_versions (id, fileId, seq, createdAt, content, brief)
+            SELECT ${versionId}, id, ${nextSeqOf(client`files.id`)}, ${fileRow.createdAt},
+              ${content}, ${newBrief}
             FROM files WHERE ${existingAtPath(wsId, path)}
-              AND ${content} IS NOT ${latestContentOf(client`files.id`)}`,
+              AND (${content}, ${newBrief}) IS NOT ${latestDocumentOf(client`files.id`)}`,
           client`DELETE FROM file_drafts WHERE fileId = (${target})`,
           client`SELECT id, fileId, seq, createdAt FROM file_versions
             WHERE fileId = (${target}) ORDER BY seq DESC LIMIT 1`,
@@ -283,15 +320,14 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       return yield* Effect.orDie(findVersions({ fileId }));
     });
 
-    const writeDraft = Effect.fn("Files.writeDraft")(function* (
+    /** Turn a draft upsert that saved nothing into the error of the missing file or stale base. */
+    const savedDraft = (
+      upsert: ReturnType<typeof upsertDraftContent>,
       fileId: string,
       baseVersionId: string,
-      content: string,
-    ) {
-      yield* checkSize(content);
-      const { wsId } = yield* WorkspaceId;
-      return yield* Effect.catchTags(
-        upsertDraft({ wsId, fileId, baseVersionId, content, updatedAt: yield* DateTime.now }),
+    ) =>
+      Effect.catchTags(
+        upsert,
         {
           // nothing saved: the file is missing, or a newer version was saved
           NoSuchElementError: () =>
@@ -301,6 +337,34 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
             ),
         },
         Effect.die,
+      );
+
+    const writeDraftContent = Effect.fn("Files.writeDraftContent")(function* (
+      fileId: string,
+      baseVersionId: string,
+      content: string,
+    ) {
+      yield* checkSize(content);
+      const { wsId } = yield* WorkspaceId;
+      const updatedAt = yield* DateTime.now;
+      return yield* savedDraft(
+        upsertDraftContent({ wsId, fileId, baseVersionId, content, updatedAt }),
+        fileId,
+        baseVersionId,
+      );
+    });
+
+    const writeDraftBrief = Effect.fn("Files.writeDraftBrief")(function* (
+      fileId: string,
+      baseVersionId: string,
+      brief: Brief,
+    ) {
+      const { wsId } = yield* WorkspaceId;
+      const updatedAt = yield* DateTime.now;
+      return yield* savedDraft(
+        upsertDraftBrief({ wsId, fileId, baseVersionId, brief, updatedAt }),
+        fileId,
+        baseVersionId,
       );
     });
 
@@ -317,10 +381,10 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       // a single batch, so the draft never outlives its promotion
       yield* Effect.orDie(
         client.batch([
-          client`INSERT INTO file_versions (id, fileId, seq, createdAt, content)
-            SELECT ${versionId}, fileId, ${nextSeqOf(fileId)}, ${createdAt}, content
+          client`INSERT INTO file_versions (id, fileId, seq, createdAt, content, brief)
+            SELECT ${versionId}, fileId, ${nextSeqOf(fileId)}, ${createdAt}, content, brief
             FROM file_drafts WHERE fileId = ${fileId}
-              AND content IS NOT ${latestContentOf(fileId)}`,
+              AND (content, brief) IS NOT ${latestDocumentOf(fileId)}`,
           client`DELETE FROM file_drafts WHERE fileId = ${fileId}`,
         ]),
       );
@@ -361,7 +425,8 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       writeAt,
       read,
       versions,
-      writeDraft,
+      writeDraftContent,
+      writeDraftBrief,
       readDraft,
       promoteDraft,
       remove,

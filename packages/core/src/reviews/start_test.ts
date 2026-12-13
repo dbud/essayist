@@ -42,7 +42,7 @@ const activatePass = (document: string) =>
 const draftedFile = Effect.gen(function* () {
   const files = yield* Files;
   const { file, version } = yield* Effect.orDie(files.createAt("essay.md", "first"));
-  yield* Effect.orDie(files.writeDraft(file.id, version.id, "second"));
+  yield* Effect.orDie(files.writeDraftContent(file.id, version.id, "second"));
   return file;
 });
 

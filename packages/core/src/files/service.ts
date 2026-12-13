@@ -8,6 +8,7 @@ import { Context, type Effect, type Option } from "effect";
 
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
+import type { Brief } from "./brief.ts";
 import type {
   DraftStaleError,
   File,
@@ -36,12 +37,14 @@ export interface Interface {
     WorkspaceId
   >;
   /**
-   * Save the content at a path as the latest version, creating the file when there is none. Content
-   * equal to the latest version adds no version. The draft of the file is deleted.
+   * Save the content at a path as the latest version, creating the file when there is none. Without
+   * a brief, the version keeps the brief of the latest version. Content and brief equal to the
+   * latest version add no version. The draft of the file is deleted.
    */
   writeAt(
     path: string,
     content: string,
+    brief?: Brief,
   ): Effect.Effect<
     { file: File; version: FileVersion; created: boolean },
     FilePathError | FileTooLargeError,
@@ -57,16 +60,25 @@ export interface Interface {
   versions(
     fileId: string,
   ): Effect.Effect<ReadonlyArray<FileVersion>, FileMissingError, WorkspaceId>;
-  /** Save the draft, edited from `baseVersionId`; refused when that is no longer the latest. */
-  writeDraft(
+  /**
+   * Save `content` to the draft of a file opened at `baseVersionId`; refused when that is no longer
+   * the latest version. A new draft takes the brief of that version.
+   */
+  writeDraftContent(
     fileId: string,
     baseVersionId: string,
     content: string,
   ): Effect.Effect<FileDraft, FileMissingError | FileTooLargeError | DraftStaleError, WorkspaceId>;
+  /** Save `brief` to the draft of a file, as `writeDraftContent` saves content. */
+  writeDraftBrief(
+    fileId: string,
+    baseVersionId: string,
+    brief: Brief,
+  ): Effect.Effect<FileDraft, FileMissingError | DraftStaleError, WorkspaceId>;
   readDraft(fileId: string): Effect.Effect<Option.Option<FileDraft>, FileMissingError, WorkspaceId>;
   /**
-   * Save the draft as a new version and clear it. Without a draft, or with a draft equal to the
-   * latest version, no version is added and the latest is returned.
+   * Save the draft as a new version and clear it. Without a draft, or with a draft whose content
+   * and brief equal the latest version, no version is added and the latest is returned.
    */
   promoteDraft(
     fileId: string,

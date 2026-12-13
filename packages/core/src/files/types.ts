@@ -1,6 +1,8 @@
 import { ErrorReporter, Schema } from "effect";
 import { Model } from "effect/schema";
 
+import { Brief } from "./brief.ts";
+
 /** The document size cap, in UTF-8 bytes; the tables enforce it too. */
 export const MAX_DOCUMENT_BYTES = 1_000_000;
 
@@ -25,12 +27,14 @@ export class FileVersion extends Model.Class<FileVersion>("FileVersion")({
 export class FileSnapshot extends Model.Class<FileSnapshot>("FileSnapshot")({
   ...Model.fields(FileVersion),
   content: Schema.String,
+  brief: Model.JsonFromString(Brief),
 }) {}
 
-/** The unsaved edits of a file, on top of its latest version. */
+/** The unsaved edits of a file: a copy of its latest version, with the edits applied. */
 export class FileDraft extends Model.Class<FileDraft>("FileDraft")({
   fileId: Schema.String,
   content: Schema.String,
+  brief: Model.JsonFromString(Brief),
   updatedAt: Schema.DateTimeUtcFromString,
 }) {}
 

@@ -178,7 +178,7 @@ export const workspaceHandlers = HttpApiBuilder.group(
           const { user } = yield* UserSession;
           const { wsId, fileId, baseVersionId, content } = req.payload;
           yield* requireAccess(wsId, user.id);
-          return yield* files.writeDraft(fileId, baseVersionId, content);
+          return yield* files.writeDraftContent(fileId, baseVersionId, content);
         }).pipe(
           Effect.provideService(WorkspaceId, { wsId: req.payload.wsId }),
           Effect.catchTags({

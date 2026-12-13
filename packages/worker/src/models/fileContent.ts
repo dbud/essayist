@@ -68,7 +68,7 @@ export const FileContentModel = createModel(
         if (content === "") return;
         await runSave(async () => {
           const created = await tree.create(fileId, content, options);
-          version.value = { ...created.version, content };
+          version.value = { ...created.version, content, brief: {} };
         });
         return;
       }
@@ -98,7 +98,9 @@ export const FileContentModel = createModel(
           wsId,
           fileId,
         });
-        version.value = { ...res, content: markdown.value };
+        // the version copies the draft just saved, or the version it was edited from
+        const brief = draft.value?.brief ?? version.value?.brief ?? {};
+        version.value = { ...res, content: markdown.value, brief };
         draft.value = null;
         return true;
       });
