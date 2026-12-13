@@ -5,24 +5,28 @@ import { ConfigMissingError } from "#/config/types.ts";
 import { Files } from "#/files/service.ts";
 import { type CheckedPass, readPass } from "#/reviews/pass/check.ts";
 import { compilePass } from "#/reviews/pass/compile.ts";
+import type { RunInputValues } from "#/reviews/pass/document.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { RunDrivers } from "./drivers.ts";
 import { ReviewRunActiveError, ReviewRuns } from "./service.ts";
 
-/** Creates a run of a pass on a version of a file, and wakes its driver. */
+/** Creates a run of a pass on a version of a file, with values for its inputs, and wakes its
+ * driver. */
 export const startRun = Effect.fn("startRun")(function* ({
   pass,
+  inputs,
   ...target
 }: {
   readonly fileId: string;
   readonly versionId: string;
   readonly reviewPassId: string;
   readonly pass: CheckedPass;
+  readonly inputs?: RunInputValues;
 }) {
   const { wsId } = yield* WorkspaceId;
   const run = yield* ReviewRuns.use((runs) =>
-    runs.createRun({ ...target, compiled: compilePass(pass) }),
+    runs.createRun({ ...target, compiled: compilePass(pass, inputs) }),
   );
   yield* RunDrivers.use((drivers) => drivers.wake({ runId: run.id, wsId }));
   return run;

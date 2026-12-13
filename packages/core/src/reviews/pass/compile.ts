@@ -1,3 +1,5 @@
+import { Record } from "effect";
+
 import type { ForwardConfig } from "#/flow/forward.ts";
 import type { FlowNode } from "#/flow/graph.ts";
 import { upstreamNodes } from "#/reviews/bindings.ts";
@@ -5,22 +7,25 @@ import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 import type { CompiledPass } from "#/reviews/types.ts";
 
 import type { CheckedPass, CheckedStep } from "./check.ts";
-import { extraFields, type PassDocument, RUN_INPUTS } from "./document.ts";
+import { extraFields, type PassDocument, RUN_INPUTS, type RunInputValues } from "./document.ts";
 
 /**
  * The last node of every step has the id of the step, so a reference to a step depends on it. A run
- * input gets a node only when a step refers to it.
+ * input gets a node only when a step refers to it, with its value from `inputs` as the config.
  */
-export function compilePass({ document, steps }: CheckedPass): CompiledPass {
+export function compilePass(
+  { document, steps }: CheckedPass,
+  inputs: RunInputValues = {},
+): CompiledPass {
   const referenced = new Set(
     steps.flatMap(({ bindings, repair }) => [
       ...upstreamNodes(bindings),
       ...upstreamNodes(repair?.bindings ?? {}),
     ]),
   );
-  const nodes: FlowNode[] = Object.entries(RUN_INPUTS)
+  const nodes: FlowNode[] = Record.toEntries(RUN_INPUTS)
     .filter(([id]) => referenced.has(id))
-    .map(([id, kind]) => ({ id, kind, dependsOn: [], config: {} }));
+    .map(([id, kind]) => ({ id, kind, dependsOn: [], config: inputs[id] ?? {} }));
   const plan = new Map<string, readonly string[]>();
   for (const checked of steps) {
     const stepNodes = compileStep(checked, document);

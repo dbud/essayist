@@ -161,6 +161,29 @@ steps:
   );
 });
 
+test("compilePass -- the value of a run input is the config of its node, and {} without one", () => {
+  const pass = check(`
+name: Judge
+models: [m/a]
+result: summary
+steps:
+  summary:
+    prompt: ["{{attachments}}", "{{brief}}"]
+    output: summary
+`);
+  const versions = [{ fileId: "f1", versionId: "v1" }];
+
+  const { graph } = compilePass(pass, { attachments: { versions } });
+
+  assertEquals(
+    graph.nodes.slice(0, 2).map(({ id, config }) => [id, config]),
+    [
+      ["brief", {}],
+      ["attachments", { versions }],
+    ],
+  );
+});
+
 test("compilePass -- a run input gets a node only when a step refers to it", () => {
   const { graph } = compile(`
 name: Brief

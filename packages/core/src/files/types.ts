@@ -16,6 +16,9 @@ export class File extends Model.Class<File>("File")({
   deletedBy: Model.FieldOption(Schema.String),
 }) {}
 
+export const FileVersionRef = Schema.Struct({ fileId: Schema.String, versionId: Schema.String });
+export type FileVersionRef = typeof FileVersionRef.Type;
+
 /** A version of a file, without its content. `seq` counts from 1, so the highest is the latest. */
 export class FileVersion extends Model.Class<FileVersion>("FileVersion")({
   id: Model.GeneratedByApp(Schema.String),

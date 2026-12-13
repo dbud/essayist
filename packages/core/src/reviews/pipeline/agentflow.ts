@@ -7,6 +7,7 @@ import type { ReviewStepKind } from "./steps.ts";
 const SHAPES: Readonly<Record<string, string>> = {
   source: "input",
   brief: "input",
+  attachments: "input",
   call: "task",
   "marks.commit": "action",
   forward: "input",

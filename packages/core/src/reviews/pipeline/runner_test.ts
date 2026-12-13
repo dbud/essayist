@@ -8,7 +8,7 @@ import { Files } from "#/files/service.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 import { Marks } from "#/marks/service.ts";
 import { createFakeModel, providerError } from "#/model/testing.ts";
-import { readPass } from "#/reviews/pass/check.ts";
+import { type CheckedPass, readPass } from "#/reviews/pass/check.ts";
 import { compilePass } from "#/reviews/pass/compile.ts";
 import { ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
 import { collectReports, layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
@@ -20,11 +20,15 @@ import { noopObserver } from "./observer/noop.ts";
 import { DEFAULT_REVIEW_PACING, ReviewPacing } from "./pacing.ts";
 import { ReviewLeaseTakenError, resumeReviewRun } from "./runner.ts";
 
-/** Reads and compiles a pass, failing the test with its problems. */
+/** Reads a pass, failing the test with its problems. */
+function checked(yaml: string): CheckedPass {
+  const result = readPass(yaml);
+  if (Result.isFailure(result)) throw new Error(result.failure.message);
+  return result.success;
+}
+
 function compiled(yaml: string): CompiledPass {
-  const checked = readPass(yaml);
-  if (Result.isFailure(checked)) throw new Error(checked.failure.message);
-  return compilePass(checked.success);
+  return compilePass(checked(yaml));
 }
 
 /** A text step, a marks step that reads its text and has a repair round, and a summary of the
@@ -104,6 +108,17 @@ result: summary
 steps:
   summary:
     prompt: ["{{brief}}", "{{essay}}"]
+    output: summary
+`);
+
+/** A summary step that reads the files attached to the run. */
+const ATTACHED = checked(`
+name: Attached
+models: [m/a]
+result: summary
+steps:
+  summary:
+    prompt: "{{attachments}}"
     output: summary
 `);
 
@@ -311,6 +326,56 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
       assertEquals(run.status, "completed");
       assert(prompts[0].startsWith("stage: rough draft\n\n"), prompts[0]);
+    }),
+  );
+
+  it.effect("resumeReviewRun -- renders the files attached to the run, in order", () =>
+    Effect.gen(function* () {
+      const { model, prompts } = createFakeModel([{ text: SUMMARY }]);
+      const files = yield* Files;
+      const essay = yield* Effect.orDie(files.createAt("essay.md", "hello world"));
+      const rubric = yield* Effect.orDie(files.createAt("rubric.md", "Be specific."));
+      const style = yield* Effect.orDie(files.createAt("style.md", "Short sentences."));
+      const versions = [rubric, style].map(({ file, version }) => ({
+        fileId: file.id,
+        versionId: version.id,
+      }));
+      const created = yield* ReviewRuns.use((runs) =>
+        runs.createRun({
+          fileId: essay.file.id,
+          versionId: essay.version.id,
+          reviewPassId: "judge",
+          compiled: compilePass(ATTACHED, { attachments: { versions } }),
+        }),
+      );
+
+      const run = yield* resume(created.id).pipe(Effect.provide(model));
+
+      assertEquals(run.status, "completed");
+      const listed =
+        "- path: rubric.md\n  content: Be specific.\n- path: style.md\n  content: Short sentences.\n";
+      assert(prompts[0].startsWith(listed), prompts[0]);
+    }),
+  );
+
+  it.effect("resumeReviewRun -- an attachment that does not exist fails the run", () =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const essay = yield* Effect.orDie(files.createAt("essay.md", "hello world"));
+      const versions = [{ fileId: "no-such-file", versionId: "no-such-version" }];
+      const created = yield* ReviewRuns.use((runs) =>
+        runs.createRun({
+          fileId: essay.file.id,
+          versionId: essay.version.id,
+          reviewPassId: "judge",
+          compiled: compilePass(ATTACHED, { attachments: { versions } }),
+        }),
+      );
+
+      const run = yield* resume(created.id).pipe(Effect.provide(createFakeModel([]).model));
+
+      assertEquals(run.status, "failed");
+      assertEquals(Option.getOrUndefined(run.error), "file no-such-file does not exist");
     }),
   );
 

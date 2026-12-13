@@ -26,6 +26,7 @@ import {
   FileTooLargeError,
   FileVersion,
   MAX_DOCUMENT_BYTES,
+  FileVersionRef,
 } from "./types.ts";
 
 const checkPath = (path: string) =>
@@ -91,7 +92,7 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
     });
 
     const findSnapshot = SqlSchema.findOne({
-      Request: Schema.Struct({ fileId: Schema.String, versionId: Schema.String }),
+      Request: FileVersionRef,
       Result: FileSnapshot,
       execute: ({ fileId, versionId }) =>
         client`SELECT * FROM file_versions WHERE id = ${versionId} AND fileId = ${fileId}`,
