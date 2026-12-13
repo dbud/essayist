@@ -7,23 +7,59 @@ import {
   ModelProviderError,
   type Prompt,
 } from "@essayist/core";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema, SchemaTransformation } from "effect";
 import { parse, stringify } from "yaml";
 
 import { Folder } from "./folder.ts";
+
+const replyFields = {
+  /** The exact version that replied, such as `claude-opus-5-5`. */
+  model: Schema.String,
+  reasoning: Schema.optionalKey(Schema.String),
+  usage: Schema.optionalKey(ModelCallUsage),
+};
+
+const Reply = Schema.Struct({ ...replyFields, text: Schema.String });
+
+/**
+ * A reply as stored. A text that is a JSON object is stored as `json`, so the file shows it as
+ * nested YAML. It reads back as compact JSON with the same value.
+ */
+const StoredReply = Schema.Union([
+  Schema.Struct({ ...replyFields, json: Schema.Json }),
+  Reply,
+]).pipe(
+  Schema.decodeTo(
+    Reply,
+    SchemaTransformation.transform({
+      decode: (stored) => {
+        if (!("json" in stored)) return stored;
+        const { json, ...rest } = stored;
+        return { ...rest, text: JSON.stringify(json) };
+      },
+      encode: ({ model, text, ...rest }) => {
+        const json = jsonObject(text);
+        return json === undefined ? { model, text, ...rest } : { model, json, ...rest };
+      },
+    }),
+  ),
+);
+
+function jsonObject(text: string): Schema.Json | undefined {
+  try {
+    const json: Schema.Json = JSON.parse(text);
+    return typeof json === "object" && json !== null && !Array.isArray(json) ? json : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const Answer = Schema.Struct({
   /** The requested name, such as `opus`. */
   model: Schema.String,
   system: Schema.String,
   prompt: Schema.String,
-  reply: Schema.Struct({
-    /** The exact version that replied, such as `claude-opus-5-5`. */
-    model: Schema.String,
-    text: Schema.String,
-    reasoning: Schema.optionalKey(Schema.String),
-    usage: Schema.optionalKey(ModelCallUsage),
-  }),
+  reply: StoredReply,
 });
 
 /** Equal for the same model and prompt, so a repeated request finds its stored answer. */
@@ -52,10 +88,10 @@ export const layerStoredAnswers: Layer.Layer<ModelProvider, never, Folder | Mode
             if (Option.isSome(stored)) return (yield* decodeAnswer(id, stored.value)).reply;
 
             const reply = yield* provider.complete(request);
-            yield* folder.saveAnswer(
-              id,
-              stringify({ model, system, prompt, reply }, { lineWidth: 0 }),
+            const answer = yield* Effect.orDie(
+              Schema.encodeEffect(Answer)({ model, system, prompt, reply }),
             );
+            yield* folder.saveAnswer(id, stringify(answer, { lineWidth: 0 }));
             return reply;
           },
           Effect.catchTag("PlatformError", failure),

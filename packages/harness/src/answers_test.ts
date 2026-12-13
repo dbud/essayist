@@ -13,6 +13,11 @@ const REPLY: ModelReply = {
   usage: { inputTokens: 600, outputTokens: 11, cachedTokens: 0, reasoningTokens: 4 },
 };
 
+const JSON_REPLY: ModelReply = {
+  model: "claude-opus-5-5",
+  text: '{"text": "First line.\\n\\nSecond line."}',
+};
+
 const PROMPT = `  indented\n\n${"long ".repeat(60)}\ntrailing  \n\ttab: "quoted" # not a comment\n\n`;
 
 const ask = (model = "opus", system = "") =>
@@ -31,11 +36,13 @@ const answerPath = Effect.map(TestRoot, (root) =>
 );
 
 layer(layerTestFolder, { buildPerTest: true })((it) => {
-  it.effect("a repeated prompt gets the stored reply, exactly as it was", () =>
-    Effect.gen(function* () {
-      expect(yield* ask()).toEqual(REPLY);
-      expect(yield* ask()).toEqual(REPLY);
-    }).pipe(withReplies([Effect.succeed(REPLY)])),
+  it.effect(
+    "a repeated prompt gets the stored reply, and a reply that is not JSON exactly as it was",
+    () =>
+      Effect.gen(function* () {
+        expect(yield* ask()).toEqual(REPLY);
+        expect(yield* ask()).toEqual(REPLY);
+      }).pipe(withReplies([Effect.succeed(REPLY)])),
   );
 
   it.effect("another model is asked again", () =>
@@ -77,6 +84,17 @@ layer(layerTestFolder, { buildPerTest: true })((it) => {
         'tab: "quoted" # not a comment',
       );
     }).pipe(withReplies([Effect.succeed(REPLY)])),
+  );
+
+  it.effect("a JSON reply is stored as YAML and read back as compact JSON", () =>
+    Effect.gen(function* () {
+      expect((yield* ask()).text).toBe(JSON_REPLY.text);
+      expect((yield* ask()).text).toBe('{"text":"First line.\\n\\nSecond line."}');
+      const fs = yield* FileSystem.FileSystem;
+      expect(yield* fs.readFileString(yield* answerPath)).toContain(
+        "  json:\n    text: |-\n      First line.\n\n      Second line.\n",
+      );
+    }).pipe(withReplies([Effect.succeed(JSON_REPLY)])),
   );
 
   it.effect("a broken file fails the call and is named in the error", () =>
