@@ -5,11 +5,22 @@ import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 import type { CompiledPass } from "#/reviews/types.ts";
 
 import type { CheckedPass, CheckedStep } from "./check.ts";
-import { ESSAY, extraFields, type PassDocument } from "./document.ts";
+import { extraFields, type PassDocument, RUN_INPUTS } from "./document.ts";
 
-/** The last node of every step has the id of the step, so a reference to a step depends on it. */
+/**
+ * The last node of every step has the id of the step, so a reference to a step depends on it. A run
+ * input gets a node only when a step refers to it.
+ */
 export function compilePass({ document, steps }: CheckedPass): CompiledPass {
-  const nodes: FlowNode[] = [{ id: ESSAY, kind: "source", dependsOn: [], config: {} }];
+  const referenced = new Set(
+    steps.flatMap(({ bindings, repair }) => [
+      ...upstreamNodes(bindings),
+      ...upstreamNodes(repair?.bindings ?? {}),
+    ]),
+  );
+  const nodes: FlowNode[] = Object.entries(RUN_INPUTS)
+    .filter(([id]) => referenced.has(id))
+    .map(([id, kind]) => ({ id, kind, dependsOn: [], config: {} }));
   const plan = new Map<string, readonly string[]>();
   for (const checked of steps) {
     const stepNodes = compileStep(checked, document);

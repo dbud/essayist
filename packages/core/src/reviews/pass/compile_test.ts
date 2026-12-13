@@ -161,6 +161,40 @@ steps:
   );
 });
 
+test("compilePass -- a run input gets a node only when a step refers to it", () => {
+  const { graph } = compile(`
+name: Brief
+models: [m/a]
+result: summary
+labels:
+  grammar: Grammar
+steps:
+  marks:
+    prompt: "{{essay}}"
+    output: marks
+    labels: [grammar]
+    repair:
+      prompt: ["{{brief}}", "{{rejected}}"]
+  summary:
+    prompt: "{{marks}}"
+    output: summary
+`);
+
+  assertEquals(
+    graph.nodes.slice(0, 3).map(({ id, kind, dependsOn }) => [id, kind, dependsOn]),
+    [
+      ["essay", "source", []],
+      ["brief", "brief", []],
+      ["marks.call", "call", ["essay"]],
+    ],
+  );
+  assertEquals(graph.nodes.find(({ id }) => id === "marks.repair1")?.dependsOn, [
+    "marks.commit",
+    "brief",
+  ]);
+  assert(!compile(PASS).graph.nodes.some(({ id }) => id === "brief"));
+});
+
 test("withModel -- asks a single model in every step", () => {
   const pass = check(`
 name: Review

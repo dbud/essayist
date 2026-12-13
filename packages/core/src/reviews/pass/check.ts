@@ -8,13 +8,13 @@ import { fieldsOf, type OutputType, type PassContext } from "#/reviews/outputs/t
 import { templateRefs } from "#/text/template.ts";
 
 import {
-  ESSAY,
   extraFields,
   type PassDocument,
   PassInvalidError,
   parsePass,
   type PassStep,
   type Prompt,
+  RUN_INPUTS,
 } from "./document.ts";
 
 export interface CheckedStep {
@@ -57,7 +57,9 @@ interface TypedStep {
 const STEP_ID = /^[A-Za-z_][\w-]*$/;
 
 /** Bindings for every template of every step. */
-const RUN_BINDINGS: Bindings = { [ESSAY]: upstream(ESSAY) };
+const RUN_BINDINGS: Bindings = Object.fromEntries(
+  Object.keys(RUN_INPUTS).map((name) => [name, upstream(name)]),
+);
 
 /** Bindings of a repair prompt, beside those of its step. */
 function repairPromptBindings(output: string): Bindings {

@@ -6,6 +6,7 @@ import type { ReviewStepKind } from "./steps.ts";
 /** Stored graphs can hold kinds that no longer exist; a missing kind falls back to `task`. */
 const SHAPES: Readonly<Record<string, string>> = {
   source: "input",
+  brief: "input",
   call: "task",
   "marks.commit": "action",
   forward: "input",

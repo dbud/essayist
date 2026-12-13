@@ -3,11 +3,13 @@ import type { ServicesOf } from "#/flow/step.ts";
 import { builtInOutputs } from "#/reviews/outputs/builtins.ts";
 import type { OutputType } from "#/reviews/outputs/types.ts";
 
+import { briefStep } from "./steps/brief.ts";
 import { callStep } from "./steps/call.ts";
 import { sourceStep } from "./steps/source.ts";
 
 export const reviewSteps = {
   source: sourceStep,
+  brief: briefStep,
   call: callStep,
   forward: forwardStep,
   ...commitSteps(builtInOutputs),

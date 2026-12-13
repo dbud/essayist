@@ -4,6 +4,7 @@ import { Duration, Effect, Layer, Option, Result } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
+import { Files } from "#/files/service.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 import { Marks } from "#/marks/service.ts";
 import { createFakeModel, providerError } from "#/model/testing.ts";
@@ -92,6 +93,17 @@ steps:
     output: text
   summary:
     prompt: "Summarize {{essay}}"
+    output: summary
+`);
+
+/** A summary step that reads the brief and the essay. */
+const BRIEFED = compiled(`
+name: Briefed
+models: [m/a]
+result: summary
+steps:
+  summary:
+    prompt: ["{{brief}}", "{{essay}}"]
     output: summary
 `);
 
@@ -275,6 +287,30 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
       assertEquals(run.status, "completed");
       assertEquals(run.result, Option.none());
+    }),
+  );
+
+  it.effect("resumeReviewRun -- renders the brief of the pinned version", () =>
+    Effect.gen(function* () {
+      const { model, prompts } = createFakeModel([{ text: SUMMARY }]);
+      const files = yield* Files;
+      yield* Effect.orDie(files.createAt("essay.md", "hello world"));
+      const { file, version } = yield* Effect.orDie(
+        files.writeAt("essay.md", "hello world", { stage: "rough draft" }),
+      );
+      const created = yield* ReviewRuns.use((runs) =>
+        runs.createRun({
+          fileId: file.id,
+          versionId: version.id,
+          reviewPassId: "essay-review",
+          compiled: BRIEFED,
+        }),
+      );
+
+      const run = yield* resume(created.id).pipe(Effect.provide(model));
+
+      assertEquals(run.status, "completed");
+      assert(prompts[0].startsWith("stage: rough draft\n\n"), prompts[0]);
     }),
   );
 

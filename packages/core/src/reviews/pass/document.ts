@@ -2,9 +2,16 @@ import { Exit, Result, Schema, SchemaTransformation } from "effect";
 import { parseDocument } from "yaml";
 
 import { describeCause } from "#/errors.ts";
+import type { ReviewStepKind } from "#/reviews/pipeline/steps.ts";
 
-/** Run input for every template: the essay with numbered lines. */
-export const ESSAY = "essay";
+/**
+ * The inputs of a run, by the name templates use, with the kind of the node that outputs each: the
+ * essay with numbered lines, and the brief of the version.
+ */
+export const RUN_INPUTS: Readonly<Record<string, ReviewStepKind>> = {
+  essay: "source",
+  brief: "brief",
+};
 
 const Models = Schema.NonEmptyArray(Schema.NonEmptyString);
 
