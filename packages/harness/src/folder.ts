@@ -1,20 +1,35 @@
 import { join, resolve } from "node:path";
 
 import { CommandError } from "@essayist/cli";
-import { type CheckedPass, type PassInvalidError, readPass } from "@essayist/core";
-import { Context, Effect, FileSystem, Layer, Option, type PlatformError } from "effect";
+import {
+  asMessage,
+  Brief,
+  type CheckedPass,
+  type PassInvalidError,
+  readPass,
+} from "@essayist/core";
+import { Context, Effect, FileSystem, Layer, Option, type PlatformError, Schema } from "effect";
+import { parse } from "yaml";
 
 export interface Interface {
   /** Reads and checks `passes/<name>.yaml`. */
   pass(name: string): Effect.Effect<CheckedPass, PassInvalidError | PlatformError.PlatformError>;
-  /** Reads `essays/<name>.md`. */
-  essay(name: string): Effect.Effect<string, PlatformError.PlatformError>;
+  /**
+   * Reads `essays/<name>.md` and the brief in `essays/<name>.yaml`. The brief is empty when the
+   * YAML file is missing or has none.
+   */
+  essay(
+    name: string,
+  ): Effect.Effect<{ content: string; brief: Brief }, CommandError | PlatformError.PlatformError>;
   /** The text of `answers/<id>.yaml`, if it is stored. */
   answer(id: string): Effect.Effect<Option.Option<string>, PlatformError.PlatformError>;
   saveAnswer(id: string, text: string): Effect.Effect<void, PlatformError.PlatformError>;
   /** Path of the SQLite database. */
   readonly database: string;
 }
+
+/** The part of `essays/<name>.yaml` the harness reads. The other fields are for judging reviews. */
+const Sidecar = Schema.Struct({ brief: Schema.optionalKey(Brief) });
 
 /** The folder of passes, essays, stored answers and harness state. */
 export class Folder extends Context.Service<Folder, Interface>()("@essayist/harness/Folder") {}
@@ -37,18 +52,30 @@ export function layerFolder(
       const answers = join(root, "answers");
       yield* fs.makeDirectory(answers, { recursive: true });
       const answerPath = (id: string) => join(answers, `${id}.yaml`);
+      const readIfExists = (path: string) =>
+        fs.readFileString(path).pipe(
+          Effect.map(Option.some),
+          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+        );
 
       return Folder.of({
         pass: (name) =>
           fs
             .readFileString(join(passes, `${name}.yaml`))
             .pipe(Effect.flatMap((document) => Effect.fromResult(readPass(document)))),
-        essay: (name) => fs.readFileString(join(root, "essays", `${name}.md`)),
-        answer: (id) =>
-          fs.readFileString(answerPath(id)).pipe(
-            Effect.map(Option.some),
-            Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-          ),
+        essay: Effect.fn("Folder.essay")(function* (name) {
+          const content = yield* fs.readFileString(join(root, "essays", `${name}.md`));
+          const sidecar = yield* readIfExists(join(root, "essays", `${name}.yaml`));
+          if (Option.isNone(sidecar)) return { content, brief: {} };
+          const { brief = {} } = yield* Effect.try({
+            // an empty file parses as null
+            try: () => Schema.decodeUnknownSync(Sidecar)(parse(sidecar.value) ?? {}),
+            catch: (cause) =>
+              new CommandError({ message: `invalid essays/${name}.yaml: ${asMessage(cause)}` }),
+          });
+          return { content, brief };
+        }),
+        answer: (id) => readIfExists(answerPath(id)),
         saveAnswer: (id, text) => fs.writeFileString(answerPath(id), text),
         database: join(state, "harness.sqlite"),
       });

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { expect, layer } from "@effect/vitest";
-import { ModelProvider, type ModelRequest, ReviewRuns, RunDrivers } from "@essayist/core";
+import { Files, ModelProvider, type ModelRequest, ReviewRuns, RunDrivers } from "@essayist/core";
 import { Effect, FileSystem, Option } from "effect";
 import { TestClock } from "effect/testing";
 
@@ -32,7 +32,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
     }).pipe(undriven),
   );
 
-  it.effect("an essay gets a new version only when its text changes", () =>
+  it.effect("an essay gets a new version only when its text or brief changes", () =>
     Effect.gen(function* () {
       const completed = Effect.tap(start("versions", "first"), ({ id }) =>
         ReviewRuns.use((runs) => runs.completeRun(id)).pipe(inExperiment("versions")),
@@ -45,6 +45,35 @@ layer(layerTest, { buildPerTest: true })((it) => {
       expect(unchanged.versionId).toBe(first.versionId);
       expect(edited.versionId).not.toBe(first.versionId);
       expect(edited.fileId).toBe(first.fileId);
+    }).pipe(undriven),
+  );
+
+  it.effect("an essay takes its brief from its yaml file, and a new brief is a new version", () =>
+    Effect.gen(function* () {
+      const completed = Effect.tap(start("briefs", "first"), ({ id }) =>
+        ReviewRuns.use((runs) => runs.completeRun(id)).pipe(inExperiment("briefs")),
+      );
+      const briefOf = ({ fileId, versionId }: { fileId: string; versionId: string }) =>
+        Files.use((files) => files.read(fileId, versionId)).pipe(
+          Effect.map(({ brief }) => brief),
+          inExperiment("briefs"),
+        );
+
+      const without = yield* completed;
+      yield* write("essays/drafts.yaml", "brief:\n  stage: rough draft\nnotes: for people\n");
+      const withBrief = yield* completed;
+
+      expect(yield* briefOf(without)).toEqual({});
+      expect(yield* briefOf(withBrief)).toEqual({ stage: "rough draft" });
+      expect(withBrief.versionId).not.toBe(without.versionId);
+    }).pipe(undriven),
+  );
+
+  it.effect("an essay with an invalid yaml file is refused", () =>
+    Effect.gen(function* () {
+      yield* write("essays/drafts.yaml", "brief:\n  stage: 3\n");
+      const error = yield* Effect.flip(start("briefs", "first"));
+      expect(error.message).toMatch(/^invalid essays\/drafts.yaml: /);
     }).pipe(undriven),
   );
 

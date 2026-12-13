@@ -40,8 +40,8 @@ export type ReviewTarget = typeof ReviewTarget.Type;
 export const startReview = Effect.fn("startReview")(function* (target: ReviewTarget) {
   const folder = yield* Folder;
   const pass = withModel(yield* folder.pass(target.pass), target.model);
-  const essay = yield* folder.essay(target.essay);
-  return yield* Files.use((files) => files.writeAt(essayPath(target), essay)).pipe(
+  const { content, brief } = yield* folder.essay(target.essay);
+  return yield* Files.use((files) => files.writeAt(essayPath(target), content, brief)).pipe(
     Effect.flatMap(({ file, version }) =>
       startRun({ fileId: file.id, versionId: version.id, reviewPassId: target.pass, pass }),
     ),
