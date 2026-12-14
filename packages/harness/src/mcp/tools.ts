@@ -2,13 +2,13 @@ import { CommandError } from "@essayist/cli";
 import { Effect, Layer, Schema } from "effect";
 import { McpServer, Tool, Toolkit } from "effect/ai";
 
-import { formatProgress, formatReview } from "#/format.ts";
-import { loadLatestReview, listReviews, reviewEssay, ReviewTarget } from "#/reviews.ts";
+import { formatProgress, formatRun } from "#/format.ts";
+import { loadLatestRun, listRuns, runEssay, RunTarget } from "#/runs.ts";
 import type { HarnessServices } from "#/services.ts";
 
 const Run = Tool.make("run", {
   description: "Reviews an essay with a pass, and returns the finished review.",
-  parameters: ReviewTarget,
+  parameters: RunTarget,
   success: Schema.String,
   failure: CommandError,
 }).annotate(Tool.Destructive, false);
@@ -26,7 +26,7 @@ const Results = Tool.make("results", {
   description:
     "Shows the latest review of an essay with a pass again, with the marks of each step, the " +
     "rejected marks and why, and the replies that did not fit the schema.",
-  parameters: ReviewTarget,
+  parameters: RunTarget,
   success: Schema.String,
   failure: CommandError,
 }).annotate(Tool.Readonly, true);
@@ -46,14 +46,10 @@ const layerHandlers = Tools.toLayer(
       );
 
     return {
-      run: (target) => respond(Effect.map(reviewEssay(target), formatReview)),
-      results: (target) => respond(Effect.map(loadLatestReview(target), formatReview)),
+      run: (target) => respond(Effect.map(runEssay(target), formatRun)),
+      results: (target) => respond(Effect.map(loadLatestRun(target), formatRun)),
       status: ({ experiment }) =>
-        respond(
-          Effect.map(listReviews(experiment), (reviews) =>
-            reviews.map(formatProgress).join("\n\n"),
-          ),
-        ),
+        respond(Effect.map(listRuns(experiment), (runs) => runs.map(formatProgress).join("\n\n"))),
     };
   }),
 );

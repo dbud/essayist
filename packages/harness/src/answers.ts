@@ -84,14 +84,14 @@ export const layerStoredAnswers: Layer.Layer<ModelProvider, never, Folder | Mode
             const [model] = models;
             const id = answerId(model, { system, prompt });
 
-            const stored = yield* folder.answer(id);
+            const stored = yield* folder.findAnswer(id);
             if (Option.isSome(stored)) return (yield* decodeAnswer(id, stored.value)).reply;
 
             const reply = yield* provider.complete(request);
             const answer = yield* Effect.orDie(
               Schema.encodeEffect(Answer)({ model, system, prompt, reply }),
             );
-            yield* folder.saveAnswer(id, stringify(answer, { lineWidth: 0 }));
+            yield* folder.writeAnswer(id, stringify(answer, { lineWidth: 0 }));
             return reply;
           },
           Effect.catchTag("PlatformError", failure),

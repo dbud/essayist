@@ -13,17 +13,19 @@ import { parse } from "yaml";
 
 export interface Interface {
   /** Reads and checks `passes/<name>.yaml`. */
-  pass(name: string): Effect.Effect<CheckedPass, PassInvalidError | PlatformError.PlatformError>;
+  readPass(
+    name: string,
+  ): Effect.Effect<CheckedPass, PassInvalidError | PlatformError.PlatformError>;
   /**
    * Reads `essays/<name>.md` and the brief in `essays/<name>.yaml`. The brief is empty when the
    * YAML file is missing or has none.
    */
-  essay(
+  readEssay(
     name: string,
   ): Effect.Effect<{ content: string; brief: Brief }, CommandError | PlatformError.PlatformError>;
   /** The text of `answers/<id>.yaml`, if it is stored. */
-  answer(id: string): Effect.Effect<Option.Option<string>, PlatformError.PlatformError>;
-  saveAnswer(id: string, text: string): Effect.Effect<void, PlatformError.PlatformError>;
+  findAnswer(id: string): Effect.Effect<Option.Option<string>, PlatformError.PlatformError>;
+  writeAnswer(id: string, text: string): Effect.Effect<void, PlatformError.PlatformError>;
   /** Path of the SQLite database. */
   readonly database: string;
 }
@@ -59,11 +61,11 @@ export function layerFolder(
         );
 
       return Folder.of({
-        pass: (name) =>
+        readPass: (name) =>
           fs
             .readFileString(join(passes, `${name}.yaml`))
             .pipe(Effect.flatMap((document) => Effect.fromResult(readPass(document)))),
-        essay: Effect.fn("Folder.essay")(function* (name) {
+        readEssay: Effect.fn("Folder.readEssay")(function* (name) {
           const content = yield* fs.readFileString(join(root, "essays", `${name}.md`));
           const sidecar = yield* readIfExists(join(root, "essays", `${name}.yaml`));
           if (Option.isNone(sidecar)) return { content, brief: {} };
@@ -75,8 +77,8 @@ export function layerFolder(
           });
           return { content, brief };
         }),
-        answer: (id) => readIfExists(answerPath(id)),
-        saveAnswer: (id, text) => fs.writeFileString(answerPath(id), text),
+        findAnswer: (id) => readIfExists(answerPath(id)),
+        writeAnswer: (id, text) => fs.writeFileString(answerPath(id), text),
         database: join(state, "harness.sqlite"),
       });
     }),

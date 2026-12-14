@@ -1,12 +1,12 @@
 import { Option } from "effect";
 import { expect, test } from "vitest";
 
-import { formatReview } from "./format.ts";
+import { formatRun } from "./format.ts";
 
 const mark = { selectedText: "Drafts lie.", comment: "Say how.", label: "argument" };
 
-test("formatReview -- shows what each step wrote and where each mark is", () => {
-  const text = formatReview({
+test("formatRun -- shows what each step wrote and where each mark is", () => {
+  const text = formatRun({
     run: { id: "r1", status: "completed", error: Option.none() },
     report: {
       totals: { modelCalls: 3, inputTokens: 120, outputTokens: 40, cost: 0 },

@@ -12,9 +12,9 @@ import {
 import { Option } from "effect";
 import { stringify } from "yaml";
 
-/** Formats a review: what each step wrote, the marks it placed and rejected, and the replies
+/** Formats a run: what each step wrote, the marks it placed and rejected, and the replies
  * that did not fit the schema. */
-export function formatReview({
+export function formatRun({
   run,
   report: { steps, totals },
 }: {
@@ -62,7 +62,7 @@ const formatMarks = ({ placed, rejected }: CommittedMarks, round: number) => [
 const formatMark = (place: string, { label, selectedText, comment }: PlacedMark | RejectedMark) =>
   `${place} [${label}] "${selectedText}"\n  ${comment}`;
 
-/** Formats the progress of a review, with a line per step. */
+/** Formats the progress of a run, with a line per step. */
 export function formatProgress({
   run,
   path,
