@@ -80,6 +80,93 @@ core adds the `dom` lib for portable web APIs and excludes the two dormant wasm 
 - An error that wraps a failure keeps it as `cause: Schema.Defect()` and builds its message from
   its fields and the cause in a `message` getter.
 
+## Conventions
+
+### Design
+
+- Domain logic lives in core, as services and plain functions with their own tests. The worker,
+  the harness and the command line tools handle transport and presentation.
+- Layers talk through explicit, typed contracts, even with a single implementation: an output type
+  declares its commit (`Commit`) instead of relying on names built from strings. With a contract,
+  each module can be read on its own.
+- Mistakes between parts defined in code are compile errors, not runtime checks. A registry
+  `satisfies` a mapped type of its entries, a generic constructor builds a step from its
+  declaration, and a node builder takes the config type of its kind. Generic and mapped types,
+  `const` type parameters and curried functions are fine for this. Runtime checks are for data only:
+  pass YAML, stored rows and model replies.
+- New interfaces are designed afresh, not copied from older code. When every caller treats a
+  missing value as a failure, the read fails with a typed error instead of returning an `Option`
+  or `undefined`.
+- Ready-made Effect modules (`Option`, `Schema`, `RcMap`, `FiberMap` and the like) replace
+  hand-written equivalents. The conventions of the repo are a floor: where they fall behind
+  idiomatic Effect, refactor them.
+
+### Effect
+
+- Functions are `Effect.fn("name")(function* …)` with inferred return types. Service interfaces
+  and other important contracts keep explicit ones.
+- Inside an Effect, print with `Console`. Formatting helpers return strings, so plain code can print
+  them too.
+
+### Reads
+
+Methods and functions for reading stored data use a single vocabulary:
+
+| Name                    | Meaning                                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `get<Thing>(key)`       | a single stored record; a missing one is a typed error                                                                       |
+| `find<Thing>(key)`      | a single stored record, as an `Option`                                                                                       |
+| `list<Things>(filter?)` | several stored records, in a stated order                                                                                    |
+| `read` / `write`        | content rather than records: file versions and drafts                                                                        |
+| `load<View>(…)`         | an Effect reading several services to build a view, such as `loadRunReport`; the pure builder is the bare noun (`runReport`) |
+| `select*`               | the private SQL queries of a `*_d1.ts` layer                                                                                 |
+
+### Imports
+
+Inside the `#/` root of a package (`src/` for core and worker, the package folder for dbctl), a
+module in the folder of the importer or below it is imported with `./…`, and anything else with
+`#/…`. Imports never climb with `../`. Files above the root, such as `mod.ts` of core, use `#/`.
+
+### Comments
+
+- A comment covers only facts beyond the code and its types: a contract (order, failure modes, the
+  checks and their timing), a non-obvious behaviour, or the reason for something surprising. Most
+  declarations need none, and a comment never restates a name or a type.
+- Plain technical English with standard terms, and parameters in backticks. Describe the behaviour
+  of the code, never behaviour it lacks. No figurative verbs and no examples for illustration.
+- A comment opens with a noun phrase ("Schema of the model output."), never with a "What …" or
+  "How …" clause.
+- No noun followed by a clause: "the marks of a commit node", not "the marks a commit node placed";
+  "a completed commit node", not "a commit node that completed". No sentence ends on the verb of
+  such a clause.
+- "a" or "a single" for indefinite meaning, not "one"; "of X" rather than chains of possessives;
+  never the em dash.
+- Line width is left to the tools (see above): write for content only. A doc comment that may need
+  more than one line starts with `/**` on a line of its own, since parfit breaks a long first line.
+  For Markdown, run `scripts/fmt-comments.sh`, which keeps numbered lists apart; bare parfit merges
+  them.
+
+### Commits
+
+- Conventional Commits: `<type>(<scope>): <subject>`, in the imperative, with no trailing period.
+- The subject usually says it all. A body of a sentence or two is only for a reason missing from
+  the subject and needed in the history.
+- Small, focused commits, each passing `pnpm check`.
+- A file moves with `git mv` in a commit of its own, with only import paths changed, so blame and
+  `git log --follow` keep its history. Changes inside the file go in the next commit.
+
+### Database schema
+
+Until production holds real data, schema changes go into `packages/core/migrations/0001_init.sql`,
+and stored rows need no backward compatibility. Local and remote D1 databases can be dropped at
+any time: `pnpm dbctl reset`, then `pnpm dbctl seed`. Both take `--remote`, and a remote reset asks
+for `--yes`.
+
+### Debug overlays
+
+Debug overlays in the worker (outlines, guides, markers) use a single colour outside the design,
+such as cyan, blue or magenta, never red, the accent of the design.
+
 ## Testing (core)
 
 core runs vitest (`pnpm test`; config in `packages/core/vitest.config.ts`). The suite uses
