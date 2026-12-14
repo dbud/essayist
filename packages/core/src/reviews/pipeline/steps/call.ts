@@ -13,7 +13,11 @@ import { renderTemplate, TemplateError } from "#/text/template.ts";
 export const CallEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("prompt"), system: Schema.String, prompt: Schema.String }),
   Schema.Struct({ type: Schema.Literal("reasoning"), text: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("repair"), raw: Schema.String, error: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("invalid_reply"),
+    raw: Schema.String,
+    error: Schema.String,
+  }),
   Schema.Struct({ type: Schema.Literal("retry"), attempt: Schema.Int, error: Schema.String }),
   Schema.Struct({ type: Schema.Literal("model_call"), call: ModelCallRecord }),
 ]);
@@ -50,7 +54,7 @@ export const callStructured = Effect.fn("callStructured")(function* <
     onPrompt: (prompt) => options.onEvent({ type: "prompt", ...prompt }),
     onModelCall: (call) => options.onEvent({ type: "model_call", call }),
     onReasoning: (text) => options.onEvent({ type: "reasoning", text }),
-    onRepair: (repair) => options.onEvent({ type: "repair", ...repair }),
+    onInvalidReply: (reply) => options.onEvent({ type: "invalid_reply", ...reply }),
     onRetry: (failure) => options.onEvent({ type: "retry", ...failure }),
   });
 });

@@ -23,7 +23,7 @@ test("formatReview -- shows what each step wrote and where each mark is", () => 
         {
           id: "argument",
           state: "completed",
-          invalidReplies: [{ type: "repair", raw: "Sure!", error: "not JSON" }],
+          invalidReplies: [{ type: "invalid_reply", raw: "Sure!", error: "not JSON" }],
           outputs: [
             {
               type: "marks",

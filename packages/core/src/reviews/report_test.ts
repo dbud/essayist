@@ -96,7 +96,7 @@ test("runReport -- keeps the marks of the first reply and of the repair apart", 
 });
 
 test("runReport -- lists the replies that did not fit the schema in their step", () => {
-  const invalid: CallEvent = { type: "repair", raw: "Sure!", error: "not JSON" };
+  const invalid: CallEvent = { type: "invalid_reply", raw: "Sure!", error: "not JSON" };
 
   const { steps } = report(node("argument.call", call, invalid, call));
 

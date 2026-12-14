@@ -48,7 +48,7 @@ function summarise(event: TraceEvent): string {
         return `system=${inner.system.length} len=${inner.prompt.length}`;
       case "reasoning":
         return `len=${inner.text.length}`;
-      case "repair":
+      case "invalid_reply":
         return `error=${inner.error.slice(0, 60)}`;
       default:
         return "";

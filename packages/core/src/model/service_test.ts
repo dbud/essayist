@@ -8,7 +8,7 @@ import {
   ModelCallError,
   type ModelCallRecord,
   ModelClient,
-  type RepairAttempt,
+  type InvalidReply,
   type RetryFailure,
   ROUND_RETRY_DELAY_MS,
   type StructuredCallOptions,
@@ -86,12 +86,12 @@ it.effect("ModelClient.callModelStructured -- an invalid reply triggers the re-a
       { text: "not json at all" },
       { text: '{"ok":true}' },
     ]);
-    const repairs: RepairAttempt[] = [];
+    const invalid: InvalidReply[] = [];
     const modelCalls: ModelCallRecord[] = [];
 
     const result = yield* Effect.provide(
       structured(Schema.Struct({ ok: Schema.Boolean }), {
-        onRepair: (repair) => Effect.sync(() => repairs.push(repair)),
+        onInvalidReply: (reply) => Effect.sync(() => invalid.push(reply)),
         onModelCall: (call) => Effect.sync(() => modelCalls.push(call)),
       }),
       model,
@@ -100,7 +100,7 @@ it.effect("ModelClient.callModelStructured -- an invalid reply triggers the re-a
     assertEquals(prompts.length, 2);
     assertEquals(prompts[1].includes("not json at all"), true);
     assertEquals(result, { ok: true });
-    assertEquals(repairs.length, 1);
+    assertEquals(invalid.length, 1);
     assertEquals(modelCalls.length, 2);
   }),
 );
@@ -144,7 +144,7 @@ it.effect("ModelClient.callModelStructured -- reports the events of both request
             record(`prompt ${prompts.length} ${prompt.includes("wrong once")}`),
           onModelCall: () => record("model call"),
           onReasoning: (text) => record(`reasoning ${text}`),
-          onRepair: ({ raw }) => record(`repair ${raw}`),
+          onInvalidReply: ({ raw }) => record(`invalid ${raw}`),
         }),
       ),
       model,
@@ -154,11 +154,11 @@ it.effect("ModelClient.callModelStructured -- reports the events of both request
       "prompt 0 false",
       "model call",
       "reasoning first",
-      "repair wrong once",
+      "invalid wrong once",
       "prompt 1 true",
       "model call",
       "reasoning second",
-      "repair wrong twice",
+      "invalid wrong twice",
     ]);
   }),
 );
@@ -191,7 +191,7 @@ it.effect(
       );
 
       assertEquals(prompts.length, 2);
-      // The retry is the same prompt, not a repair.
+      // The retry is the same prompt, not a correction.
       assertEquals(prompts[0], prompts[1]);
       assertEquals(result, { ok: true });
     }),
@@ -267,20 +267,20 @@ it.effect("ModelClient.callModelStructured -- a deterministic failure is not ret
 
 it.effect("ModelClient.callModelStructured -- a re-ask that fails transiently is retried", () =>
   Effect.gen(function* () {
-    const repairs: RepairAttempt[] = [];
+    const invalid: InvalidReply[] = [];
     const { result, prompts } = yield* runClock(
       structured(Schema.Struct({ ok: Schema.Boolean }), {
-        onRepair: (repair) => Effect.sync(() => repairs.push(repair)),
+        onInvalidReply: (reply) => Effect.sync(() => invalid.push(reply)),
       }),
       [{ text: "not json at all" }, HUNG_UP, { text: '{"ok":true}' }],
       [ROUND_RETRY_DELAY_MS],
     );
 
-    // One repair prompt, then two attempts at the same re-ask.
+    // One prompt for a correction, then two attempts at the same re-ask.
     assertEquals(prompts.length, 3);
     assertEquals(prompts[1], prompts[2]);
     assertEquals(prompts[1].includes("not json at all"), true);
     assertEquals(result, { ok: true });
-    assertEquals(repairs.length, 1);
+    assertEquals(invalid.length, 1);
   }),
 );

@@ -121,12 +121,12 @@ function ReasoningRow({ text }: { text: string }) {
   );
 }
 
-function RepairRow({ raw, error }: { raw: string; error: string }) {
+function InvalidReplyRow({ raw, error }: { raw: string; error: string }) {
   return (
     <>
       <div class="swiss-cell--data">
         <AlertTriangle size={14} />
-        re-asked
+        invalid reply
       </div>
       <div class="swiss-cell--data col-span-2 min-w-0 max-h-72 overflow-y-auto break-words">
         <div class="flex flex-col gap-2">
@@ -194,8 +194,8 @@ function EventRow({ event }: { event: NodeEvent }) {
       return <PromptRow system={event.system} prompt={event.prompt} />;
     case "reasoning":
       return <ReasoningRow text={event.text} />;
-    case "repair":
-      return <RepairRow raw={event.raw} error={event.error} />;
+    case "invalid_reply":
+      return <InvalidReplyRow raw={event.raw} error={event.error} />;
     case "retry":
       return <RetryRow attempt={event.attempt} error={event.error} />;
     case "model_call":

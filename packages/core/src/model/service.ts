@@ -1,4 +1,5 @@
-/** Structured calls to a model provider, with schema validation, a repair round and retries. */
+/** Structured calls to a model provider, with schema validation, a correction of an invalid reply,
+ * and retries. */
 
 import { Clock, Context, Effect, ErrorReporter, Layer, Result, Schema } from "effect";
 
@@ -18,9 +19,9 @@ export const ModelCallRecord = Schema.Struct({
 export type ModelCallRecord = Schema.Schema.Type<typeof ModelCallRecord>;
 
 /** A reply that is not valid JSON for the schema. */
-export interface RepairAttempt {
+export interface InvalidReply {
   raw: string;
-  /** Validation error, included in the repair prompt. */
+  /** Validation error, included in the prompt for a correction. */
   error: string;
 }
 
@@ -35,13 +36,13 @@ export interface StructuredCallOptions {
   onPrompt?: (prompt: Prompt) => Effect.Effect<void>;
   onModelCall?: (call: ModelCallRecord) => Effect.Effect<void>;
   onReasoning?: (text: string) => Effect.Effect<void>;
-  onRepair?: (repair: RepairAttempt) => Effect.Effect<void>;
+  onInvalidReply?: (reply: InvalidReply) => Effect.Effect<void>;
   onRetry?: (failure: RetryFailure) => Effect.Effect<void>;
 }
 
 /**
- * Neither the reply nor its repair was valid JSON for the schema. The replies are in the events of
- * the call, and not in the error, since they can quote the essay.
+ * Neither the reply nor its correction was valid JSON for the schema. The replies are in the events
+ * of the call, and not in the error, since they can quote the essay.
  */
 export class StructuredParseError extends Schema.TaggedError<StructuredParseError>()(
   "StructuredParseError",
@@ -50,7 +51,7 @@ export class StructuredParseError extends Schema.TaggedError<StructuredParseErro
   override readonly [ErrorReporter.severity] = "Warn";
 
   override get message() {
-    return "the model gave no valid reply, even when asked to repair it";
+    return "the model gave no valid reply, even when asked to correct it";
   }
 }
 
@@ -65,9 +66,9 @@ export class ModelCallError extends Schema.TaggedError<ModelCallError>()("ModelC
 
 export interface Interface {
   /**
-   * Asks for JSON matching `schema` and returns it decoded. An invalid reply is sent back once for
-   * repair; a second invalid reply fails with {@linkcode StructuredParseError}. Retryable errors of
-   * the provider are retried before failing with {@linkcode ModelCallError}.
+   * Asks for JSON matching `schema` and returns it decoded. An invalid reply is sent back once
+   * for correction; a second invalid reply fails with {@linkcode StructuredParseError}. Retryable
+   * errors of the provider are retried before failing with {@linkcode ModelCallError}.
    */
   callModelStructured<T extends Schema.ConstraintDecoder<unknown>>(
     input: Prompt,
@@ -146,23 +147,23 @@ function buildImpl(provider: typeof ModelProvider.Service) {
       if (reasoning !== undefined && options?.onReasoning) {
         yield* options.onReasoning(reasoning);
       }
-      const parsed = Result.mapError(parseStructured(text, schema), (error): RepairAttempt => ({
+      const parsed = Result.mapError(parseStructured(text, schema), (error): InvalidReply => ({
         raw: text,
         error: asMessage(error),
       }));
-      if (Result.isFailure(parsed) && options?.onRepair) {
-        yield* options.onRepair(parsed.failure);
+      if (Result.isFailure(parsed) && options?.onInvalidReply) {
+        yield* options.onInvalidReply(parsed.failure);
       }
       return parsed;
     });
 
     const first = yield* ask(formatted);
     if (Result.isSuccess(first)) return first.success;
-    const repaired = yield* ask({
+    const corrected = yield* ask({
       ...formatted,
-      prompt: repairInput(formatted.prompt, first.failure),
+      prompt: correctionPrompt(formatted.prompt, first.failure),
     });
-    if (Result.isSuccess(repaired)) return repaired.success;
+    if (Result.isSuccess(corrected)) return corrected.success;
     return yield* new StructuredParseError();
   });
 
@@ -182,7 +183,7 @@ function parseStructured<T extends Schema.ConstraintDecoder<unknown>>(
   return Schema.decodeUnknownResult(schema)(json);
 }
 
-function repairInput(prompt: string, { raw, error }: RepairAttempt): string {
+function correctionPrompt(prompt: string, { raw, error }: InvalidReply): string {
   return joinBlocks([
     prompt,
     "Your previous reply was not valid for the schema.",

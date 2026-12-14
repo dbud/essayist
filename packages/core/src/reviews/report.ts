@@ -19,7 +19,7 @@ export interface StepReport {
   /** Of a step placing marks: the marks of the first reply, then of each repair round. */
   readonly commits: readonly CommittedMarks[];
   /** Replies that did not fit the schema, with the error. */
-  readonly invalidReplies: readonly Extract<CallEvent, { type: "repair" }>[];
+  readonly invalidReplies: readonly Extract<CallEvent, { type: "invalid_reply" }>[];
   /** What the last node of the step wrote. */
   readonly outputs: readonly Artifact[];
 }
@@ -48,7 +48,7 @@ export function runReport(compiled: CompiledPass, trace: readonly TraceEvent[]):
       ),
       invalidReplies: stepNodes
         .flatMap((node) => node.events)
-        .filter((event) => event.type === "repair"),
+        .filter((event) => event.type === "invalid_reply"),
       outputs: last?.artifacts ?? [],
     };
   });

@@ -78,11 +78,15 @@ function logCustom(nodeId: string, event: CallEvent): Effect.Effect<void> {
         node: nodeId,
         text: event.text,
       });
-    case "repair":
+    case "invalid_reply":
       return Effect.gen(function* () {
         // the error can quote the reply, and so the essay
-        yield* Effect.logInfo("repair", { node: nodeId });
-        yield* Effect.logDebug("repair", { node: nodeId, error: event.error, raw: event.raw });
+        yield* Effect.logInfo("invalid_reply", { node: nodeId });
+        yield* Effect.logDebug("invalid_reply", {
+          node: nodeId,
+          error: event.error,
+          raw: event.raw,
+        });
       });
     case "retry":
       return Effect.logInfo("retry", {

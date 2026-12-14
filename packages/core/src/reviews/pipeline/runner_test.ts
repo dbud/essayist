@@ -525,20 +525,20 @@ layer(layerTest, { buildPerTest: true })((it) => {
       assertEquals(run.status, "failed");
       assertEquals(
         run.error,
-        Option.some("the model gave no valid reply, even when asked to repair it"),
+        Option.some("the model gave no valid reply, even when asked to correct it"),
       );
       const trace = yield* traceOf(run.id);
       const grouped = byNode(trace);
-      // Both replies are invalid, so there are two calls, each followed by the reason in a repair
-      // event.
+      // Both replies are invalid, so there are two calls, each followed by an `invalid_reply` event
+      // with the reason.
       assertEquals(grouped.analyze, [
         "node_start",
         "prompt",
         "model_call",
-        "repair",
+        "invalid_reply",
         "prompt",
         "model_call",
-        "repair",
+        "invalid_reply",
         "node_end",
       ]);
       assertEquals(nodeEnd(trace, "analyze")?.status, "failed");
