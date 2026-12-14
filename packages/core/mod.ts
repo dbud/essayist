@@ -75,8 +75,8 @@ export {
   type ProgressFeed,
   ReviewProgress,
   type StepState,
-} from "#/reviews/progress.ts";
-export { loadRunReport, type RunReport, type StepReport } from "#/reviews/report.ts";
+} from "#/reviews/views/progress.ts";
+export { loadRunReport, type RunReport, type StepReport } from "#/reviews/views/report.ts";
 export { layerReviewRunsD1 } from "#/reviews/runs_d1.ts";
 export { ReviewRunActiveError, ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
 export type { TraceEvent } from "#/reviews/trace/types.ts";

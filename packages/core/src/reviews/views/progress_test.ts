@@ -4,6 +4,11 @@ import { Effect } from "effect";
 import { test } from "vitest";
 
 import { Files } from "#/files/service.ts";
+import { ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
+import { layerTestWorkspace } from "#/reviews/testing.ts";
+import { TraceEvents } from "#/reviews/trace/service.ts";
+import type { TraceEvent } from "#/reviews/trace/types.ts";
+import type { CompiledPass } from "#/reviews/types.ts";
 
 import {
   applyTraceEvent,
@@ -13,11 +18,6 @@ import {
   progressFeed,
   type ReviewProgress,
 } from "./progress.ts";
-import { ReviewRunMissingError, ReviewRuns } from "./service.ts";
-import { layerTestWorkspace } from "./testing.ts";
-import { TraceEvents } from "./trace/service.ts";
-import type { TraceEvent } from "./trace/types.ts";
-import type { CompiledPass } from "./types.ts";
 
 const node = (id: string, kind: string) => ({ id, kind, dependsOn: [], config: {} });
 

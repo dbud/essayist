@@ -2,11 +2,11 @@ import { expect, test } from "vitest";
 
 import type { Artifact } from "#/flow/artifact.ts";
 import type { FlowEvent } from "#/flow/runner.ts";
+import type { CommittedMarks } from "#/reviews/outputs/marks.ts";
+import type { CallEvent } from "#/reviews/steps/call.ts";
+import type { CompiledPass } from "#/reviews/types.ts";
 
-import type { CommittedMarks } from "./outputs/marks.ts";
 import { runReport } from "./report.ts";
-import type { CallEvent } from "./steps/call.ts";
-import type { CompiledPass } from "./types.ts";
 
 const kinds = {
   "mechanics.call": "call",
