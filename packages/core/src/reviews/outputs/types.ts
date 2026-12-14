@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { toJsonSchema } from "#/json_schema.ts";
-import type { Bindings } from "#/reviews/bindings.ts";
+import type { Bindings } from "#/reviews/pass/bindings.ts";
 
 import type { Commit } from "./commit.ts";
 

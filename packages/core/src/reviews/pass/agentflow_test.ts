@@ -2,10 +2,9 @@ import { assert, assertEquals } from "@std/assert";
 import { Result } from "effect";
 import { test } from "vitest";
 
-import { readPass } from "#/reviews/pass/check.ts";
-import { compilePass } from "#/reviews/pass/compile.ts";
-
 import { agentflowDefinition } from "./agentflow.ts";
+import { readPass } from "./check.ts";
+import { compilePass } from "./compile.ts";
 
 const compiled = (yaml: string) => {
   const checked = readPass(yaml);

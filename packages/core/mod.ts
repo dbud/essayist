@@ -64,7 +64,7 @@ export {
 export { savePass } from "#/reviews/pass/save.ts";
 export { startReview, startRun } from "#/reviews/start.ts";
 export { PassInvalidError } from "#/reviews/pass/document.ts";
-export { agentflowDefinition } from "#/reviews/pipeline/agentflow.ts";
+export { agentflowDefinition } from "#/reviews/pass/agentflow.ts";
 export type { ReviewObserver } from "#/reviews/drive/observer/types.ts";
 export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/drive/runner.ts";
 export { driveReviewRun, type DriveServices } from "#/reviews/drive/drive.ts";

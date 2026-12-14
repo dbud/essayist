@@ -2,8 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { Result } from "effect";
 import { test } from "vitest";
 
-import { constant, local, upstream } from "#/reviews/bindings.ts";
-
+import { constant, local, upstream } from "./bindings.ts";
 import { checkPass, readPass } from "./check.ts";
 import { parsePass } from "./document.ts";
 

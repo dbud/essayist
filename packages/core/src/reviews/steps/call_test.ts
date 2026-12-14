@@ -7,7 +7,7 @@ import { artifactsOf } from "#/flow/artifacts.ts";
 import { skip } from "#/flow/step.ts";
 import type { Prompt } from "#/model/provider.ts";
 import { ModelClient } from "#/model/service.ts";
-import { constant, local, upstream } from "#/reviews/bindings.ts";
+import { constant, local, upstream } from "#/reviews/pass/bindings.ts";
 
 import { type CallConfig, callStep, PromptRenderError } from "./call.ts";
 

@@ -5,7 +5,7 @@ import { skip, step } from "#/flow/step.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
 import type { Prompt } from "#/model/provider.ts";
 import { ModelCallRecord, ModelClient } from "#/model/service.ts";
-import { Bindings, type Lookup, resolveBindings } from "#/reviews/bindings.ts";
+import { Bindings, type Lookup, resolveBindings } from "#/reviews/pass/bindings.ts";
 import { joinBlocks } from "#/text/markdown.ts";
 import { renderTemplate, TemplateError } from "#/text/template.ts";
 

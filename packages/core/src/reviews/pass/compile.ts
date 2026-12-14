@@ -1,11 +1,11 @@
 import { Record, Schema } from "effect";
 
 import type { FlowNode } from "#/flow/graph.ts";
-import { upstreamNodes } from "#/reviews/bindings.ts";
 import { type ReviewStepConfig, type ReviewStepKind, reviewSteps } from "#/reviews/steps.ts";
 import type { CallConfig } from "#/reviews/steps/call.ts";
 import type { CompiledPass } from "#/reviews/types.ts";
 
+import { upstreamNodes } from "./bindings.ts";
 import type { CheckedPass, CheckedStep } from "./check.ts";
 import { type PassDocument, RUN_INPUTS, type RunInputValues } from "./document.ts";
 
