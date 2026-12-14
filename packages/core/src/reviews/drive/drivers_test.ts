@@ -1,13 +1,13 @@
 import { expect, layer } from "@effect/vitest";
 import { Effect } from "effect";
 
+import { ReviewRuns } from "#/reviews/service.ts";
+import { collectReports, layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
+import type { RunRef } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { RunDrivers, wakeStaleRuns } from "./drivers.ts";
-import { DEFAULT_REVIEW_PACING, ReviewPacing } from "./pipeline/pacing.ts";
-import { ReviewRuns } from "./service.ts";
-import { collectReports, layerTestWorkspace, reviewedFile } from "./testing.ts";
-import type { RunRef } from "./types.ts";
+import { DEFAULT_REVIEW_PACING, ReviewPacing } from "./pacing.ts";
 
 layer(layerTestWorkspace, { buildPerTest: true })((it) => {
   it.effect(

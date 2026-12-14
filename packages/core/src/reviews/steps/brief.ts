@@ -4,7 +4,7 @@ import { Brief } from "#/files/brief.ts";
 import { Files } from "#/files/service.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { step } from "#/flow/step.ts";
-import { ReviewPin } from "#/reviews/pin.ts";
+import { ReviewPin } from "#/reviews/drive/pin.ts";
 
 export const brief = artifactType("brief", Brief);
 

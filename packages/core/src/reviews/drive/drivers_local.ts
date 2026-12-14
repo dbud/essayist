@@ -1,11 +1,12 @@
 import { Context, Duration, Effect, Fiber, FiberMap, Layer, Option, Schedule } from "effect";
 
+import type { ReviewRuns } from "#/reviews/service.ts";
+import type { RunRef } from "#/reviews/types.ts";
+
+import { driveReviewRun, type DriveServices } from "./drive.ts";
 import { RunDrivers, wakeStaleRuns } from "./drivers.ts";
-import { driveReviewRun, type DriveServices } from "./pipeline/drive.ts";
-import { noopObserver } from "./pipeline/observer/noop.ts";
-import { ReviewPacing } from "./pipeline/pacing.ts";
-import type { ReviewRuns } from "./service.ts";
-import type { RunRef } from "./types.ts";
+import { noopObserver } from "./observer/noop.ts";
+import { ReviewPacing } from "./pacing.ts";
 
 export interface Interface {
   /** Waits for the drive of a run to end. Returns at once without a drive in this process. */

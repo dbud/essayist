@@ -55,16 +55,20 @@ export {
 } from "#/model/provider.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
 export { type CheckedPass, readPass, withModel } from "#/reviews/pass/check.ts";
-export { RunDrivers, wakeStaleRuns } from "#/reviews/drivers.ts";
-export { layerLocalDrivers, layerWakeStaleRuns, LocalDrivers } from "#/reviews/drivers_local.ts";
+export { RunDrivers, wakeStaleRuns } from "#/reviews/drive/drivers.ts";
+export {
+  layerLocalDrivers,
+  layerWakeStaleRuns,
+  LocalDrivers,
+} from "#/reviews/drive/drivers_local.ts";
 export { savePass } from "#/reviews/pass/save.ts";
 export { startReview, startRun } from "#/reviews/start.ts";
 export { PassInvalidError } from "#/reviews/pass/document.ts";
 export { agentflowDefinition } from "#/reviews/pipeline/agentflow.ts";
-export type { ReviewObserver } from "#/reviews/pipeline/observer/types.ts";
-export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/pipeline/runner.ts";
-export { driveReviewRun, type DriveServices } from "#/reviews/pipeline/drive.ts";
-export { DEFAULT_REVIEW_PACING, ReviewPacing } from "#/reviews/pipeline/pacing.ts";
+export type { ReviewObserver } from "#/reviews/drive/observer/types.ts";
+export { ReviewLeaseTakenError, resumeReviewRun } from "#/reviews/drive/runner.ts";
+export { driveReviewRun, type DriveServices } from "#/reviews/drive/drive.ts";
+export { DEFAULT_REVIEW_PACING, ReviewPacing } from "#/reviews/drive/pacing.ts";
 export {
   feedTraceEvent,
   loadProgressFeed,

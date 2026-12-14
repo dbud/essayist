@@ -3,13 +3,13 @@ import { Duration, Effect } from "effect";
 import { TestClock } from "effect/testing";
 
 import { createFakeModel } from "#/model/testing.ts";
+import { ReviewRuns } from "#/reviews/service.ts";
+import { layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { RunDrivers } from "./drivers.ts";
 import { layerLocalDrivers, layerWakeStaleRuns, LocalDrivers } from "./drivers_local.ts";
-import { ReviewPacing } from "./pipeline/pacing.ts";
-import { ReviewRuns } from "./service.ts";
-import { layerTestWorkspace, reviewedFile } from "./testing.ts";
+import { ReviewPacing } from "./pacing.ts";
 
 const PACING = { heartbeatMs: 1_000, staleMs: 3_000, retryMs: 5_000 };
 

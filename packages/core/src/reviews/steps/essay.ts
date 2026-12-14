@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect";
 import { Files } from "#/files/service.ts";
 import { artifactType } from "#/flow/artifact.ts";
 import { step } from "#/flow/step.ts";
-import { ReviewPin } from "#/reviews/pin.ts";
+import { ReviewPin } from "#/reviews/drive/pin.ts";
 import { numberLines } from "#/text/lines.ts";
 
 export const essay = artifactType("essay", Schema.String);

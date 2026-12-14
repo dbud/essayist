@@ -1,8 +1,9 @@
 import { Context, Effect } from "effect";
 
-import { ReviewPacing } from "./pipeline/pacing.ts";
-import { ReviewRuns } from "./service.ts";
-import type { RunRef } from "./types.ts";
+import { ReviewRuns } from "#/reviews/service.ts";
+import type { RunRef } from "#/reviews/types.ts";
+
+import { ReviewPacing } from "./pacing.ts";
 
 export interface Interface {
   /** Starts driving the run in the background. Waking a run twice drives it once. */

@@ -17,7 +17,6 @@ import type { Artifact } from "#/flow/artifact.ts";
 import { artifactsOf } from "#/flow/artifacts.ts";
 import { type FlowEvent, FlowRunner } from "#/flow/runner.ts";
 import { Ids } from "#/idsRef.ts";
-import { ReviewPin } from "#/reviews/pin.ts";
 import { ReviewRuns } from "#/reviews/service.ts";
 import { type ReviewServices, reviewSteps } from "#/reviews/steps.ts";
 import type { CallEvent } from "#/reviews/steps/call.ts";
@@ -31,6 +30,7 @@ import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 import { tolerate } from "./observer/tolerate.ts";
 import type { ReviewObserver } from "./observer/types.ts";
 import { ReviewPacing } from "./pacing.ts";
+import { ReviewPin } from "./pin.ts";
 
 /** Another driver holds a live lease on the run. */
 export class ReviewLeaseTakenError extends Schema.TaggedError<ReviewLeaseTakenError>()(
