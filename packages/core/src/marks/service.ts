@@ -19,7 +19,7 @@ export interface Interface {
    * current workspace.
    */
   save(input: MarkInput): Effect.Effect<Mark>;
-  /** The marks of a run, oldest first. */
+  /** The marks of a run, in the order of the text. */
   ofRun(runId: string): Effect.Effect<ReadonlyArray<Mark>, never, WorkspaceId>;
 }
 

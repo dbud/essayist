@@ -8,6 +8,7 @@ const SHAPES: Readonly<Record<string, string>> = {
   source: "input",
   brief: "input",
   attachments: "input",
+  reviews: "input",
   call: "task",
   "marks.commit": "action",
   forward: "input",

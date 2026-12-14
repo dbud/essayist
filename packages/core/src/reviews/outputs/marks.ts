@@ -6,6 +6,7 @@ import { type InputCountError, type InputError, inputsOf } from "#/flow/inputs.t
 import { skip, step } from "#/flow/step.ts";
 import { anchorText } from "#/marks/anchor.ts";
 import { Marks } from "#/marks/service.ts";
+import type { Mark } from "#/marks/types.ts";
 import { constant } from "#/reviews/bindings.ts";
 import { ReviewPin } from "#/reviews/pin.ts";
 import { numberLines, offsetToLine } from "#/text/lines.ts";
@@ -38,6 +39,14 @@ export type MarkProposal = typeof MarkProposal.Type;
 /** A proposal placed on the version, on the line where it was found. */
 export const PlacedMark = Schema.Struct({ ...MarkProposal.fields, line: Schema.Int });
 export type PlacedMark = typeof PlacedMark.Type;
+
+/** A saved mark with its line in `content`, the text of the version it was placed on. */
+export function placedMark(
+  { selectedText, comment, label, offset }: Mark,
+  content: string,
+): PlacedMark {
+  return { selectedText, comment, label, line: offsetToLine(content, offset) };
+}
 
 export const RejectedMark = Schema.Struct({
   ...MarkProposal.fields,
@@ -111,8 +120,8 @@ export const placeMarks = Effect.fn("placeMarks")(function* (
       const anchor = anchorText(text, proposal);
       if (Option.isNone(anchor)) return Result.fail(textNotFound(proposal, content));
       const { label, comment } = proposal;
-      yield* marks.save({ ...anchor.value, runId, label, comment });
-      return Result.succeed({ ...proposal, line: offsetToLine(content, anchor.value.offset) });
+      const mark = yield* marks.save({ ...anchor.value, runId, label, comment });
+      return Result.succeed(placedMark(mark, content));
     });
 
   const outcomes = yield* Effect.forEach(proposals, place);

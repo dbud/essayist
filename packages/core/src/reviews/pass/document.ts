@@ -6,12 +6,13 @@ import type { ReviewStepKind, reviewSteps } from "#/reviews/pipeline/steps.ts";
 
 /**
  * The inputs of a run, by the name templates use, with the kind of the node that outputs each: the
- * essay with numbered lines, the brief of the version, and the files attached to the run.
+ * essay with numbered lines, the brief of the version, and the files and reviews given to the run.
  */
 export const RUN_INPUTS = {
   essay: "source",
   brief: "brief",
   attachments: "attachments",
+  reviews: "reviews",
 } as const satisfies Readonly<Record<string, ReviewStepKind>>;
 
 type RunInputName = keyof typeof RUN_INPUTS;

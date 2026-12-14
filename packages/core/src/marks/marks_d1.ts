@@ -41,7 +41,7 @@ export const layerMarksD1: Layer.Layer<Marks, never, D1Client.D1Client> = Layer.
         JOIN review_runs r ON r.id = m.runId
         JOIN files f ON f.id = r.fileId
         WHERE m.runId = ${runId} AND f.wsId = ${wsId}
-        ORDER BY m.createdAt, m.rowid`,
+        ORDER BY m.offset, m.createdAt, m.rowid`,
     });
 
     const save = Effect.fn("Marks.save")(function* (input: MarkInput) {

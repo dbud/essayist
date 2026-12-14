@@ -123,6 +123,17 @@ steps:
     output: summary
 `);
 
+/** A summary step that reads the reviews given to the run. */
+const READS_REVIEWS = checked(`
+name: Reads reviews
+models: [m/a]
+result: summary
+steps:
+  summary:
+    prompt: "{{reviews}}"
+    output: summary
+`);
+
 const TEXT = '{"text":"Drafts are raw material."}';
 const SUMMARY = '{"summary":"Solid draft."}';
 const BRAVE = '{"marks":[{"selectedText":"brave","comment":"Good.","label":"grammar"}]}';
@@ -373,6 +384,69 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
       assertEquals(run.status, "failed");
       assertEquals(Option.getOrUndefined(run.error), "file no-such-file does not exist");
+    }),
+  );
+
+  it.effect("resumeReviewRun -- renders the reviews given to the run, marks in text order", () =>
+    Effect.gen(function* () {
+      const backwards =
+        '{"marks":[{"selectedText":"world","comment":"Vague.","label":"grammar"},' +
+        '{"selectedText":"brave","comment":"Good.","label":"grammar"}]}';
+      const reviewed = yield* review(FULL, "hello brave\nnew world").pipe(
+        Effect.provide(
+          createFakeModel([{ text: TEXT }, { text: backwards }, { text: SUMMARY }]).model,
+        ),
+      );
+      const { model, prompts } = createFakeModel([{ text: SUMMARY }]);
+      const created = yield* ReviewRuns.use((runs) =>
+        runs.createRun({
+          fileId: reviewed.fileId,
+          versionId: reviewed.versionId,
+          reviewPassId: "judge",
+          compiled: compilePass(READS_REVIEWS, { reviews: { runs: [reviewed.id] } }),
+        }),
+      );
+
+      const run = yield* resume(created.id).pipe(Effect.provide(model));
+
+      assertEquals(run.status, "completed");
+      const listed = [
+        "- result:",
+        "    summary: Solid draft.",
+        "  marks:",
+        "    - selectedText: brave",
+        "      comment: Good.",
+        "      label: grammar",
+        "      line: 1",
+        "    - selectedText: world",
+        "      comment: Vague.",
+        "      label: grammar",
+        "      line: 2",
+        "",
+      ].join("\n");
+      assert(prompts[0].startsWith(listed), prompts[0]);
+    }),
+  );
+
+  it.effect("resumeReviewRun -- a review that has not completed fails the run", () =>
+    Effect.gen(function* () {
+      const running = yield* createRun(FULL, "hello world");
+      const other = yield* Effect.orDie(
+        Files.use((files) => files.createAt("other.md", "hello world")),
+      );
+      const created = yield* ReviewRuns.use((runs) =>
+        runs.createRun({
+          fileId: other.file.id,
+          versionId: other.version.id,
+          reviewPassId: "judge",
+          compiled: compilePass(READS_REVIEWS, { reviews: { runs: [running.id] } }),
+        }),
+      );
+
+      const run = yield* resume(created.id).pipe(Effect.provide(createFakeModel([]).model));
+
+      assertEquals(run.status, "failed");
+      assertEquals(Option.getOrUndefined(run.error), `Run ${running.id} is running, not completed`);
     }),
   );
 
