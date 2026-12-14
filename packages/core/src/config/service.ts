@@ -20,7 +20,7 @@ export interface Interface {
   listReviewPasses(): Effect.Effect<ReadonlyArray<ReviewPass>>;
 
   // the active review pass
-  getActiveReviewPassId(): Effect.Effect<Option.Option<string>>;
+  findActiveReviewPassId(): Effect.Effect<Option.Option<string>>;
   /** Make a pass the active one; false when there is no such pass. */
   setActiveReviewPass(reviewPassId: string): Effect.Effect<boolean>;
   clearActiveReviewPass(): Effect.Effect<void>;

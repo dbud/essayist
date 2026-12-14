@@ -3,7 +3,7 @@ import { Effect, Layer, Schema } from "effect";
 import { McpServer, Tool, Toolkit } from "effect/ai";
 
 import { formatProgress, formatReview } from "#/format.ts";
-import { latestReview, listReviews, reviewEssay, ReviewTarget } from "#/reviews.ts";
+import { loadLatestReview, listReviews, reviewEssay, ReviewTarget } from "#/reviews.ts";
 import type { HarnessServices } from "#/services.ts";
 
 const Run = Tool.make("run", {
@@ -47,7 +47,7 @@ const layerHandlers = Tools.toLayer(
 
     return {
       run: (target) => respond(Effect.map(reviewEssay(target), formatReview)),
-      results: (target) => respond(Effect.map(latestReview(target), formatReview)),
+      results: (target) => respond(Effect.map(loadLatestReview(target), formatReview)),
       status: ({ experiment }) =>
         respond(
           Effect.map(listReviews(experiment), (reviews) =>

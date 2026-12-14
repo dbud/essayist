@@ -12,7 +12,7 @@ export const listExperiments = Effect.gen(function* () {
 });
 
 /** The workspace of an existing experiment. */
-export const findExperiment = Effect.fn("findExperiment")(function* (name: string) {
+export const getExperiment = Effect.fn("getExperiment")(function* (name: string) {
   const experiments = yield* listExperiments;
   const found = experiments.find((experiment) => experiment.name === name);
   if (found !== undefined) return found;

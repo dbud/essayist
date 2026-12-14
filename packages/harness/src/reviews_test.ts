@@ -6,7 +6,7 @@ import { Effect, FileSystem, Option } from "effect";
 import { TestClock } from "effect/testing";
 
 import { inExperiment, listExperiments } from "./experiments.ts";
-import { latestReview, reviewEssay, startReview } from "./reviews.ts";
+import { loadLatestReview, reviewEssay, startReview } from "./reviews.ts";
 import { layerHarness } from "./services.ts";
 import { layerTest, layerTestRoot, TestRoot } from "./testing.ts";
 
@@ -112,7 +112,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
     }),
   );
 
-  it.effect("latestReview finds the newest run of an essay with a pass", () =>
+  it.effect("loadLatestReview finds the newest run of an essay with a pass", () =>
     Effect.gen(function* () {
       const target = { experiment: "latest", pass: "marks", essay: "drafts", model: "stub" };
       yield* reviewEssay(target);
@@ -120,15 +120,15 @@ layer(layerTest, { buildPerTest: true })((it) => {
       const second = yield* reviewEssay(target);
       yield* reviewEssay({ ...target, pass: "first" });
 
-      expect(yield* latestReview(target)).toEqual(second);
+      expect(yield* loadLatestReview(target)).toEqual(second);
     }),
   );
 
-  it.effect("latestReview fails for a pass without a review", () =>
+  it.effect("loadLatestReview fails for a pass without a review", () =>
     Effect.gen(function* () {
       const target = { experiment: "latest", pass: "marks", essay: "drafts", model: "stub" };
       yield* reviewEssay(target);
-      const error = yield* Effect.flip(latestReview({ ...target, pass: "first" }));
+      const error = yield* Effect.flip(loadLatestReview({ ...target, pass: "first" }));
       expect(error.message).toBe('no review at first/stub/drafts.md in "latest"');
     }),
   );

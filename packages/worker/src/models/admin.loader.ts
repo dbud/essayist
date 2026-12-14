@@ -13,7 +13,7 @@ export function adminConfigLoader(): Effect.Effect<
     return {
       categories: yield* config.listCategories(),
       reviewPasses: yield* config.listReviewPasses(),
-      activeReviewPassId: yield* config.getActiveReviewPassId(),
+      activeReviewPassId: yield* config.findActiveReviewPassId(),
     };
   });
 }

@@ -44,7 +44,7 @@ export const startReview = Effect.fn("startReview")(function* (fileId: string) {
   }
 
   const config = yield* ReviewConfig;
-  const passId = yield* config.getActiveReviewPassId();
+  const passId = yield* config.findActiveReviewPassId();
   if (Option.isNone(passId)) {
     return yield* Effect.fail(new ConfigMissingError({ what: "active review pass" }));
   }

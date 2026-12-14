@@ -78,18 +78,18 @@ layer(testLayerD1(layerReviewConfigD1), { buildPerTest: true })((it) => {
       const config = yield* ReviewConfig;
       yield* config.saveReviewPass(pass("a"));
       yield* config.saveReviewPass(pass("b"));
-      assertEquals(yield* config.getActiveReviewPassId(), Option.none());
+      assertEquals(yield* config.findActiveReviewPassId(), Option.none());
 
       assertEquals(yield* config.setActiveReviewPass("a"), true);
       assertEquals(yield* config.setActiveReviewPass("b"), true);
-      assertEquals(yield* config.getActiveReviewPassId(), Option.some("b"));
+      assertEquals(yield* config.findActiveReviewPassId(), Option.some("b"));
 
       // a missing pass leaves the active one as it is
       assertEquals(yield* config.setActiveReviewPass("ghost"), false);
-      assertEquals(yield* config.getActiveReviewPassId(), Option.some("b"));
+      assertEquals(yield* config.findActiveReviewPassId(), Option.some("b"));
 
       yield* config.clearActiveReviewPass();
-      assertEquals(yield* config.getActiveReviewPassId(), Option.none());
+      assertEquals(yield* config.findActiveReviewPassId(), Option.none());
     }),
   );
 
@@ -99,9 +99,9 @@ layer(testLayerD1(layerReviewConfigD1), { buildPerTest: true })((it) => {
       yield* config.saveReviewPass(pass("a"));
       yield* config.setActiveReviewPass("a");
       yield* config.saveReviewPass(pass("a", "Renamed"));
-      assertEquals(yield* config.getActiveReviewPassId(), Option.some("a"));
+      assertEquals(yield* config.findActiveReviewPassId(), Option.some("a"));
       yield* config.deleteReviewPass("a");
-      assertEquals(yield* config.getActiveReviewPassId(), Option.none());
+      assertEquals(yield* config.findActiveReviewPassId(), Option.none());
     }),
   );
 });

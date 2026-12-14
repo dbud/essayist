@@ -41,7 +41,7 @@ export const exportPass = Command.make(
   },
   Effect.fn("export-pass")(function* ({ id, out }) {
     const config = yield* ReviewConfig;
-    const passId = Option.isSome(id) ? id : yield* config.getActiveReviewPassId();
+    const passId = Option.isSome(id) ? id : yield* config.findActiveReviewPassId();
     if (Option.isNone(passId)) {
       return yield* new CommandError({ message: "no active pass; name one by its id" });
     }

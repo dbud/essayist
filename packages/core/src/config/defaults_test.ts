@@ -14,7 +14,7 @@ layer(testLayerD1(layerReviewConfigD1), { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       assertEquals(yield* seedDefaultConfig, true);
       const config = yield* ReviewConfig;
-      assertEquals(yield* config.getActiveReviewPassId(), Option.some(DEFAULT_REVIEW_PASS_ID));
+      assertEquals(yield* config.findActiveReviewPassId(), Option.some(DEFAULT_REVIEW_PASS_ID));
       assertEquals(
         (yield* config.listCategories()).map(({ id }) => id),
         ["evidence", "grammar", "structure", "thesis", "tone"],

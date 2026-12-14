@@ -11,7 +11,7 @@ import {
 } from "@essayist/core";
 import { Effect, Schema } from "effect";
 
-import { findExperiment, inExperiment } from "./experiments.ts";
+import { getExperiment, inExperiment } from "./experiments.ts";
 import { Folder } from "./folder.ts";
 
 export const ReviewTarget = Schema.Struct({
@@ -62,8 +62,8 @@ export const reviewEssay = Effect.fn("reviewEssay")(function* (target: ReviewTar
 });
 
 /** The latest review of an essay with a pass and a model. */
-export const latestReview = Effect.fn("latestReview")(function* (target: ReviewTarget) {
-  const experiment = yield* findExperiment(target.experiment);
+export const loadLatestReview = Effect.fn("loadLatestReview")(function* (target: ReviewTarget) {
+  const experiment = yield* getExperiment(target.experiment);
   return yield* Effect.gen(function* () {
     const file = yield* Files.use((files) => files.getFileAt(essayPath(target)));
     const runs = yield* ReviewRuns.use((store) => store.listRuns(file.id));
@@ -85,7 +85,7 @@ const essayPath = ({ pass, model, essay }: ReviewTarget) => `${pass}/${model}/${
 
 /** The reviews of an experiment with their progress, newest first. */
 export const listReviews = Effect.fn("listReviews")(function* (experiment: string) {
-  const { id } = yield* findExperiment(experiment);
+  const { id } = yield* getExperiment(experiment);
   return yield* ReviewRuns.use((store) => store.listRuns()).pipe(
     Effect.flatMap(
       Effect.forEach((run) =>

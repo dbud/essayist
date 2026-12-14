@@ -8,7 +8,7 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
   UserState,
   Effect.gen(function* () {
     const client = yield* D1Client.D1Client;
-    const findLastOpened = SqlSchema.findOneOption({
+    const selectLastOpened = SqlSchema.findOneOption({
       Request: Schema.Struct({ userId: Schema.String }),
       Result: Schema.Struct({ wsId: Schema.String }),
       execute: ({ userId }) =>
@@ -30,7 +30,7 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
         ON CONFLICT (userId, wsId) DO UPDATE SET openedAt = excluded.openedAt`,
     });
 
-    const findSelectedFile = SqlSchema.findOneOption({
+    const selectSelectedFile = SqlSchema.findOneOption({
       Request: Schema.Struct({ userId: Schema.String, wsId: Schema.String }),
       Result: Schema.Struct({ fileId: Schema.String }),
       execute: ({ userId, wsId }) =>
@@ -53,9 +53,9 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
         ON CONFLICT (userId, wsId) DO UPDATE SET selectedFileId = excluded.selectedFileId`,
     });
 
-    const getSelectedWorkspace = Effect.fn("UserState.getSelectedWorkspace")((userId: string) =>
+    const findSelectedWorkspace = Effect.fn("UserState.findSelectedWorkspace")((userId: string) =>
       Effect.map(
-        Effect.orDie(findLastOpened({ userId })),
+        Effect.orDie(selectLastOpened({ userId })),
         Option.map(({ wsId }) => wsId),
       ),
     );
@@ -67,11 +67,12 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
       yield* Effect.orDie(upsertOpened({ userId, wsId, at: yield* DateTime.now }));
     });
 
-    const getSelectedFile = Effect.fn("UserState.getSelectedFile")((userId: string, wsId: string) =>
-      Effect.map(
-        Effect.orDie(findSelectedFile({ userId, wsId })),
-        Option.map(({ fileId }) => fileId),
-      ),
+    const findSelectedFile = Effect.fn("UserState.findSelectedFile")(
+      (userId: string, wsId: string) =>
+        Effect.map(
+          Effect.orDie(selectSelectedFile({ userId, wsId })),
+          Option.map(({ fileId }) => fileId),
+        ),
     );
 
     const setSelectedFile = Effect.fn("UserState.setSelectedFile")(function* (
@@ -83,9 +84,9 @@ export const layerUserStateD1: Layer.Layer<UserState, never, D1Client.D1Client> 
     });
 
     return UserState.of({
-      getSelectedWorkspace,
+      findSelectedWorkspace,
       setSelectedWorkspace,
-      getSelectedFile,
+      findSelectedFile,
       setSelectedFile,
     });
   }),

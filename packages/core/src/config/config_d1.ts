@@ -12,17 +12,17 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
     ReviewConfig,
     Effect.gen(function* () {
       const client = yield* D1Client.D1Client;
-      const findCategory = SqlSchema.findOne({
+      const selectCategory = SqlSchema.findOne({
         Request: Schema.Struct({ id: Schema.String }),
         Result: Category,
         execute: ({ id }) => client`SELECT * FROM categories WHERE id = ${id}`,
       });
-      const findCategories = SqlSchema.findAll({
+      const selectCategories = SqlSchema.findAll({
         Request: Schema.Void,
         Result: Category,
         execute: () => client`SELECT * FROM categories ORDER BY id`,
       });
-      const findCategoriesIn = SqlSchema.findAll({
+      const selectCategoriesIn = SqlSchema.findAll({
         Request: Schema.Struct({ ids: Schema.Array(Schema.String) }),
         Result: Category,
         execute: ({ ids }) => client`SELECT * FROM categories WHERE ${client.in("id", ids)}`,
@@ -36,12 +36,12 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
           color = excluded.color`,
       });
 
-      const findReviewPass = SqlSchema.findOne({
+      const selectReviewPass = SqlSchema.findOne({
         Request: Schema.Struct({ id: Schema.String }),
         Result: ReviewPass,
         execute: ({ id }) => client`SELECT * FROM review_passes WHERE id = ${id}`,
       });
-      const findReviewPasses = SqlSchema.findAll({
+      const selectReviewPasses = SqlSchema.findAll({
         Request: Schema.Void,
         Result: ReviewPass,
         execute: () => client`SELECT * FROM review_passes ORDER BY id`,
@@ -53,7 +53,7 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
           client`INSERT INTO review_passes ${client.insert([pass])}
         ON CONFLICT (id) DO UPDATE SET name = excluded.name`,
       });
-      const findActiveReviewPass = SqlSchema.findOneOption({
+      const selectActiveReviewPass = SqlSchema.findOneOption({
         Request: Schema.Void,
         Result: Schema.Struct({ id: Schema.String }),
         execute: () => client`SELECT id FROM review_passes WHERE active = 1`,
@@ -62,13 +62,13 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
       const missing = (what: string) => () => new ConfigMissingError({ what });
 
       const getCategory = Effect.fn("ReviewConfig.getCategory")((id: string) =>
-        required(findCategory({ id }), missing(`category "${id}"`)),
+        required(selectCategory({ id }), missing(`category "${id}"`)),
       );
       const getCategories = Effect.fn("ReviewConfig.getCategories")(function* (
         ids: readonly string[],
       ) {
         if (ids.length === 0) return [];
-        const found = yield* Effect.orDie(findCategoriesIn({ ids }));
+        const found = yield* Effect.orDie(selectCategoriesIn({ ids }));
         const byId = new Map(found.map((category) => [category.id, category]));
         const absent = ids.filter((id) => !byId.has(id));
         if (absent.length > 0) {
@@ -84,11 +84,11 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
         Effect.asVoid(Effect.orDie(client`DELETE FROM categories WHERE id = ${id}`)),
       );
       const listCategories = Effect.fn("ReviewConfig.listCategories")(() =>
-        Effect.orDie(findCategories(undefined)),
+        Effect.orDie(selectCategories(undefined)),
       );
 
       const getReviewPass = Effect.fn("ReviewConfig.getReviewPass")((id: string) =>
-        required(findReviewPass({ id }), missing(`review pass "${id}"`)),
+        required(selectReviewPass({ id }), missing(`review pass "${id}"`)),
       );
       const saveReviewPass = Effect.fn("ReviewConfig.saveReviewPass")((pass: ReviewPass) =>
         Effect.orDie(upsertReviewPass(pass)),
@@ -97,12 +97,12 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
         Effect.asVoid(Effect.orDie(client`DELETE FROM review_passes WHERE id = ${id}`)),
       );
       const listReviewPasses = Effect.fn("ReviewConfig.listReviewPasses")(() =>
-        Effect.orDie(findReviewPasses(undefined)),
+        Effect.orDie(selectReviewPasses(undefined)),
       );
 
-      const getActiveReviewPassId = Effect.fn("ReviewConfig.getActiveReviewPassId")(() =>
+      const findActiveReviewPassId = Effect.fn("ReviewConfig.findActiveReviewPassId")(() =>
         Effect.map(
-          Effect.orDie(findActiveReviewPass(undefined)),
+          Effect.orDie(selectActiveReviewPass(undefined)),
           Option.map(({ id }) => id),
         ),
       );
@@ -135,7 +135,7 @@ export const layerReviewConfigD1: Layer.Layer<ReviewConfig, never, D1Client.D1Cl
         saveReviewPass,
         deleteReviewPass,
         listReviewPasses,
-        getActiveReviewPassId,
+        findActiveReviewPassId,
         setActiveReviewPass,
         clearActiveReviewPass,
       });

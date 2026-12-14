@@ -14,7 +14,7 @@ export function workspacesLoader(
   return Effect.gen(function* () {
     const workspaces = yield* Workspaces.use((store) => store.listWorkspacesForUser(userId));
     const ids = workspaces.map(({ workspace }) => workspace.id);
-    const persisted = yield* UserState.use((store) => store.getSelectedWorkspace(userId));
+    const persisted = yield* UserState.use((store) => store.findSelectedWorkspace(userId));
     const selectedId =
       choose?.(ids) ?? ids.find((id) => Option.contains(persisted, id)) ?? ids[0] ?? null;
     return { workspaces, selectedId };

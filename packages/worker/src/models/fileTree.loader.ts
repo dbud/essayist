@@ -15,7 +15,7 @@ export function fileTreeLoader(
 ): Effect.Effect<typeof FileTreeData.Type, never, Files | UserState> {
   return Effect.gen(function* () {
     const files = yield* Files.use((store) => store.listFiles());
-    const persisted = yield* UserState.use((store) => store.getSelectedFile(userId, wsId));
+    const persisted = yield* UserState.use((store) => store.findSelectedFile(userId, wsId));
     const selected =
       files.find((entry) => entry.file.path === pathIntent) ??
       files.find((entry) => Option.contains(persisted, entry.file.id)) ??

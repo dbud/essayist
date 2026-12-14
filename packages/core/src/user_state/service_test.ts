@@ -45,12 +45,12 @@ layer(layerTest, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const state = yield* UserState;
       const { userId, ids } = yield* userWith("a@example.com", "One", "Two");
-      assertEquals(yield* state.getSelectedWorkspace(userId), Option.none());
+      assertEquals(yield* state.findSelectedWorkspace(userId), Option.none());
       yield* open(userId, ids[0]);
       yield* open(userId, ids[1]);
-      assertEquals(yield* state.getSelectedWorkspace(userId), Option.some(ids[1]));
+      assertEquals(yield* state.findSelectedWorkspace(userId), Option.some(ids[1]));
       yield* open(userId, ids[0]);
-      assertEquals(yield* state.getSelectedWorkspace(userId), Option.some(ids[0]));
+      assertEquals(yield* state.findSelectedWorkspace(userId), Option.some(ids[0]));
     }),
   );
 
@@ -65,8 +65,8 @@ layer(layerTest, { buildPerTest: true })((it) => {
 
       yield* Effect.orDie(workspaces.removeMember(ids[0], userId));
       const state = yield* UserState;
-      assertEquals(yield* state.getSelectedWorkspace(userId), Option.some(own[0]));
-      assertEquals(yield* state.getSelectedWorkspace(owner), Option.none());
+      assertEquals(yield* state.findSelectedWorkspace(userId), Option.some(own[0]));
+      assertEquals(yield* state.findSelectedWorkspace(owner), Option.none());
     }),
   );
 
@@ -77,7 +77,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
       yield* open(userId, ids[1]);
       yield* Workspaces.use((workspaces) => workspaces.deleteWorkspace(ids[1], userId));
       assertEquals(
-        yield* UserState.use((state) => state.getSelectedWorkspace(userId)),
+        yield* UserState.use((state) => state.findSelectedWorkspace(userId)),
         Option.some(ids[0]),
       );
     }),
@@ -90,14 +90,14 @@ layer(layerTest, { buildPerTest: true })((it) => {
       const a = yield* createFile(ids[0], "a.md");
       const c = yield* createFile(ids[0], "c.md");
       const b = yield* createFile(ids[1], "b.md");
-      assertEquals(yield* state.getSelectedFile(userId, ids[0]), Option.none());
+      assertEquals(yield* state.findSelectedFile(userId, ids[0]), Option.none());
 
       yield* state.setSelectedFile(userId, ids[0], a);
       yield* state.setSelectedFile(userId, ids[1], b);
-      assertEquals(yield* state.getSelectedFile(userId, ids[0]), Option.some(a));
-      assertEquals(yield* state.getSelectedFile(userId, ids[1]), Option.some(b));
+      assertEquals(yield* state.findSelectedFile(userId, ids[0]), Option.some(a));
+      assertEquals(yield* state.findSelectedFile(userId, ids[1]), Option.some(b));
       yield* state.setSelectedFile(userId, ids[0], c);
-      assertEquals(yield* state.getSelectedFile(userId, ids[0]), Option.some(c));
+      assertEquals(yield* state.findSelectedFile(userId, ids[0]), Option.some(c));
     }),
   );
 
@@ -110,7 +110,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
       yield* state.setSelectedFile(userId, ids[0], a);
       yield* state.setSelectedFile(userId, ids[0], "missing");
       yield* state.setSelectedFile(userId, ids[0], other);
-      assertEquals(yield* state.getSelectedFile(userId, ids[0]), Option.some(a));
+      assertEquals(yield* state.findSelectedFile(userId, ids[0]), Option.some(a));
     }),
   );
 
@@ -124,8 +124,8 @@ layer(layerTest, { buildPerTest: true })((it) => {
       const a = yield* createFile(ids[0], "a.md");
       yield* open(first, ids[0]);
       yield* state.setSelectedFile(first, ids[0], a);
-      assertEquals(yield* state.getSelectedWorkspace(second), Option.none());
-      assertEquals(yield* state.getSelectedFile(second, ids[0]), Option.none());
+      assertEquals(yield* state.findSelectedWorkspace(second), Option.none());
+      assertEquals(yield* state.findSelectedFile(second, ids[0]), Option.none());
     }),
   );
 });
