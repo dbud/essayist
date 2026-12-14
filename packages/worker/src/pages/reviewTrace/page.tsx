@@ -342,7 +342,7 @@ export default function ReviewTracePage({
         <div class="flex-1 min-h-0 overflow-y-auto bg-surface">
           <div class="content-layout">
             <div class="content-main min-w-0 py-10">
-              {view.nodes.length === 0 && view.orphans.length === 0 ? (
+              {view.nodes.length === 0 ? (
                 <div class="swiss-cell--data">No trace events recorded.</div>
               ) : (
                 <div class="grid grid-cols-3 swiss-stack swiss-stack--col swiss-stack--row">
@@ -353,11 +353,6 @@ export default function ReviewTracePage({
                     <SectionHeader key={`step-${step}`} title={step} tone="step" />,
                     ...nodes.map((node) => <NodeSection key={node.nodeId} node={node} />),
                   ])}
-                  {view.orphans.map((event) => (
-                    <div class="swiss-cell--data col-span-3 min-w-0" key={event.seq}>
-                      {pretty(event)}
-                    </div>
-                  ))}
                 </div>
               )}
             </div>

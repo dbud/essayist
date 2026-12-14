@@ -178,8 +178,31 @@ test("groupTraceNodes -- a model call without usage still counts", () => {
   });
 });
 
-test("groupTraceNodes -- orphans a custom event with no node", () => {
-  const { nodes, orphans } = groupTraceNodes(
+test("groupTraceNodes -- a node started again gets a new section only after its node_end", () => {
+  const failed = (at: number): FlowEvent<CallEvent> => ({
+    type: "node_end",
+    nodeId: "analyze",
+    run: { nodeId: "analyze", status: "failed", startedAt: at, completedAt: at, error: "boom" },
+  });
+  const { nodes } = groupTraceNodes(
+    trace([
+      { type: "node_start", nodeId: "analyze" },
+      { type: "node_start", nodeId: "analyze" },
+      failed(1),
+      { type: "node_start", nodeId: "analyze" },
+    ]),
+  );
+  assertEquals(
+    nodes.map(({ nodeId, status }) => [nodeId, status]),
+    [
+      ["analyze", "failed"],
+      ["analyze", undefined],
+    ],
+  );
+});
+
+test("groupTraceNodes -- an event of a node without a node_start opens its section", () => {
+  const { nodes } = groupTraceNodes(
     trace([
       {
         type: "custom",
@@ -188,17 +211,16 @@ test("groupTraceNodes -- orphans a custom event with no node", () => {
       },
     ]),
   );
-  assertEquals(nodes.length, 0);
   assertEquals(
-    orphans.map((e) => e.type),
-    ["custom"],
+    nodes.map(({ nodeId, events }) => [nodeId, events.length]),
+    [["ghost", 1]],
   );
 });
 
 test("groupTraceNodes -- a blocked node opens its own section", () => {
   // A blocked node emits node_end with no node_start, so it must still get a section carrying the
   // reason.
-  const { nodes, orphans } = groupTraceNodes(
+  const { nodes } = groupTraceNodes(
     trace([
       { type: "node_start", nodeId: "structure.propose" },
       {
@@ -224,7 +246,6 @@ test("groupTraceNodes -- a blocked node opens its own section", () => {
     ]),
   );
 
-  assertEquals(orphans.length, 0);
   assertEquals(
     nodes.map((n) => n.nodeId),
     ["structure.propose", "structure.collect"],

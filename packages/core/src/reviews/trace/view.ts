@@ -18,7 +18,7 @@ export interface TraceNodeView {
   events: CallEvent[];
 }
 
-/** Summed over the usage of every model call, attached or orphaned. */
+/** Summed over the usage of every model call. */
 export interface TraceTotals {
   inputTokens: number;
   outputTokens: number;
@@ -27,88 +27,58 @@ export interface TraceTotals {
   modelCalls: number;
 }
 
-/** A trace folded into per-node sections, for rendering. */
+/** A trace folded into a section per node, for rendering. */
 export interface TraceView {
-  /** First-start order; a node started again without a node_end appends to
-   * the existing entry. */
+  /** First-start order. A node started again after its node_end gets a new section, and a node
+   * started again without a node_end keeps its section. */
   nodes: TraceNodeView[];
-  /** Events with no node to attach to: a custom event before any
-   * node_start, or one naming a node the trace never opened. */
-  orphans: TraceEvent[];
   totals: TraceTotals;
 }
 
 /**
- * Folds a node-scoped trace into per-node views, preserving seq order. A custom event attaches to
- * the most recently started node that has not ended; anything else is an orphan. A node_end with no
- * node_start still opens a section, so a blocked node is visible.
+ * Folds a trace into a section per node, in seq order. Each event goes to the latest section of its
+ * node. A node_end without a node_start still opens a section, so a blocked node is visible.
  */
 export function groupTraceNodes(
   trace: readonly TraceEvent[],
   kindOf?: ReadonlyMap<string, string>,
 ): TraceView {
   const nodes: TraceNodeView[] = [];
-  const orphans: TraceEvent[] = [];
-  const byId = new Map<string, TraceNodeView>();
-  const totals: TraceTotals = {
-    inputTokens: 0,
-    outputTokens: 0,
-    cost: 0,
-    modelCalls: 0,
+  const latest = new Map<string, TraceNodeView>();
+  const totals: TraceTotals = { inputTokens: 0, outputTokens: 0, cost: 0, modelCalls: 0 };
+
+  const open = (nodeId: string, at: number): TraceNodeView => {
+    const view: TraceNodeView = { nodeId, kind: kindOf?.get(nodeId), startedAt: at, events: [] };
+    nodes.push(view);
+    latest.set(nodeId, view);
+    return view;
   };
-  let open: TraceNodeView | undefined;
+  const sectionOf = (nodeId: string, at: number) => latest.get(nodeId) ?? open(nodeId, at);
 
   for (const event of trace) {
     switch (event.type) {
       case "node_start": {
-        const existing = byId.get(event.nodeId);
-        if (existing && existing.status === undefined) {
-          // Reopened without a node_end; treat as the same section.
-          open = existing;
-        } else {
-          open = section(event.nodeId, event.at);
-        }
+        const current = latest.get(event.nodeId);
+        if (current === undefined || current.status !== undefined) open(event.nodeId, event.at);
         break;
       }
-      case "node_end": {
-        const target = byId.get(event.nodeId) ?? section(event.nodeId, event.at);
-        applyRun(target, event.run);
-        if (open === target) open = undefined;
+      case "node_end":
+        applyRun(sectionOf(event.nodeId, event.at), event.run);
         break;
-      }
       case "custom": {
-        const target = byId.get(event.nodeId) ?? open;
-        if (!target) {
-          orphans.push(event);
-          break;
-        }
-        target.events.push(event.event);
-        if (event.event.type === "model_call") {
-          totals.modelCalls += 1;
-          const usage = event.event.call.usage;
-          if (usage) {
-            totals.inputTokens += usage.inputTokens;
-            totals.outputTokens += usage.outputTokens;
-            totals.cost += usage.cost ?? 0;
-          }
-        }
+        sectionOf(event.nodeId, event.at).events.push(event.event);
+        if (event.event.type !== "model_call") break;
+        totals.modelCalls += 1;
+        const { usage } = event.event.call;
+        if (usage === undefined) break;
+        totals.inputTokens += usage.inputTokens;
+        totals.outputTokens += usage.outputTokens;
+        totals.cost += usage.cost ?? 0;
         break;
       }
     }
   }
-  return { nodes, orphans, totals };
-
-  function section(nodeId: string, at: number): TraceNodeView {
-    const view: TraceNodeView = {
-      nodeId,
-      kind: kindOf?.get(nodeId),
-      startedAt: at,
-      events: [],
-    };
-    nodes.push(view);
-    byId.set(nodeId, view);
-    return view;
-  }
+  return { nodes, totals };
 }
 
 function applyRun(view: TraceNodeView, run: NodeRun): void {
