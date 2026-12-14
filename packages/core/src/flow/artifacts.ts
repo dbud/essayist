@@ -4,36 +4,39 @@ import { asMessage } from "#/errors.ts";
 
 import type { Artifact, ArtifactType } from "./artifact.ts";
 
-export class InputError extends Schema.TaggedError<InputError>()("InputError", {
-  type: Schema.String,
-  producedBy: Schema.String,
-  cause: Schema.Defect(),
-}) {
+export class ArtifactDecodeError extends Schema.TaggedError<ArtifactDecodeError>()(
+  "ArtifactDecodeError",
+  {
+    type: Schema.String,
+    producedBy: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {
   override get message() {
-    return `input "${this.type}" from "${this.producedBy}": ${asMessage(this.cause)}`;
+    return `artifact "${this.type}" from "${this.producedBy}": ${asMessage(this.cause)}`;
   }
 }
 
-export class InputCountError extends Schema.TaggedError<InputCountError>()("InputCountError", {
-  type: Schema.String,
-  count: Schema.Number,
-}) {
+export class ArtifactCountError extends Schema.TaggedError<ArtifactCountError>()(
+  "ArtifactCountError",
+  { type: Schema.String, count: Schema.Number },
+) {
   override get message() {
-    return `input "${this.type}": expected 1, got ${this.count}`;
+    return `artifact "${this.type}": expected 1, got ${this.count}`;
   }
 }
 
-/** In `dependsOn` order. */
-export interface Inputs {
+/** A list of artifacts, read by producer and by type. */
+export interface Artifacts {
   readonly all: readonly Artifact[];
-  /** Inputs output by the dependency `nodeId`. */
+  /** Output by the node `nodeId`. */
   from(nodeId: string): readonly Artifact[];
-  of<D>(artifactType: ArtifactType<D>): Result.Result<D[], InputError>;
+  of<D>(artifactType: ArtifactType<D>): Result.Result<D[], ArtifactDecodeError>;
   /** Fails on none or several. */
-  one<D>(artifactType: ArtifactType<D>): Result.Result<D, InputError | InputCountError>;
+  one<D>(artifactType: ArtifactType<D>): Result.Result<D, ArtifactDecodeError | ArtifactCountError>;
 }
 
-export function inputsOf(artifacts: readonly Artifact[]): Inputs {
+export function artifactsOf(artifacts: readonly Artifact[]): Artifacts {
   const from = (nodeId: string) => artifacts.filter((artifact) => artifact.producedBy === nodeId);
   const of = <D>({ type, schema }: ArtifactType<D>) =>
     Result.all(
@@ -41,7 +44,7 @@ export function inputsOf(artifacts: readonly Artifact[]): Inputs {
         .filter((artifact) => artifact.type === type)
         .map(({ data, producedBy }) =>
           Schema.decodeUnknownResult(schema)(data).pipe(
-            Result.mapError((cause) => new InputError({ type, producedBy, cause })),
+            Result.mapError((cause) => new ArtifactDecodeError({ type, producedBy, cause })),
           ),
         ),
     );
@@ -49,7 +52,7 @@ export function inputsOf(artifacts: readonly Artifact[]): Inputs {
     Result.flatMap(of(artifactType), (data) =>
       data.length === 1
         ? Result.succeed(data[0])
-        : Result.fail(new InputCountError({ type: artifactType.type, count: data.length })),
+        : Result.fail(new ArtifactCountError({ type: artifactType.type, count: data.length })),
     );
   return { all: artifacts, from, of, one };
 }

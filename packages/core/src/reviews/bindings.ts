@@ -1,7 +1,7 @@
 import { Option, Result, Schema } from "effect";
 
 import type { Artifact } from "#/flow/artifact.ts";
-import type { Inputs } from "#/flow/artifacts.ts";
+import type { Artifacts } from "#/flow/artifacts.ts";
 
 /** Binding of a name in a template. */
 export const Binding = Schema.Union([
@@ -35,7 +35,10 @@ export type Lookup = (name: string) => Option.Option<unknown>;
 
 /** Values of `bindings` from the inputs of a node, or the name of a local without items. An
  * upstream binding without artifacts has no value. */
-export function resolveBindings(bindings: Bindings, inputs: Inputs): Result.Result<Lookup, string> {
+export function resolveBindings(
+  bindings: Bindings,
+  inputs: Artifacts,
+): Result.Result<Lookup, string> {
   const values = new Map<string, unknown>();
   for (const [name, binding] of Object.entries(bindings)) {
     const value = valueOf(binding, inputs);
@@ -48,7 +51,7 @@ export function resolveBindings(bindings: Bindings, inputs: Inputs): Result.Resu
   );
 }
 
-function valueOf(binding: Binding, inputs: Inputs): Option.Option<unknown> {
+function valueOf(binding: Binding, inputs: Artifacts): Option.Option<unknown> {
   switch (binding.kind) {
     case "constant":
       return Option.some(binding.value);

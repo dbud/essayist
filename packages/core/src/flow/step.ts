@@ -1,14 +1,15 @@
 import type { Effect, Schema } from "effect";
 
-import type { Artifact, ArtifactError, ArtifactType } from "./artifact.ts";
-import type { Inputs } from "./artifacts.ts";
+import type { Artifact, ArtifactEncodeError, ArtifactType } from "./artifact.ts";
+import type { Artifacts } from "./artifacts.ts";
 
 export interface StepContext<E> {
-  readonly inputs: Inputs;
+  /** The artifacts of the dependencies, in `dependsOn` order. */
+  readonly inputs: Artifacts;
   /** Delivered before the `node_end` event of the node. */
   emit(event: E): Effect.Effect<void>;
   /** Checks `data` against the schema, encodes it, and records this node as the producer. */
-  artifact<D>(artifactType: ArtifactType<D>, data: D): Effect.Effect<Artifact, ArtifactError>;
+  artifact<D>(artifactType: ArtifactType<D>, data: D): Effect.Effect<Artifact, ArtifactEncodeError>;
 }
 
 /** Returned by a step in place of its artifacts when it has nothing to do. Its dependents still

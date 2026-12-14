@@ -2,7 +2,11 @@ import { Array as Arr, Effect, Option, Result, Schema } from "effect";
 
 import { Files } from "#/files/service.ts";
 import { type Artifact, artifactType } from "#/flow/artifact.ts";
-import { type InputCountError, type InputError, inputsOf } from "#/flow/artifacts.ts";
+import {
+  type ArtifactCountError,
+  type ArtifactDecodeError,
+  artifactsOf,
+} from "#/flow/artifacts.ts";
 import { anchorText } from "#/marks/anchor.ts";
 import { Marks } from "#/marks/service.ts";
 import type { Mark } from "#/marks/types.ts";
@@ -88,8 +92,8 @@ export interface CommittedMarks {
 /** The marks of a completed commit node, from its artifacts. */
 export function committedMarks(
   artifacts: readonly Artifact[],
-): Result.Result<CommittedMarks, InputError | InputCountError> {
-  const written = inputsOf(artifacts);
+): Result.Result<CommittedMarks, ArtifactDecodeError | ArtifactCountError> {
+  const written = artifactsOf(artifacts);
   return Result.all({
     placed: written.one(markArtifacts.placed),
     rejected: written.one(markArtifacts.rejected),

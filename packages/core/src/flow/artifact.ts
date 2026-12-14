@@ -15,10 +15,13 @@ export interface ArtifactType<D = unknown> {
   readonly schema: Schema.Codec<D, Schema.Json>;
 }
 
-export class ArtifactError extends Schema.TaggedError<ArtifactError>()("ArtifactError", {
-  type: Schema.String,
-  cause: Schema.Defect(),
-}) {
+export class ArtifactEncodeError extends Schema.TaggedError<ArtifactEncodeError>()(
+  "ArtifactEncodeError",
+  {
+    type: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {
   override get message() {
     return `artifact "${this.type}": ${asMessage(this.cause)}`;
   }
@@ -28,10 +31,10 @@ export function encodeArtifact<D>(
   { type, schema }: ArtifactType<D>,
   data: D,
   producedBy: string,
-): Effect.Effect<Artifact, ArtifactError> {
+): Effect.Effect<Artifact, ArtifactEncodeError> {
   return Schema.encodeEffect(schema)(data).pipe(
     Effect.map((encoded) => ({ type, data: encoded, producedBy })),
-    Effect.mapError((cause) => new ArtifactError({ type, cause })),
+    Effect.mapError((cause) => new ArtifactEncodeError({ type, cause })),
   );
 }
 

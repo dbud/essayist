@@ -4,7 +4,7 @@ import { Clock, Effect, Exit, Queue, Result, Schema } from "effect";
 import { asMessage, describeCause } from "#/errors.ts";
 
 import { Artifact, encodeArtifact } from "./artifact.ts";
-import { inputsOf } from "./artifacts.ts";
+import { artifactsOf } from "./artifacts.ts";
 import { type FlowGraph, FlowGraphError, type FlowNode } from "./graph.ts";
 import { isSkipped, type Skipped, type Step, type StepContext } from "./step.ts";
 
@@ -191,7 +191,7 @@ export class FlowRunner<E, R = never> {
       const startedAt = yield* Clock.currentTimeMillis;
       yield* this.#emit({ type: "node_start", nodeId: node.id });
       const context: StepContext<E> = {
-        inputs: inputsOf(inputs),
+        inputs: artifactsOf(inputs),
         emit: (event) => this.#emit({ type: "custom", nodeId: node.id, event }),
         artifact: (artifactType, data) => encodeArtifact(artifactType, data, node.id),
       };

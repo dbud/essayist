@@ -14,7 +14,7 @@ import {
 
 import { asMessage } from "#/errors.ts";
 import type { Artifact } from "#/flow/artifact.ts";
-import { inputsOf } from "#/flow/artifacts.ts";
+import { artifactsOf } from "#/flow/artifacts.ts";
 import { type FlowEvent, FlowRunner } from "#/flow/runner.ts";
 import { Ids } from "#/idsRef.ts";
 import { dataOf } from "#/reviews/bindings.ts";
@@ -178,7 +178,7 @@ function resultOf(
   artifacts: readonly Artifact[],
   { step, type }: NonNullable<CompiledPass["result"]>,
 ): Option.Option<RunResult> {
-  const written = inputsOf(artifacts)
+  const written = artifactsOf(artifacts)
     .from(step)
     .filter((artifact) => artifact.type === type);
   return Option.map(dataOf(written), (data) => ({ type, data }));
