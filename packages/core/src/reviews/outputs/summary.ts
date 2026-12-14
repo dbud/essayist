@@ -9,4 +9,4 @@ export const Summary = Schema.Struct({
 });
 export type Summary = typeof Summary.Type;
 
-export const summaryOutput = outputType()({ schema: Summary });
+export const summaryOutput = outputType({ schema: Summary });

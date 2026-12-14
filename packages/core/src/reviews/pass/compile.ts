@@ -3,6 +3,7 @@ import { Record } from "effect";
 import type { ForwardConfig } from "#/flow/forward.ts";
 import type { FlowNode } from "#/flow/graph.ts";
 import { upstreamNodes } from "#/reviews/bindings.ts";
+import { commitKind } from "#/reviews/outputs/types.ts";
 import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 import type { CompiledPass } from "#/reviews/types.ts";
 
@@ -62,7 +63,7 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
   }
 
   const proposedType = `${step.output}.proposed`;
-  const commitKind = `${step.output}.commit`;
+  const kind = commitKind(step.output);
   const commitConfig = extraFields(step);
   const commitId = (round: number) => (round === 0 ? `${id}.commit` : `${id}.commit${round}`);
   const nodes: FlowNode[] = [
@@ -77,7 +78,7 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
         bindings,
       } satisfies CallConfig,
     },
-    { id: commitId(0), kind: commitKind, dependsOn: [`${id}.call`], config: commitConfig },
+    { id: commitId(0), kind, dependsOn: [`${id}.call`], config: commitConfig },
   ];
   const rounds = repair?.rounds ?? 0;
   if (repair !== undefined) {
@@ -97,7 +98,7 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
           dependsOn: [commitId(round - 1), ...repairInputs],
           config: repairConfig,
         },
-        { id: commitId(round), kind: commitKind, dependsOn: [repairId], config: commitConfig },
+        { id: commitId(round), kind, dependsOn: [repairId], config: commitConfig },
       );
     }
   }

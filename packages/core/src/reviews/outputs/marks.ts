@@ -12,7 +12,7 @@ import { ReviewPin } from "#/reviews/pin.ts";
 import { numberLines, offsetToLine } from "#/text/lines.ts";
 import { TokenizedText } from "#/text/tokenized.ts";
 
-import { outputType } from "./types.ts";
+import { commitKind, outputType } from "./types.ts";
 
 export const MarkProposal = Schema.Struct({
   selectedText: Schema.String.annotate({
@@ -80,7 +80,7 @@ export const markArtifacts = {
 };
 
 /** Kind of the node that places the marks of a reply. */
-export const MARKS_COMMIT = "marks.commit";
+export const MARKS_COMMIT = commitKind("marks");
 
 /** The marks a commit node placed and rejected. */
 export interface MarksCommit {
@@ -162,7 +162,7 @@ export const marksCommitStep = step()({
   }),
 });
 
-export const marksOutput = outputType<MarksFields>()({
+export const marksOutput = outputType<MarksFields>({
   schema: MarkProposals,
   commit: marksCommitStep,
   check: ({ labels }, pass) => {

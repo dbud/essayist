@@ -25,12 +25,13 @@ export interface OutputType<F = unknown> {
   bindings?(fields: F, pass: PassContext): Bindings;
 }
 
-/** Curried so the fields type can be given while the exact type of the rest is kept, for the
- * registry to know the services of the commit step. */
-export function outputType<F = unknown>() {
-  return <const T extends Omit<OutputType<F>, "jsonSchema">>(
-    type: T,
-  ): T & Pick<OutputType<F>, "jsonSchema"> => ({ ...type, jsonSchema: toJsonSchema(type.schema) });
+export function outputType<F = unknown>(type: Omit<OutputType<F>, "jsonSchema">): OutputType<F> {
+  return { ...type, jsonSchema: toJsonSchema(type.schema) };
+}
+
+/** Kind of the commit node of the output type `type`. */
+export function commitKind<T extends string>(type: T): `${T}.commit` {
+  return `${type}.commit`;
 }
 
 const NoFields = Schema.Struct({});
