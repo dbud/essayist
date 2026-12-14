@@ -4,7 +4,7 @@ import { outputType } from "./types.ts";
 
 export const Summary = Schema.Struct({
   summary: Schema.String.annotate({
-    description: "Review summary for the writer, grounded in the provided marks.",
+    description: "Review summary for the writer.",
   }),
 });
 export type Summary = typeof Summary.Type;
