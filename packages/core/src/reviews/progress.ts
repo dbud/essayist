@@ -4,14 +4,18 @@
  * the run.
  */
 
-import { Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 
 import type { FlowGraph } from "#/flow/graph.ts";
 import type { NodeRun } from "#/flow/runner.ts";
+import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { committedMarks, marksCommit } from "./outputs/marks.ts";
+import type { ReviewRunMissingError, ReviewRuns } from "./service.ts";
+import { loadTrace } from "./trace/load.ts";
+import type { TraceEvents } from "./trace/service.ts";
 import type { TraceEvent } from "./trace/types.ts";
-import type { CompiledPass, ReviewPlan } from "./types.ts";
+import type { CompiledPass, ReviewPlan, ReviewRun } from "./types.ts";
 
 // Node run statuses, plus the two states of an unfinished step.
 const STEP_STATES = [
@@ -107,6 +111,13 @@ export function progressFeed(compiled: CompiledPass, trace: readonly TraceEvent[
     initialProgress(compiled.plan),
   );
   return { compiled, progress, seq: trace.at(-1)?.seq ?? -1 };
+}
+
+/** The progress feed of a run, from the pass compiled when it started and its stored trace. */
+export function loadProgressFeed(
+  run: Pick<ReviewRun, "id">,
+): Effect.Effect<ProgressFeed, ReviewRunMissingError, ReviewRuns | TraceEvents | WorkspaceId> {
+  return Effect.map(loadTrace(run), ({ compiled, trace }) => progressFeed(compiled, trace));
 }
 
 /**

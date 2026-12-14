@@ -67,11 +67,11 @@ export { driveReviewRun, type DriveServices } from "#/reviews/pipeline/drive.ts"
 export { DEFAULT_REVIEW_PACING, ReviewPacing } from "#/reviews/pipeline/pacing.ts";
 export {
   feedTraceEvent,
+  loadProgressFeed,
   type ProgressFeed,
   ReviewProgress,
   type StepState,
 } from "#/reviews/progress.ts";
-export { loadProgressFeed } from "#/reviews/progress_feed.ts";
 export { loadRunReport, type RunReport, type StepReport } from "#/reviews/report.ts";
 export { layerReviewRunsD1 } from "#/reviews/runs_d1.ts";
 export { ReviewRunActiveError, ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
