@@ -2,7 +2,7 @@ import { Exit, Result, Schema, SchemaTransformation } from "effect";
 import { parseDocument } from "yaml";
 
 import { describeCause } from "#/errors.ts";
-import type { ReviewStepConfig, ReviewStepKind } from "#/reviews/pipeline/steps.ts";
+import type { ReviewStepConfig, ReviewStepKind } from "#/reviews/steps.ts";
 
 /**
  * The inputs of a run, by the name templates use, with the kind of the node that outputs each: the

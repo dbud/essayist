@@ -4,9 +4,9 @@ import type { Artifact } from "#/flow/artifact.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { type CommittedMarks, committedMarks, marksCommit } from "./outputs/marks.ts";
-import type { CallEvent } from "./pipeline/steps/call.ts";
 import { progressFeed, type StepState } from "./progress.ts";
 import type { ReviewRunMissingError, ReviewRuns } from "./service.ts";
+import type { CallEvent } from "./steps/call.ts";
 import { loadTrace } from "./trace/load.ts";
 import type { TraceEvents } from "./trace/service.ts";
 import type { TraceEvent } from "./trace/types.ts";

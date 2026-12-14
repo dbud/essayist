@@ -1,9 +1,9 @@
 import { forwardStep } from "#/flow/forward.ts";
 import type { ServicesOf } from "#/flow/step.ts";
-import type { builtInOutputs } from "#/reviews/outputs/builtins.ts";
-import type { Commit } from "#/reviews/outputs/commit.ts";
-import { marksCommit } from "#/reviews/outputs/marks.ts";
 
+import type { builtInOutputs } from "./outputs/builtins.ts";
+import type { Commit } from "./outputs/commit.ts";
+import { marksCommit } from "./outputs/marks.ts";
 import { attachmentsStep } from "./steps/attachments.ts";
 import { briefStep } from "./steps/brief.ts";
 import { callStep } from "./steps/call.ts";

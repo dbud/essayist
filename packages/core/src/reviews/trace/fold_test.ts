@@ -2,7 +2,7 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { FlowEvent } from "#/flow/runner.ts";
-import type { CallEvent } from "#/reviews/pipeline/steps/call.ts";
+import type { CallEvent } from "#/reviews/steps/call.ts";
 
 import { foldCompleted } from "./fold.ts";
 import type { TraceEvent } from "./types.ts";

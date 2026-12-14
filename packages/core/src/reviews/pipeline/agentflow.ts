@@ -1,7 +1,6 @@
 import type { FlowNode } from "#/flow/graph.ts";
+import type { ReviewStepKind } from "#/reviews/steps.ts";
 import { type CompiledPass, stepByNode } from "#/reviews/types.ts";
-
-import type { ReviewStepKind } from "./steps.ts";
 
 /** Stored graphs can hold kinds that no longer exist; a missing kind falls back to `task`. */
 const SHAPES: Readonly<Record<string, string>> = {

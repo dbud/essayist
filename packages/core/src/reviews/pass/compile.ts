@@ -2,12 +2,8 @@ import { Record, Schema } from "effect";
 
 import type { FlowNode } from "#/flow/graph.ts";
 import { upstreamNodes } from "#/reviews/bindings.ts";
-import {
-  type ReviewStepConfig,
-  type ReviewStepKind,
-  reviewSteps,
-} from "#/reviews/pipeline/steps.ts";
-import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
+import { type ReviewStepConfig, type ReviewStepKind, reviewSteps } from "#/reviews/steps.ts";
+import type { CallConfig } from "#/reviews/steps/call.ts";
 import type { CompiledPass } from "#/reviews/types.ts";
 
 import type { CheckedPass, CheckedStep } from "./check.ts";

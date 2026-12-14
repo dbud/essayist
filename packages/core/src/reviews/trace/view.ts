@@ -1,6 +1,6 @@
 import type { Artifact } from "#/flow/artifact.ts";
 import type { NodeRun } from "#/flow/runner.ts";
-import type { CallEvent } from "#/reviews/pipeline/steps/call.ts";
+import type { CallEvent } from "#/reviews/steps/call.ts";
 
 import type { TraceEvent } from "./types.ts";
 

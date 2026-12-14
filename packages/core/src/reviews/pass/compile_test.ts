@@ -6,8 +6,8 @@ import type { Step } from "#/flow/step.ts";
 import { constant, local, upstream } from "#/reviews/bindings.ts";
 import { marksOutput } from "#/reviews/outputs/marks.ts";
 import { summaryOutput } from "#/reviews/outputs/summary.ts";
-import { reviewSteps } from "#/reviews/pipeline/steps.ts";
-import { CallConfig } from "#/reviews/pipeline/steps/call.ts";
+import { reviewSteps } from "#/reviews/steps.ts";
+import { CallConfig } from "#/reviews/steps/call.ts";
 
 import { checkPass, withModel } from "./check.ts";
 import { compilePass } from "./compile.ts";
