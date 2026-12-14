@@ -220,8 +220,8 @@ function NodeSection({ node }: { node: TraceNodeView }) {
     cost += event.call.usage.cost ?? 0;
   }
   const done = node.status === "completed" || node.status === "failed" || node.status === "skipped";
-  // A node that made no model call (source, gate, collect, an idle repair) has no work to show, so
-  // it reads as a muted stripe.
+  // A node without a model call (an input, a commit, a forward, an idle repair) is drawn as a muted
+  // stripe.
   const idle = node.events.every((event) => event.type !== "model_call");
   const metaCell = `swiss-cell shrink-0 ${idle ? "striped" : "swiss-cell--ink"}`;
   return (

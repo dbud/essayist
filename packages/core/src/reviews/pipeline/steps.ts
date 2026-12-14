@@ -7,8 +7,8 @@ import { marksCommit } from "#/reviews/outputs/marks.ts";
 import { attachmentsStep } from "./steps/attachments.ts";
 import { briefStep } from "./steps/brief.ts";
 import { callStep } from "./steps/call.ts";
+import { essayStep } from "./steps/essay.ts";
 import { reviewsStep } from "./steps/reviews.ts";
-import { sourceStep } from "./steps/source.ts";
 
 /** The commits of the built-in output types. */
 type BuiltInCommit = {
@@ -24,7 +24,7 @@ type CommitSteps = { readonly [C in BuiltInCommit as C["kind"]]: C["step"] };
 
 /** Has the step of every commit of a built-in output type, under the kind of the commit. */
 export const reviewSteps = {
-  source: sourceStep,
+  essay: essayStep,
   brief: briefStep,
   attachments: attachmentsStep,
   reviews: reviewsStep,

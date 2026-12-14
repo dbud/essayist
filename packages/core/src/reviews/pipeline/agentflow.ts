@@ -5,7 +5,7 @@ import type { ReviewStepKind } from "./steps.ts";
 
 /** Stored graphs can hold kinds that no longer exist; a missing kind falls back to `task`. */
 const SHAPES: Readonly<Record<string, string>> = {
-  source: "input",
+  essay: "input",
   brief: "input",
   attachments: "input",
   reviews: "input",
@@ -32,7 +32,7 @@ function declare(node: FlowNode): string {
 }
 
 /**
- * An agentflow-beta definition of a compiled pass: nodes outside every step (the source) in a
+ * An agentflow-beta definition of a compiled pass: nodes outside every step (the run inputs) in a
  * global block, the nodes of a step in a flow container named by the step (a step of a single node
  * stays bare), and dependsOn as sequence edges. Each label is the real node id, so sanitized ids
  * stay parseable while the boxes read exactly like the graph.

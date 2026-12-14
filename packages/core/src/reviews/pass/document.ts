@@ -9,7 +9,7 @@ import type { ReviewStepKind, reviewSteps } from "#/reviews/pipeline/steps.ts";
  * essay with numbered lines, the brief of the version, and the files and reviews given to the run.
  */
 export const RUN_INPUTS = {
-  essay: "source",
+  essay: "essay",
   brief: "brief",
   attachments: "attachments",
   reviews: "reviews",

@@ -6,15 +6,15 @@ import { step } from "#/flow/step.ts";
 import { ReviewPin } from "#/reviews/pin.ts";
 import { numberLines } from "#/text/lines.ts";
 
-export const content = artifactType("content", Schema.String);
+export const essay = artifactType("essay", Schema.String);
 
 /** The essay of the pinned version, with numbered lines. */
-export const sourceStep = step()({
+export const essayStep = step()({
   config: Schema.Struct({}),
-  run: Effect.fn("sourceStep")(function* (_, { artifact }) {
+  run: Effect.fn("essayStep")(function* (_, { artifact }) {
     const { fileId, versionId } = yield* ReviewPin;
     const files = yield* Files;
     const snapshot = yield* files.read(fileId, versionId);
-    return [yield* artifact(content, numberLines(snapshot.content))];
+    return [yield* artifact(essay, numberLines(snapshot.content))];
   }),
 });

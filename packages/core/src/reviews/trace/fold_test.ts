@@ -14,21 +14,21 @@ function event(seq: number, flow: FlowEvent<CallEvent>): TraceEvent {
 
 test("foldCompleted -- reads completed nodes with what they committed", () => {
   const folded = foldCompleted([
-    event(0, { type: "node_start", nodeId: "content" }),
+    event(0, { type: "node_start", nodeId: "essay" }),
     event(1, {
       type: "node_end",
-      nodeId: "content",
+      nodeId: "essay",
       run: {
-        nodeId: "content",
+        nodeId: "essay",
         status: "completed",
         startedAt: 0,
         completedAt: 1,
-        artifacts: [{ type: "content", data: "essay", producedBy: "content" }],
+        artifacts: [{ type: "essay", data: "Hello.", producedBy: "essay" }],
       },
     }),
   ]);
 
-  assertEquals(folded.get("content"), [{ type: "content", data: "essay", producedBy: "content" }]);
+  assertEquals(folded.get("essay"), [{ type: "essay", data: "Hello.", producedBy: "essay" }]);
 });
 
 test("foldCompleted -- treats a node that committed nothing as completed", () => {

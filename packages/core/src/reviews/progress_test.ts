@@ -139,7 +139,7 @@ test("progress -- a failed unit runs again when a resumed run starts its node", 
 
 test("progress -- events a reader does not see return the same object", () => {
   const before = fold([start("mechanics.call")]);
-  assertStrictEquals(applyTraceEvent(compiled, before, start("content")), before);
+  assertStrictEquals(applyTraceEvent(compiled, before, start("essay")), before);
   assertStrictEquals(applyTraceEvent(compiled, before, start("mechanics.commit")), before);
   assertStrictEquals(
     applyTraceEvent(compiled, before, committed("mechanics.commit", 0, 2)),

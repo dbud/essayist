@@ -39,7 +39,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         const runs = yield* ReviewRuns;
         yield* runs.failRun(run.id, "done");
         const compiled: CompiledPass = {
-          graph: { nodes: [{ id: "essay", kind: "source", dependsOn: [], config: {} }] },
+          graph: { nodes: [{ id: "essay", kind: "essay", dependsOn: [], config: {} }] },
           plan: new Map([
             ["synthesize", ["synthesize"]],
             ["analyze", ["analyze.call", "analyze"]],
@@ -259,7 +259,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         }),
       );
       yield* TraceEvents.use((traces) =>
-        traces.append(run.id, { seq: 0, at: 0, type: "node_start", nodeId: "content" }),
+        traces.append(run.id, { seq: 0, at: 0, type: "node_start", nodeId: "essay" }),
       );
       yield* runs.completeRun(run.id, summaryOf("ok"));
 

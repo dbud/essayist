@@ -57,7 +57,7 @@ test("compilePass -- unrolls a committing step and wires references to the last 
   assertEquals(
     graph.nodes.map(({ id, kind, dependsOn }) => [id, kind, dependsOn]),
     [
-      ["essay", "source", []],
+      ["essay", "essay", []],
       ["analyze", "call", ["essay"]],
       ["mechanics.call", "call", ["analyze", "essay"]],
       ["mechanics.commit", "marks.commit", ["mechanics.call"]],
@@ -206,7 +206,7 @@ steps:
   assertEquals(
     graph.nodes.slice(0, 3).map(({ id, kind, dependsOn }) => [id, kind, dependsOn]),
     [
-      ["essay", "source", []],
+      ["essay", "essay", []],
       ["brief", "brief", []],
       ["marks.call", "call", ["essay"]],
     ],

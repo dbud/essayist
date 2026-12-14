@@ -19,7 +19,7 @@ global
   essay@{ shape: input }
 end`;
 
-test("agentflowDefinition -- draws a single-node step bare under the source", () => {
+test("agentflowDefinition -- draws a single-node step bare under the run inputs", () => {
   const pass = compiled(`
 name: Short
 models: [m/a]

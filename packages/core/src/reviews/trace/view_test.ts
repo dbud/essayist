@@ -53,12 +53,12 @@ test("groupTraceNodes -- groups custom events under their node", () => {
 test("groupTraceNodes -- keeps node order as first-start order", () => {
   const { nodes } = groupTraceNodes(
     trace([
-      { type: "node_start", nodeId: "source" },
+      { type: "node_start", nodeId: "essay" },
       {
         type: "node_end",
-        nodeId: "source",
+        nodeId: "essay",
         run: {
-          nodeId: "source",
+          nodeId: "essay",
           status: "completed",
           startedAt: 100,
           completedAt: 110,
@@ -81,7 +81,7 @@ test("groupTraceNodes -- keeps node order as first-start order", () => {
   );
   assertEquals(
     nodes.map((n) => n.nodeId),
-    ["source", "analyze"],
+    ["essay", "analyze"],
   );
 });
 
