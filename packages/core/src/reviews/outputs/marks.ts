@@ -3,7 +3,6 @@ import { Array as Arr, Effect, Option, Result, Schema } from "effect";
 import { Files } from "#/files/service.ts";
 import { type Artifact, artifactType } from "#/flow/artifact.ts";
 import { type InputCountError, type InputError, inputsOf } from "#/flow/inputs.ts";
-import { skip, step } from "#/flow/step.ts";
 import { anchorText } from "#/marks/anchor.ts";
 import { Marks } from "#/marks/service.ts";
 import type { Mark } from "#/marks/types.ts";
@@ -12,7 +11,8 @@ import { ReviewPin } from "#/reviews/pin.ts";
 import { numberLines, offsetToLine } from "#/text/lines.ts";
 import { TokenizedText } from "#/text/tokenized.ts";
 
-import { commitKind, outputType } from "./types.ts";
+import { commit } from "./commit.ts";
+import { outputType } from "./types.ts";
 
 export const MarkProposal = Schema.Struct({
   selectedText: Schema.String.annotate({
@@ -36,11 +36,11 @@ export const MarkProposal = Schema.Struct({
 });
 export type MarkProposal = typeof MarkProposal.Type;
 
-/** A proposal placed on the version, on the line where it was found. */
+/** A proposal placed on the version, with its line in the version. */
 export const PlacedMark = Schema.Struct({ ...MarkProposal.fields, line: Schema.Int });
 export type PlacedMark = typeof PlacedMark.Type;
 
-/** A saved mark with its line in `content`, the text of the version it was placed on. */
+/** A saved mark with its line in `content`, the text of its version. */
 export function placedMark(
   { selectedText, comment, label, offset }: Mark,
   content: string,
@@ -79,19 +79,16 @@ export const markArtifacts = {
   rejected: artifactType("marks.rejected", Schema.Array(RejectedMark)),
 };
 
-/** Kind of the node that places the marks of a reply. */
-export const MARKS_COMMIT = commitKind("marks");
-
-/** The marks a commit node placed and rejected. */
-export interface MarksCommit {
+/** The placed and the rejected marks of a commit node. */
+export interface CommittedMarks {
   readonly placed: readonly PlacedMark[];
   readonly rejected: readonly RejectedMark[];
 }
 
-/** What a commit node that completed wrote, from its artifacts. */
-export function marksCommit(
+/** The marks of a completed commit node, from its artifacts. */
+export function committedMarks(
   artifacts: readonly Artifact[],
-): Result.Result<MarksCommit, InputError | InputCountError> {
+): Result.Result<CommittedMarks, InputError | InputCountError> {
   const written = inputsOf(artifacts);
   return Result.all({
     placed: written.one(markArtifacts.placed),
@@ -134,8 +131,8 @@ function labelNotAllowed(proposal: MarkProposal, labels: readonly string[]): Rej
   return { ...proposal, reason };
 }
 
-/** The rejection of a text that is not in the version, with the numbered lines around `line` when
- * the proposal has one. */
+/** The rejection of a text missing from the version, with the numbered lines around `line`, when
+ * given. */
 function textNotFound(proposal: MarkProposal, content: string): RejectedMark {
   const rejected = { ...proposal, reason: "selected text not found" };
   const { line } = proposal;
@@ -144,27 +141,24 @@ function textNotFound(proposal: MarkProposal, content: string): RejectedMark {
   return { ...rejected, context: numberLines(content, range) };
 }
 
-/** Places the proposed marks of its input and writes the placed and the rejected ones, even when
- * there are none. Skips when the node before it proposed nothing. */
-export const marksCommitStep = step()({
-  config: MarksFields,
-  run: Effect.fn("marksCommitStep")(function* ({ labels }, { inputs, artifact }) {
-    const proposed = yield* Effect.fromResult(inputs.of(markArtifacts.proposed));
-    if (proposed.length === 0) return skip("nothing proposed");
-    const { placed, rejected } = yield* placeMarks(
-      proposed.flatMap(({ marks }) => marks),
+/** Places the proposed marks and accepts the placed ones. */
+export const marksCommit = commit(
+  {
+    kind: "marks.commit",
+    config: MarksFields,
+    proposed: markArtifacts.proposed,
+    accepted: markArtifacts.placed,
+    rejected: markArtifacts.rejected,
+  },
+  (proposals, { labels }) =>
+    placeMarks(
+      proposals.flatMap(({ marks }) => marks),
       labels,
-    );
-    return [
-      yield* artifact(markArtifacts.placed, placed),
-      yield* artifact(markArtifacts.rejected, rejected),
-    ];
-  }),
-});
+    ).pipe(Effect.map(({ placed, rejected }) => ({ accepted: placed, rejected }))),
+);
 
-export const marksOutput = outputType<MarksFields>({
-  schema: MarkProposals,
-  commit: marksCommitStep,
+export const marksOutput = outputType<MarksFields>()({
+  commit: marksCommit,
   check: ({ labels }, pass) => {
     const unknown = labels.filter((label) => !Object.hasOwn(pass.labels, label));
     return unknown.length > 0 ? [`unknown labels: ${unknown.join(", ")}`] : [];

@@ -29,7 +29,7 @@ export const reviews = artifactType(
 );
 
 /** The reviews of the runs given to the run, in the order given: the result of each run, and its
- * marks in the order of the text. A run that has not completed fails the step. */
+ * marks in the order of the text. An incomplete run fails the step. */
 export const reviewsStep = step()({
   config: Schema.Struct({ runs: Schema.optionalKey(Schema.Array(Schema.String)) }),
   run: Effect.fn("reviewsStep")(function* ({ runs: runIds = [] }, { artifact }) {

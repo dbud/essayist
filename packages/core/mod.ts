@@ -86,7 +86,7 @@ export {
   ReviewRunStatus,
   type RunRef,
 } from "#/reviews/types.ts";
-export type { MarksCommit, PlacedMark, RejectedMark } from "#/reviews/outputs/marks.ts";
+export type { CommittedMarks, PlacedMark, RejectedMark } from "#/reviews/outputs/marks.ts";
 export { UserState } from "#/user_state/service.ts";
 export { layerUserStateD1 } from "#/user_state/user_state_d1.ts";
 export { ensureUser, ensureWorkspace } from "#/workspace/ensure.ts";

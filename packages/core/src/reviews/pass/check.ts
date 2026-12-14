@@ -4,6 +4,7 @@ import { describeCause } from "#/errors.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
 import { type Binding, type Bindings, local, upstream } from "#/reviews/bindings.ts";
 import { builtInOutputs } from "#/reviews/outputs/builtins.ts";
+import type { Commit } from "#/reviews/outputs/commit.ts";
 import { fieldsOf, type OutputType, type PassContext } from "#/reviews/outputs/types.ts";
 import { templateRefs } from "#/text/template.ts";
 
@@ -62,8 +63,8 @@ const RUN_BINDINGS: Bindings = Object.fromEntries(
 );
 
 /** Bindings of a repair prompt, beside those of its step. */
-function repairPromptBindings(output: string): Bindings {
-  return { rejected: local(`${output}.rejected`) };
+function repairPromptBindings(commit: Commit): Bindings {
+  return { rejected: local(commit.rejected.type) };
 }
 
 /** Parses a pass and checks it. A pass that fails to parse is not checked. */
@@ -120,11 +121,8 @@ function checkStep(
   const typed = typeStep(step, types);
   if (Result.isFailure(typed)) problems.push(...typed.failure);
   else problems.push(...(typed.success.output.check?.(typed.success.fields, context) ?? []));
-  if (
-    step.repair !== undefined &&
-    Result.isSuccess(typed) &&
-    typed.success.output.commit === undefined
-  ) {
+  const commit = Result.isSuccess(typed) ? typed.success.output.commit : undefined;
+  if (step.repair !== undefined && Result.isSuccess(typed) && commit === undefined) {
     problems.push(`repair: output type "${step.output}" has no commit`);
   }
 
@@ -137,11 +135,11 @@ function checkStep(
   const system = checkRefs(id, [step.system ?? document.system ?? ""], document, visible);
   const prompt = checkRefs(id, step.prompt, document, visible);
   const repairPrompt =
-    step.repair === undefined
+    step.repair === undefined || commit === undefined
       ? Result.succeed({})
       : checkRefs(id, step.repair.prompt, document, {
           ...visible,
-          ...repairPromptBindings(step.output),
+          ...repairPromptBindings(commit),
         });
   for (const checked of [system, prompt, repairPrompt]) {
     if (Result.isFailure(checked)) problems.push(...checked.failure);

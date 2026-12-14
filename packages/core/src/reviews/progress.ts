@@ -9,7 +9,7 @@ import { Result, Schema } from "effect";
 import type { FlowGraph } from "#/flow/graph.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 
-import { MARKS_COMMIT, marksCommit } from "./outputs/marks.ts";
+import { committedMarks, marksCommit } from "./outputs/marks.ts";
 import type { TraceEvent } from "./trace/types.ts";
 import type { CompiledPass, ReviewPlan } from "./types.ts";
 
@@ -48,7 +48,7 @@ export function initialProgress(plan: ReviewPlan): ReviewProgress {
  * Returns the same object when the event doesn't change the progress, so callers can skip sending
  * an update. Any failed node fails its unit; the last node completing, being skipped or being
  * blocked ends the unit with that status. An ended unit changes again only when a resumed run
- * starts one of its nodes. A commit node that completes adds the marks it placed.
+ * starts one of its nodes. A completed commit node adds its placed marks.
  */
 export function applyTraceEvent(
   { graph, plan }: CompiledPass,
@@ -65,8 +65,8 @@ export function applyTraceEvent(
 function placedBy(graph: FlowGraph, event: NodeEvent): number {
   if (event.type !== "node_end" || event.run.status !== "completed") return 0;
   const node = graph.nodes.find(({ id }) => id === event.nodeId);
-  if (node?.kind !== MARKS_COMMIT) return 0;
-  return Result.getOrThrow(marksCommit(event.run.artifacts)).placed.length;
+  if (node?.kind !== marksCommit.kind) return 0;
+  return Result.getOrThrow(committedMarks(event.run.artifacts)).placed.length;
 }
 
 function withUnitState(

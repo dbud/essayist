@@ -15,8 +15,8 @@ import { layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
 import {
   type MarkProposal,
   MarkProposals,
-  marksCommitStep,
   marksOutput,
+  committedMarks,
   marksCommit,
   placeMarks,
 } from "./marks.ts";
@@ -134,7 +134,7 @@ test("placeMarks -- every mark carries a label", () => {
 
 const runCommit = (pin: Pin, inputs: readonly Artifact[]) =>
   Effect.gen(function* () {
-    return yield* marksCommitStep
+    return yield* marksCommit.step
       .run(
         { labels: ["grammar"] },
         {
@@ -147,7 +147,7 @@ const runCommit = (pin: Pin, inputs: readonly Artifact[]) =>
   });
 
 layer(layerTestWorkspace, { buildPerTest: true })((it) => {
-  it.effect("marksCommitStep -- writes the placed and the rejected marks, each as a list", () =>
+  it.effect("marksCommit -- writes the placed and the rejected marks, each as a list", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const proposed: Artifact = {
@@ -171,7 +171,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
           ["marks.rejected", 1],
         ],
       );
-      assertEquals(Result.getOrThrow(marksCommit(output)), {
+      assertEquals(Result.getOrThrow(committedMarks(output)), {
         placed: [{ selectedText: "hello", comment: "placed", label: "grammar", line: 1 }],
         rejected: [
           {
@@ -185,7 +185,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     }),
   );
 
-  it.effect("marksCommitStep -- writes empty lists when nothing was proposed", () =>
+  it.effect("marksCommit -- writes empty lists when nothing was proposed", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
       const proposed: Artifact = {
@@ -207,7 +207,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     }),
   );
 
-  it.effect("marksCommitStep -- skips when the node before it wrote no proposals", () =>
+  it.effect("marksCommit -- skips when the node before it wrote no proposals", () =>
     Effect.gen(function* () {
       const output = yield* runCommit(yield* pinOn("hello world"), []);
 

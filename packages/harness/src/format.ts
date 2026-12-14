@@ -1,5 +1,5 @@
 import {
-  type MarksCommit,
+  type CommittedMarks,
   type PlacedMark,
   pluralize,
   type RejectedMark,
@@ -31,7 +31,7 @@ export function formatReview({
 const formatUsage = ({ modelCalls, inputTokens, outputTokens }: TraceTotals) =>
   `${count(modelCalls, "model call")}, ${inputTokens} tokens in, ${outputTokens} out`;
 
-/** A step that places marks shows its commits; any other step shows what it wrote. */
+/** A step placing marks shows its commits, and any other step its output. */
 function formatStep(step: StepReport): string {
   return [
     formatHeading(step),
@@ -51,7 +51,7 @@ function formatHeading({ id, state, commits }: StepReport): string {
 }
 
 /** The marks of a reply. The reply of a repair round gets a heading of its own. */
-const formatMarks = ({ placed, rejected }: MarksCommit, round: number) => [
+const formatMarks = ({ placed, rejected }: CommittedMarks, round: number) => [
   ...(round === 0 ? [] : [`repair ${round}:`]),
   ...placed.map((mark) => formatMark(`line ${mark.line}`, mark)),
   ...rejected.map(

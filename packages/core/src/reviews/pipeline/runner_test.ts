@@ -8,7 +8,7 @@ import { Files } from "#/files/service.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 import { Marks } from "#/marks/service.ts";
 import { createFakeModel, providerError } from "#/model/testing.ts";
-import { marksCommit } from "#/reviews/outputs/marks.ts";
+import { committedMarks } from "#/reviews/outputs/marks.ts";
 import { type CheckedPass, readPass } from "#/reviews/pass/check.ts";
 import { compilePass } from "#/reviews/pass/compile.ts";
 import { ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
@@ -123,7 +123,7 @@ steps:
     output: summary
 `);
 
-/** A summary step that reads the reviews given to the run. */
+/** A summary step reading the reviews given to the run. */
 const READS_REVIEWS = checked(`
 name: Reads reviews
 models: [m/a]
@@ -193,7 +193,7 @@ function commitSizes(trace: TraceEvent[], ...nodeIds: string[]) {
   return nodeIds.map((nodeId) => {
     const run = nodeEnd(trace, nodeId);
     if (run?.status !== "completed") return undefined;
-    const { placed, rejected } = Result.getOrThrow(marksCommit(run.artifacts));
+    const { placed, rejected } = Result.getOrThrow(committedMarks(run.artifacts));
     return [placed.length, rejected.length];
   });
 }

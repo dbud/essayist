@@ -3,7 +3,7 @@ import { Effect, Result } from "effect";
 import type { Artifact } from "#/flow/artifact.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
-import { MARKS_COMMIT, type MarksCommit, marksCommit } from "./outputs/marks.ts";
+import { type CommittedMarks, committedMarks, marksCommit } from "./outputs/marks.ts";
 import type { CallEvent } from "./pipeline/steps/call.ts";
 import { progressFeed, type UnitState } from "./progress.ts";
 import type { ReviewRunMissingError, ReviewRuns } from "./service.ts";
@@ -16,8 +16,8 @@ import type { CompiledPass, ReviewRun } from "./types.ts";
 export interface StepReport {
   readonly id: string;
   readonly state: UnitState;
-  /** Of a step that places marks: the marks of the first reply, then of each repair round. */
-  readonly commits: readonly MarksCommit[];
+  /** Of a step placing marks: the marks of the first reply, then of each repair round. */
+  readonly commits: readonly CommittedMarks[];
   /** Replies that did not fit the schema, with the error. */
   readonly invalidReplies: readonly Extract<CallEvent, { type: "repair" }>[];
   /** What the last node of the step wrote. */
@@ -42,8 +42,8 @@ export function runReport(compiled: CompiledPass, trace: readonly TraceEvent[]):
       id,
       state,
       commits: stepNodes.flatMap(({ kind, status, artifacts = [] }) =>
-        kind === MARKS_COMMIT && status === "completed"
-          ? [Result.getOrThrow(marksCommit(artifacts))]
+        kind === marksCommit.kind && status === "completed"
+          ? [Result.getOrThrow(committedMarks(artifacts))]
           : [],
       ),
       invalidReplies: stepNodes

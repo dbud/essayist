@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Artifact } from "#/flow/artifact.ts";
 import type { FlowEvent } from "#/flow/runner.ts";
 
-import type { MarksCommit } from "./outputs/marks.ts";
+import type { CommittedMarks } from "./outputs/marks.ts";
 import type { CallEvent } from "./pipeline/steps/call.ts";
 import { runReport } from "./report.ts";
 import type { CompiledPass } from "./types.ts";
@@ -57,8 +57,8 @@ function nodeWith(
   ];
 }
 
-/** A completed commit node that wrote `commit`. */
-const commitNode = (nodeId: string, { placed, rejected }: MarksCommit) =>
+/** A completed commit node, with the marks of `commit` as its artifacts. */
+const commitNode = (nodeId: string, { placed, rejected }: CommittedMarks) =>
   nodeWith(nodeId, [
     { type: "marks", data: placed, producedBy: nodeId },
     { type: "marks.rejected", data: rejected, producedBy: nodeId },
@@ -72,11 +72,11 @@ const call: CallEvent = {
 };
 
 test("runReport -- keeps the marks of the first reply and of the repair apart", () => {
-  const first: MarksCommit = {
+  const first: CommittedMarks = {
     placed: [{ ...mark("one"), line: 1 }],
     rejected: [{ ...mark("two"), reason: "not found" }],
   };
-  const repair: MarksCommit = { placed: [{ ...mark("too"), line: 1 }], rejected: [] };
+  const repair: CommittedMarks = { placed: [{ ...mark("too"), line: 1 }], rejected: [] };
 
   const { steps, totals } = report([
     ...node("mechanics.call", call),

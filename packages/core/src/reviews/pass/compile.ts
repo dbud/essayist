@@ -3,7 +3,6 @@ import { Record } from "effect";
 import type { ForwardConfig } from "#/flow/forward.ts";
 import type { FlowNode } from "#/flow/graph.ts";
 import { upstreamNodes } from "#/reviews/bindings.ts";
-import { commitKind } from "#/reviews/outputs/types.ts";
 import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 import type { CompiledPass } from "#/reviews/types.ts";
 
@@ -36,17 +35,25 @@ export function compilePass(
       stepNodes.map(({ id }) => id),
     );
   }
-  const result = { step: document.result, type: document.steps[document.result].output };
-  return { graph: { nodes }, plan, result };
+  const resultStep = steps.find(({ id }) => id === document.result);
+  const result = resultStep && { step: resultStep.id, type: outputOf(resultStep) };
+  return { graph: { nodes }, plan, ...(result && { result }) };
 }
 
-/** A single `call` node for a stored-only type. For a type that commits: a `call`, a commit node
- * of kind `<output>.commit`, then a repair `call` and a commit node per repair round, then a
- * `forward` with the accepted items of every commit. */
+/** Type of the output artifacts of a step: the accepted artifacts of its commit, or else the model
+ * output. */
+function outputOf({ step, output }: CheckedStep): string {
+  return output.commit?.accepted.type ?? step.output;
+}
+
+/** A single `call` node for a stored-only type. For a type with a commit: a `call`, a commit node,
+ * then a repair `call` and a commit node per repair round, then a `forward` with the accepted items
+ * of every commit. */
 function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
   const { id, step, output, bindings, repair } = checked;
   const inputs = upstreamNodes(bindings);
-  if (output.commit === undefined) {
+  const { commit } = output;
+  if (commit === undefined) {
     return [
       {
         id,
@@ -55,15 +62,14 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
         config: {
           ...callConfigBase(checked, document),
           prompt: step.prompt,
-          writes: step.output,
+          writes: outputOf(checked),
           bindings,
         } satisfies CallConfig,
       },
     ];
   }
 
-  const proposedType = `${step.output}.proposed`;
-  const kind = commitKind(step.output);
+  const { kind } = commit;
   const commitConfig = extraFields(step);
   const commitId = (round: number) => (round === 0 ? `${id}.commit` : `${id}.commit${round}`);
   const nodes: FlowNode[] = [
@@ -74,7 +80,7 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
       config: {
         ...callConfigBase(checked, document),
         prompt: step.prompt,
-        writes: proposedType,
+        writes: commit.proposed.type,
         bindings,
       } satisfies CallConfig,
     },
@@ -85,7 +91,7 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
     const repairConfig: CallConfig = {
       ...callConfigBase(checked, document),
       prompt: repair.prompt,
-      writes: proposedType,
+      writes: commit.proposed.type,
       bindings: repair.bindings,
     };
     const repairInputs = upstreamNodes(repair.bindings);
@@ -102,7 +108,7 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
       );
     }
   }
-  const gatherConfig: ForwardConfig = { types: [step.output] };
+  const gatherConfig: ForwardConfig = { types: [outputOf(checked)] };
   nodes.push({
     id,
     kind: "forward",
