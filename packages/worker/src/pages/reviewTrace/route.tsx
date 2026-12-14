@@ -1,4 +1,4 @@
-import { Files, ReviewRuns, TraceEvents, WorkspaceId, Workspaces } from "@essayist/core";
+import { Files, loadTrace, ReviewRuns, WorkspaceId, Workspaces } from "@essayist/core";
 import { Effect } from "effect";
 import { Hono } from "hono";
 
@@ -22,8 +22,8 @@ export default new Hono<{ Bindings: Cloudflare.Env }>().get("/:wsId/:runId", asy
       Effect.gen(function* () {
         const run = yield* ReviewRuns.use((runs) => runs.getRun(runId));
         const { path } = yield* Files.use((files) => files.file(run.fileId));
-        const trace = yield* TraceEvents.use((traces) => traces.get(runId));
-        return { run, path, trace };
+        const { compiled, trace } = yield* loadTrace(run);
+        return { run, path, plan: compiled.plan, trace };
       }),
       WorkspaceId,
       { wsId },
@@ -35,9 +35,9 @@ export default new Hono<{ Bindings: Cloudflare.Env }>().get("/:wsId/:runId", asy
     ),
   );
   if (found === undefined) return c.text("Review run not found", 404);
-  const { run, path, trace } = found;
+  const { run, path, plan, trace } = found;
   return c.render(
-    <Page wsId={wsId} path={path} run={run} trace={trace} user={encodeUser(user)} />,
+    <Page wsId={wsId} path={path} run={run} plan={plan} trace={trace} user={encodeUser(user)} />,
     {
       title: "review trace",
     },

@@ -82,14 +82,17 @@ export {
   type TraceTotals,
   type TraceView,
 } from "#/reviews/trace/view.ts";
+export { loadTrace } from "#/reviews/trace/load.ts";
 export { TraceEvents } from "#/reviews/trace/service.ts";
 export { layerTraceEventsD1 } from "#/reviews/trace/trace_d1.ts";
 export {
   type CompiledPass,
   NOTHING_TO_RUN,
+  type ReviewPlan,
   ReviewRun,
   ReviewRunStatus,
   type RunRef,
+  stepByNode,
 } from "#/reviews/types.ts";
 export type { CommittedMarks, PlacedMark, RejectedMark } from "#/reviews/outputs/marks.ts";
 export { UserState } from "#/user_state/service.ts";

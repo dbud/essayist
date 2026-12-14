@@ -2,8 +2,10 @@ import {
   type Artifact,
   groupTraceNodes,
   type ModelCallRecord,
+  type ReviewPlan,
   type ReviewRun,
   type ReviewRunStatus,
+  stepByNode,
   type TraceEvent,
   type TraceNodeView,
 } from "@essayist/core";
@@ -70,11 +72,11 @@ function SectionHeader({
 }: {
   title: ComponentChildren;
   meta?: ComponentChildren;
-  /** unit for the red group headers, idle for nodes that made no call. */
-  tone?: "ink" | "unit" | "idle";
+  /** step for the red step headers, idle for nodes without a model call. */
+  tone?: "ink" | "step" | "idle";
 }) {
   const titleClass = `swiss-cell min-w-0 flex-1 ${
-    tone === "unit" ? "swiss-cell--accent" : tone === "idle" ? "striped" : "swiss-cell--ink"
+    tone === "step" ? "swiss-cell--accent" : tone === "idle" ? "striped" : "swiss-cell--ink"
   }`;
   return (
     <div class="col-span-3 flex swiss-stack">
@@ -203,12 +205,6 @@ function EventRow({ event }: { event: NodeEvent }) {
   }
 }
 
-/** The unit a node belongs to: the id prefix before the first dot. */
-function unitOf(nodeId: string): string {
-  const dot = nodeId.indexOf(".");
-  return dot === -1 ? nodeId : nodeId.slice(0, dot);
-}
-
 function NodeSection({ node }: { node: TraceNodeView }) {
   let inputTokens = 0;
   let outputTokens = 0;
@@ -279,35 +275,36 @@ function NodeSection({ node }: { node: TraceNodeView }) {
   );
 }
 
-/** Nodes sharing a unit, in first-start order. */
-function groupUnits(nodes: TraceNodeView[]) {
-  const byUnit = new Map<string, TraceNodeView[]>();
-  for (const node of nodes) {
-    const unit = unitOf(node.nodeId);
-    const group = byUnit.get(unit);
-    if (group) group.push(node);
-    else byUnit.set(unit, [node]);
-  }
-  return [...byUnit].map(([unit, group]) => ({ unit, nodes: group }));
+/** The nodes of the run inputs, then the nodes of each started step, in the order of the pass. */
+function groupSteps(nodes: readonly TraceNodeView[], plan: ReviewPlan) {
+  const stepOf = stepByNode(plan);
+  const steps = plan
+    .keys()
+    .map((step) => ({ step, nodes: nodes.filter(({ nodeId }) => stepOf.get(nodeId) === step) }))
+    .filter((group) => group.nodes.length > 0)
+    .toArray();
+  return { inputs: nodes.filter(({ nodeId }) => !stepOf.has(nodeId)), steps };
 }
 
 export default function ReviewTracePage({
   wsId,
   path,
   run,
+  plan,
   trace,
   user,
 }: {
   wsId: string;
   path: string;
   run: ReviewRun;
+  plan: ReviewPlan;
   trace: TraceEvent[];
   user: UserData;
 }) {
   const view = groupTraceNodes(trace);
   const startedAt = DateTime.toEpochMillis(run.startedAt);
   const completedAt = Option.getOrUndefined(Option.map(run.completedAt, DateTime.toEpochMillis));
-  const units = groupUnits(view.nodes);
+  const { inputs, steps } = groupSteps(view.nodes, plan);
   return (
     <div class="flex flex-1 min-h-0">
       <main class="flex flex-1 flex-col swiss-stack swiss-stack--col min-h-0 @container">
@@ -349,10 +346,11 @@ export default function ReviewTracePage({
                 <div class="swiss-cell--data">No trace events recorded.</div>
               ) : (
                 <div class="grid grid-cols-3 swiss-stack swiss-stack--col swiss-stack--row">
-                  {units.flatMap(({ unit, nodes }) => [
-                    unit !== "content" && (
-                      <SectionHeader key={`unit-${unit}`} title={unit} tone="unit" />
-                    ),
+                  {inputs.map((node) => (
+                    <NodeSection key={node.nodeId} node={node} />
+                  ))}
+                  {steps.flatMap(({ step, nodes }) => [
+                    <SectionHeader key={`step-${step}`} title={step} tone="step" />,
                     ...nodes.map((node) => <NodeSection key={node.nodeId} node={node} />),
                   ])}
                   {view.orphans.map((event) => (

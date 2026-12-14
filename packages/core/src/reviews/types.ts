@@ -40,6 +40,13 @@ export const ReviewPlan = PlanEntries.pipe(
 );
 export type ReviewPlan = typeof ReviewPlan.Type;
 
+/** The step of each node of `plan`. The nodes of the run inputs belong to no step. */
+export function stepByNode(plan: ReviewPlan): ReadonlyMap<string, string> {
+  return new Map(
+    plan.entries().flatMap(([step, nodeIds]) => nodeIds.map((nodeId) => [nodeId, step] as const)),
+  );
+}
+
 /** What a run runs, compiled from its pass when it starts. */
 export const CompiledPass = Schema.Struct({
   graph: FlowGraph,

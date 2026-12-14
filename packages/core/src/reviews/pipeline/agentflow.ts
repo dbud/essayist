@@ -1,5 +1,5 @@
 import type { FlowNode } from "#/flow/graph.ts";
-import type { CompiledPass } from "#/reviews/types.ts";
+import { type CompiledPass, stepByNode } from "#/reviews/types.ts";
 
 import type { ReviewStepKind } from "./steps.ts";
 
@@ -40,9 +40,7 @@ function declare(node: FlowNode): string {
 export function agentflowDefinition({ graph, plan }: CompiledPass): string {
   const lines: string[] = ["agentflow-beta TB"];
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const stepOf = new Map(
-    plan.entries().flatMap(([step, nodeIds]) => nodeIds.map((nodeId) => [nodeId, step] as const)),
-  );
+  const stepOf = stepByNode(plan);
   const global = graph.nodes.filter((node) => !stepOf.has(node.id));
 
   if (global.length > 0) {
