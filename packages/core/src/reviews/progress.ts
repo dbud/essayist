@@ -1,5 +1,5 @@
 /**
- * The progress of a review shown to the user: the state of each unit and the count of placed marks.
+ * The progress of a review shown to the user: the state of each step and the count of placed marks.
  * Built from the `node_start` and `node_end` events of the trace. Status and timestamps stay on
  * the run.
  */
@@ -13,8 +13,8 @@ import { committedMarks, marksCommit } from "./outputs/marks.ts";
 import type { TraceEvent } from "./trace/types.ts";
 import type { CompiledPass, ReviewPlan } from "./types.ts";
 
-// Node run statuses, plus the two states of a unit that hasn't ended.
-const UNIT_STATES = [
+// Node run statuses, plus the two states of an unfinished step.
+const STEP_STATES = [
   "pending",
   "running",
   "completed",
@@ -23,20 +23,20 @@ const UNIT_STATES = [
   "blocked",
 ] as const satisfies readonly ("pending" | "running" | NodeRun["status"])[];
 
-const UnitState = Schema.Literals(UNIT_STATES);
-export type UnitState = typeof UnitState.Type;
+const StepState = Schema.Literals(STEP_STATES);
+export type StepState = typeof StepState.Type;
 
 type NodeEvent = Extract<TraceEvent, { type: "node_start" | "node_end" }>;
 
 export const ReviewProgress = Schema.Struct({
-  units: Schema.Array(Schema.Struct({ id: Schema.String, state: UnitState })),
+  steps: Schema.Array(Schema.Struct({ id: Schema.String, state: StepState })),
   marksPlaced: Schema.Int,
 });
 export type ReviewProgress = Schema.Schema.Type<typeof ReviewProgress>;
 
 export function initialProgress(plan: ReviewPlan): ReviewProgress {
   return {
-    units: plan
+    steps: plan
       .keys()
       .map((id) => ({ id, state: "pending" as const }))
       .toArray(),
@@ -46,8 +46,8 @@ export function initialProgress(plan: ReviewPlan): ReviewProgress {
 
 /**
  * Returns the same object when the event doesn't change the progress, so callers can skip sending
- * an update. Any failed node fails its unit; the last node completing, being skipped or being
- * blocked ends the unit with that status. An ended unit changes again only when a resumed run
+ * an update. Any failed node fails its step; the last node completing, being skipped or being
+ * blocked ends the step with that status. An ended step changes again only when a resumed run
  * starts one of its nodes. A completed commit node adds its placed marks.
  */
 export function applyTraceEvent(
@@ -59,7 +59,7 @@ export function applyTraceEvent(
   const placed = placedBy(graph, event);
   const counted =
     placed === 0 ? progress : { ...progress, marksPlaced: progress.marksPlaced + placed };
-  return withUnitState(plan, counted, event);
+  return withStepState(plan, counted, event);
 }
 
 function placedBy(graph: FlowGraph, event: NodeEvent): number {
@@ -69,24 +69,24 @@ function placedBy(graph: FlowGraph, event: NodeEvent): number {
   return Result.getOrThrow(committedMarks(event.run.artifacts)).placed.length;
 }
 
-function withUnitState(
+function withStepState(
   plan: ReviewPlan,
   progress: ReviewProgress,
   event: NodeEvent,
 ): ReviewProgress {
-  const index = progress.units.findIndex((unit) => plan.get(unit.id)?.includes(event.nodeId));
+  const index = progress.steps.findIndex((step) => plan.get(step.id)?.includes(event.nodeId));
   if (index === -1) return progress;
-  const { id, state } = progress.units[index];
+  const { id, state } = progress.steps[index];
   const ended = state !== "pending" && state !== "running";
   if (ended && event.type !== "node_start") return progress;
 
   const next = nextState(state, event, plan.get(id)?.at(-1));
   if (next === state) return progress;
-  const units = progress.units.map((unit, i) => (i === index ? { id, state: next } : unit));
-  return { ...progress, units };
+  const steps = progress.steps.map((step, i) => (i === index ? { id, state: next } : step));
+  return { ...progress, steps };
 }
 
-function nextState(state: UnitState, event: NodeEvent, lastNodeId: string | undefined): UnitState {
+function nextState(state: StepState, event: NodeEvent, lastNodeId: string | undefined): StepState {
   if (event.type === "node_start") return "running";
   const { status } = event.run;
   if (status === "failed") return "failed";

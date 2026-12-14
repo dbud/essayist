@@ -56,7 +56,7 @@ test("follows the running run and exposes its progress", () => {
   ]);
   expect(model.active.value).toEqual({ run: run(), progress: null });
 
-  const progress = { units: [{ id: "analyze", state: "running" }], marksPlaced: 2 };
+  const progress = { steps: [{ id: "analyze", state: "running" }], marksPlaced: 2 };
   FakeEventSource.opened[0].emit("progress", progress);
   expect(model.active.value).toEqual({ run: run(), progress });
 });
@@ -87,7 +87,7 @@ test("whenSettled resolves with the run and the marks it placed", async () => {
   const source = FakeEventSource.opened[0];
   const waiting = model.whenSettled("run-1");
 
-  source.emit("progress", { units: [], marksPlaced: 4 });
+  source.emit("progress", { steps: [], marksPlaced: 4 });
   const settled = run({ status: "completed", completedAt: "2026-01-01T00:00:05.000Z" });
   source.emit("done", settled);
 

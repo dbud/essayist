@@ -74,7 +74,7 @@ export function formatProgress({
 }): string {
   return [
     `${path}: run ${run.id} ${run.status}, ${count(progress.marksPlaced, "mark")}`,
-    ...progress.units.map(({ id, state }) => `  ${id} ${state}`),
+    ...progress.steps.map(({ id, state }) => `  ${id} ${state}`),
   ].join("\n");
 }
 

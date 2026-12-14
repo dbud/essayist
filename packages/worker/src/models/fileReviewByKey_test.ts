@@ -18,7 +18,7 @@ const run = (fields: Partial<ReviewRunData> = {}): ReviewRunData => ({
   ...fields,
 });
 
-const progress = (marksPlaced: number): ReviewProgress => ({ units: [], marksPlaced });
+const progress = (marksPlaced: number): ReviewProgress => ({ steps: [], marksPlaced });
 
 let fetchMock: ReturnType<typeof vi.fn>;
 

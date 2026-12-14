@@ -1,4 +1,4 @@
-import type { ReviewProgress } from "@essayist/core";
+import type { ReviewProgress, StepState } from "@essayist/core";
 import { useSignal } from "@preact/signals";
 import { ChevronDown, Highlighter } from "lucide-preact";
 
@@ -23,7 +23,7 @@ export default function ReviewButton() {
   // A run is active from the moment it's submitted until it settles.
   const busy = loading.value || active.value !== null;
   const progress = active.value?.progress ?? null;
-  // The menu lists the units of the active run, so it closes as the run settles.
+  // The menu lists the steps of the active run, so it closes as the run settles.
   const expanded = busy && open.value;
 
   async function onReview() {
@@ -59,7 +59,7 @@ export default function ReviewButton() {
           {busy ? (
             <>
               <SegmentedRingIcon
-                segments={progress?.units.map(({ state }) => segment(state)) ?? []}
+                segments={progress?.steps.map(({ state }) => segment(state)) ?? []}
               />
               <span class="compact:hidden">Review in progress</span>
               <ChevronDown class="chevron ms-10 compact:hidden" />
@@ -73,11 +73,11 @@ export default function ReviewButton() {
           <WaveBars fill amplitude={busy ? 0.5 : 0} class="pointer-events-none text-accent" />
         </button>
       </Swap>
-      {progress !== null && progress.units.length > 0 && (
+      {progress !== null && progress.steps.length > 0 && (
         <div class={`dropdown ${expanded ? "is-open" : ""}`}>
           <div class="menu menu--small">
             <ul class="menu-rows" data-stagger>
-              {progress.units.map(({ id, state }) => (
+              {progress.steps.map(({ id, state }) => (
                 <li key={id} class="flex items-center gap-2 text-sm p-1">
                   <SegmentedRingIcon segments={[segment(state)]} size={14} />
                   <span>{id}</span>
@@ -92,9 +92,7 @@ export default function ReviewButton() {
   );
 }
 
-type UnitState = ReviewProgress["units"][number]["state"];
-
-function segment(state: UnitState): RingSegment {
+function segment(state: StepState): RingSegment {
   if (state === "running") return "active";
   if (state === "completed" || state === "skipped") return "done";
   return state;
@@ -102,8 +100,8 @@ function segment(state: UnitState): RingSegment {
 
 function progressLabel(progress: ReviewProgress | null): string {
   if (progress === null) return "Review in progress";
-  const ended = progress.units.filter(
-    (unit) => unit.state !== "pending" && unit.state !== "running",
+  const ended = progress.steps.filter(
+    (step) => step.state !== "pending" && step.state !== "running",
   ).length;
-  return `Review in progress: ${ended} of ${progress.units.length}`;
+  return `Review in progress: ${ended} of ${progress.steps.length}`;
 }

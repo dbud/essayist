@@ -226,7 +226,7 @@ test("a stream sends a snapshot of the stored trace and none of its text", async
   const frames = await readFrames(reader, 1);
   expect(frames).not.toContain("thinking out loud");
   expect(frames).toContain("event: progress");
-  expect(frames).toContain('"units":[{"id":"mechanics","state":"running"}]');
+  expect(frames).toContain('"steps":[{"id":"mechanics","state":"running"}]');
   expect(frames).toContain('"marksPlaced":2');
   await reader.cancel();
 });

@@ -88,11 +88,11 @@ const committed = (nodeId: string, placed: number, rejected = 0): TraceEvent => 
 const fold = (events: TraceEvent[], from: ReviewProgress = initialProgress(compiled.plan)) =>
   events.reduce((progress, event) => applyTraceEvent(compiled, progress, event), from);
 
-const states = (progress: ReviewProgress) => progress.units.map((u) => u.state);
+const states = (progress: ReviewProgress) => progress.steps.map((step) => step.state);
 
-test("progress -- starts with every unit pending", () => {
+test("progress -- starts with every step pending", () => {
   assertEquals(initialProgress(compiled.plan), {
-    units: [
+    steps: [
       { id: "mechanics", state: "pending" },
       { id: "summary", state: "pending" },
     ],
@@ -100,7 +100,7 @@ test("progress -- starts with every unit pending", () => {
   });
 });
 
-test("progress -- a unit runs until its last node completes", () => {
+test("progress -- a step runs until its last node completes", () => {
   const midway = fold([start("mechanics.call"), completed("mechanics.call")]);
   assertEquals(states(midway), ["running", "pending"]);
 
@@ -118,7 +118,7 @@ test("progress -- the marks a step passes on count once", () => {
   assertEquals(progress.marksPlaced, 2);
 });
 
-test("progress -- a failure fails the unit, and a blocked last node blocks the next", () => {
+test("progress -- a failure fails the step, and a blocked last node blocks the next", () => {
   const progress = fold([
     start("mechanics.call"),
     failed("mechanics.call"),
@@ -128,7 +128,7 @@ test("progress -- a failure fails the unit, and a blocked last node blocks the n
   assertEquals(states(progress), ["failed", "blocked"]);
 });
 
-test("progress -- a failed unit runs again when a resumed run starts its node", () => {
+test("progress -- a failed step runs again when a resumed run starts its node", () => {
   const stopped = fold([start("mechanics.call"), failed("mechanics.call")]);
   const resumed = fold([start("mechanics.call")], stopped);
   assertEquals(states(resumed), ["running", "pending"]);

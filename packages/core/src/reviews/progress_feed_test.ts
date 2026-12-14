@@ -74,7 +74,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
 
       assertEquals(feed.seq, 1);
       assertEquals(feed.progress, {
-        units: [
+        steps: [
           { id: "analyze", state: "running" },
           { id: "mechanics", state: "running" },
         ],
