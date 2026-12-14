@@ -120,7 +120,7 @@ it.effect("FlowRunner -- inputs.from gives the inputs output by a dependency", (
         sink: testStep({
           config: Schema.Null,
           run: (_, { inputs }) => {
-            seen = inputs.from("f");
+            seen = inputs.from("f").all;
             return Effect.succeed([]);
           },
         }),

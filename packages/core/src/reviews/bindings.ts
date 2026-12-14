@@ -1,6 +1,5 @@
 import { Option, Result, Schema } from "effect";
 
-import type { Artifact } from "#/flow/artifact.ts";
 import type { Artifacts } from "#/flow/artifacts.ts";
 
 /** Binding of a name in a template. */
@@ -56,17 +55,8 @@ function valueOf(binding: Binding, inputs: Artifacts): Option.Option<unknown> {
     case "constant":
       return Option.some(binding.value);
     case "upstream":
-      return dataOf(inputs.from(binding.nodeId));
+      return inputs.from(binding.nodeId).data();
     case "local":
-      return dataOf(inputs.all.filter((artifact) => artifact.type === binding.type));
+      return inputs.withType(binding.type).data();
   }
-}
-
-/** The data of a single artifact. Several artifacts give a list of their data, flattened when
- * each holds a list. */
-export function dataOf(artifacts: readonly Artifact[]): Option.Option<Schema.Json> {
-  if (artifacts.length === 0) return Option.none();
-  if (artifacts.length === 1) return Option.some(artifacts[0].data);
-  const data = artifacts.map((artifact) => artifact.data);
-  return Option.some(data.every(Array.isArray) ? data.flat() : data);
 }
