@@ -11,6 +11,12 @@ import {
 import { Context, Effect, FileSystem, Layer, Option, type PlatformError, Schema } from "effect";
 import { parse } from "yaml";
 
+/** The text of an essay and the brief of its writer. */
+export interface Essay {
+  readonly content: string;
+  readonly brief: Brief;
+}
+
 export interface Interface {
   /** Reads and checks `passes/<name>.yaml`. */
   readPass(
@@ -20,9 +26,9 @@ export interface Interface {
    * Reads `essays/<name>.md` and the brief in `essays/<name>.yaml`. The brief is empty when the
    * YAML file is missing or has none.
    */
-  readEssay(
-    name: string,
-  ): Effect.Effect<{ content: string; brief: Brief }, CommandError | PlatformError.PlatformError>;
+  readEssay(name: string): Effect.Effect<Essay, CommandError | PlatformError.PlatformError>;
+  /** Reads a file at a path relative to the folder. */
+  readFile(path: string): Effect.Effect<string, PlatformError.PlatformError>;
   /** The text of `answers/<id>.yaml`, if it is stored. */
   findAnswer(id: string): Effect.Effect<Option.Option<string>, PlatformError.PlatformError>;
   writeAnswer(id: string, text: string): Effect.Effect<void, PlatformError.PlatformError>;
@@ -77,6 +83,7 @@ export function layerFolder(
           });
           return { content, brief };
         }),
+        readFile: (path) => fs.readFileString(join(root, path)),
         findAnswer: (id) => readIfExists(answerPath(id)),
         writeAnswer: (id, text) => fs.writeFileString(answerPath(id), text),
         database: join(state, "harness.sqlite"),

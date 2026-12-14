@@ -7,14 +7,15 @@ import { loadLatestRun, listRuns, runEssay, RunTarget } from "#/runs.ts";
 import type { HarnessServices } from "#/services.ts";
 
 const Run = Tool.make("run", {
-  description: "Reviews an essay with a pass, and returns the finished review.",
+  description:
+    "Runs a pass on an essay, with the reviews and files it reads, and returns the finished run.",
   parameters: RunTarget,
   success: Schema.String,
   failure: CommandError,
 }).annotate(Tool.Destructive, false);
 
 const Status = Tool.make("status", {
-  description: "Shows the reviews of an experiment, newest first, with the state of each step.",
+  description: "Shows the runs of an experiment, newest first, with the state of each step.",
   parameters: Schema.Struct({
     experiment: Schema.NonEmptyString.annotate({ description: "Name of the experiment." }),
   }),
@@ -24,7 +25,7 @@ const Status = Tool.make("status", {
 
 const Results = Tool.make("results", {
   description:
-    "Shows the latest review of an essay with a pass again, with the marks of each step, the " +
+    "Shows the latest run of a pass on an essay again, with the marks of each step, the " +
     "rejected marks and why, and the replies that did not fit the schema.",
   parameters: RunTarget,
   success: Schema.String,

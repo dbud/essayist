@@ -38,6 +38,19 @@ layer(layerTest, { buildPerTest: true })((it) => {
     }),
   );
 
+  it.effect("results finds a run by the reviews it read", () =>
+    Effect.gen(function* () {
+      const essay = { experiment: "tools", essay: "drafts", model: "stub" };
+      yield* callTool("run", { ...essay, pass: "marks" });
+      const judge = { ...essay, pass: "judge", reviews: [{ pass: "marks", model: "stub" }] };
+      const { content } = yield* callTool("run", { ...judge, attachments: ["rubric.md"] });
+      expect((yield* callTool("results", judge)).content).toEqual(content);
+      expect((yield* callTool("results", { ...essay, pass: "judge" })).content).toMatchObject([
+        { type: "text", text: 'no run at judge/stub/drafts.md in "tools"' },
+      ]);
+    }),
+  );
+
   it.effect("run reports a missing pass as an error of the tool", () =>
     Effect.gen(function* () {
       const { isError, content } = yield* callTool("run", {

@@ -30,11 +30,23 @@ steps:
     labels: [grammar]
 `;
 
+const JUDGE_PASS = `
+name: Judge
+models: [stub]
+result: judge
+steps:
+  judge:
+    prompt: ["Judge the reviews.", "{{attachments}}", "{{reviews}}", "{{essay}}"]
+    output: summary
+`;
+
 const FILES = {
   "passes/first.yaml": PASS,
   "passes/second.yaml": PASS,
   "passes/marks.yaml": MARKS_PASS,
+  "passes/judge.yaml": JUDGE_PASS,
   "essays/drafts.md": "Every draft begins as an excuse.",
+  "rubric.md": "Quote the essay.",
 };
 
 /** Path of a temporary folder with `FILES`, removed after the test. */

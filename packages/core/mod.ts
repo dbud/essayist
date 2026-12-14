@@ -23,6 +23,7 @@ export {
   FileSnapshot,
   FileTooLargeError,
   FileVersion,
+  FileVersionRef,
   MAX_DOCUMENT_BYTES,
 } from "#/files/types.ts";
 export type { Artifact } from "#/flow/artifact.ts";
@@ -63,6 +64,7 @@ export {
 } from "#/reviews/drive/drivers_local.ts";
 export { savePass } from "#/reviews/pass/save.ts";
 export { startReview, startRun } from "#/reviews/start.ts";
+export type { RunInputValues } from "#/reviews/steps.ts";
 export { PassInvalidError } from "#/reviews/pass/document.ts";
 export { agentflowDefinition } from "#/reviews/pass/agentflow.ts";
 export type { ReviewObserver } from "#/reviews/drive/observer/types.ts";

@@ -1,8 +1,15 @@
 import { join } from "node:path";
 
 import { expect, layer } from "@effect/vitest";
-import { Files, ModelProvider, type ModelRequest, ReviewRuns, RunDrivers } from "@essayist/core";
-import { Effect, FileSystem, Option } from "effect";
+import {
+  Files,
+  FileVersionRef,
+  ModelProvider,
+  type ModelRequest,
+  ReviewRuns,
+  RunDrivers,
+} from "@essayist/core";
+import { Effect, FileSystem, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
 import { inExperiment, listExperiments } from "./experiments.ts";
@@ -109,6 +116,86 @@ layer(layerTest, { buildPerTest: true })((it) => {
       expect(run.status).toBe("completed");
       expect(report.steps.map(({ id, state }) => [id, state])).toEqual([["mark", "completed"]]);
       expect(report.steps[0].commits[0].placed.length).toBeGreaterThan(0);
+    }),
+  );
+
+  it.effect("a run reads the latest reviews of its essay and the attached files", () =>
+    Effect.gen(function* () {
+      const essay = { experiment: "judge", essay: "drafts", model: "stub" };
+      const marks = yield* runEssay({ ...essay, pass: "marks" });
+      const first = yield* runEssay({ ...essay, pass: "first" });
+      const { run } = yield* runEssay({
+        ...essay,
+        pass: "judge",
+        reviews: [
+          { pass: "first", model: "stub" },
+          { pass: "marks", model: "stub" },
+        ],
+        attachments: ["rubric.md"],
+      });
+      expect(run.status).toBe("completed");
+
+      yield* Effect.gen(function* () {
+        const { graph } = yield* ReviewRuns.use((runs) => runs.getCompiledPass(run.id));
+        const configOf = (id: string) => graph.nodes.find((node) => node.id === id)?.config;
+        expect(configOf("reviews")).toEqual([first.run.id, marks.run.id]);
+        const [rubric] = Schema.decodeUnknownSync(Schema.Array(FileVersionRef))(
+          configOf("attachments"),
+        );
+        const files = yield* Files;
+        expect(yield* files.read(rubric.fileId, rubric.versionId)).toMatchObject({
+          content: "Quote the essay.",
+        });
+        expect(yield* files.getFile(run.fileId)).toMatchObject({
+          path: "judge/stub/first@stub+marks@stub/drafts.md",
+        });
+      }).pipe(inExperiment("judge"));
+    }),
+  );
+
+  it.effect("a run reads a review of the essay with the same brief", () =>
+    Effect.gen(function* () {
+      yield* write("essays/drafts.yaml", "brief:\n  stage: rough draft\n  wants: Is it clear?\n");
+      const essay = { experiment: "judge", essay: "drafts", model: "stub" };
+      yield* runEssay({ ...essay, pass: "marks" });
+      const { run } = yield* runEssay({
+        ...essay,
+        pass: "judge",
+        reviews: [{ pass: "marks", model: "stub" }],
+      });
+      expect(run.status).toBe("completed");
+    }),
+  );
+
+  it.effect("a run refuses a review not completed, and starts nothing", () =>
+    Effect.gen(function* () {
+      yield* start("judge", "marks");
+      const error = yield* Effect.flip(
+        startEssayRun({
+          experiment: "judge",
+          essay: "drafts",
+          model: "stub",
+          pass: "judge",
+          reviews: [{ pass: "marks", model: "stub" }],
+        }),
+      );
+      expect(error.message).toBe("the run at marks/stub/drafts.md is running, not completed");
+      const runs = yield* ReviewRuns.use((store) => store.listRuns()).pipe(inExperiment("judge"));
+      expect(runs).toHaveLength(1);
+    }).pipe(undriven),
+  );
+
+  it.effect("a run refuses a review of another text of its essay", () =>
+    Effect.gen(function* () {
+      const essay = { experiment: "judge", essay: "drafts", model: "stub" };
+      yield* runEssay({ ...essay, pass: "marks" });
+      yield* write("essays/drafts.md", "Every draft begins as a promise.");
+      const error = yield* Effect.flip(
+        startEssayRun({ ...essay, pass: "judge", reviews: [{ pass: "marks", model: "stub" }] }),
+      );
+      expect(error.message).toBe(
+        "the run at marks/stub/drafts.md is of another text or brief of the essay; run it again",
+      );
     }),
   );
 

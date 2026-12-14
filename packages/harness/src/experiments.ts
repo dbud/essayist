@@ -20,6 +20,14 @@ export const getExperiment = Effect.fn("getExperiment")(function* (name: string)
   return yield* new CommandError({ message: `no experiment "${name}", known: ${known}` });
 });
 
+/** Runs a program in the workspace of an existing experiment. */
+export const inExistingExperiment =
+  (name: string) =>
+  <A, E, R>(program: Effect.Effect<A, E, R>) =>
+    Effect.flatMap(getExperiment(name), ({ id }) =>
+      Effect.provideService(program, WorkspaceId, { wsId: id }),
+    );
+
 /** Runs a program in the workspace of an experiment. Creates the workspace on first use. */
 export const inExperiment =
   (name: string) =>
