@@ -30,7 +30,7 @@ export const listInvites = Command.make(
   "list-invites",
   {},
   Effect.fn("list-invites")(function* () {
-    const listed = yield* Invites.use((invites) => invites.list());
+    const listed = yield* Invites.use((invites) => invites.listInvites());
     for (const { email, createdAt } of listed) {
       yield* Console.log(`${email.padEnd(32)}  ${DateTime.formatIso(createdAt)}`);
     }

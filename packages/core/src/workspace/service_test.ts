@@ -15,7 +15,7 @@ import { layerWorkspacesD1 } from "./workspaces_d1.ts";
 
 /** The role of a user in a workspace, or undefined when they are not a member. */
 const roleOf = (wsId: string, userId: string) =>
-  Workspaces.use((store) => store.getMembers(wsId)).pipe(
+  Workspaces.use((store) => store.listMembers(wsId)).pipe(
     Effect.map((members) => members.find((member) => member.userId === userId)?.role),
   );
 
@@ -33,8 +33,11 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
       assertEquals(user.picture, Option.some("https://example.com/a.png"));
       assertEquals(user.role, "writer");
 
-      assertEquals(Option.getOrThrow(yield* store.getUser(user.id)).email, "alice@example.com");
-      assertEquals(Option.getOrThrow(yield* store.getUserByEmail("alice@example.com")).id, user.id);
+      assertEquals(Option.getOrThrow(yield* store.findUser(user.id)).email, "alice@example.com");
+      assertEquals(
+        Option.getOrThrow(yield* store.findUserByEmail("alice@example.com")).id,
+        user.id,
+      );
     }),
   );
 
@@ -47,7 +50,7 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
         picture: "https://example.com/a.png",
       });
       assertEquals(updated.name, Option.some("Alice"));
-      assertEquals(Option.getOrThrow(yield* store.getUser(created.id)).name, Option.some("Alice"));
+      assertEquals(Option.getOrThrow(yield* store.findUser(created.id)).name, Option.some("Alice"));
     }),
   );
 
@@ -82,15 +85,15 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
       const created = yield* store.createUser({ email: "alice@example.com" });
       const updated = yield* store.setUserRole(created.id, "admin");
       assertEquals(updated.role, "admin");
-      assertEquals(Option.getOrThrow(yield* store.getUser(created.id)).role, "admin");
+      assertEquals(Option.getOrThrow(yield* store.findUser(created.id)).role, "admin");
     }),
   );
 
   it.effect("Workspaces -- a missing user reads as none", () =>
     Effect.gen(function* () {
       const store = yield* Workspaces;
-      assertEquals(yield* store.getUser("nope"), Option.none());
-      assertEquals(yield* store.getUserByEmail("nobody@example.com"), Option.none());
+      assertEquals(yield* store.findUser("nope"), Option.none());
+      assertEquals(yield* store.findUserByEmail("nobody@example.com"), Option.none());
     }),
   );
 
@@ -110,7 +113,7 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const store = yield* Workspaces;
       const bob = yield* store.createUser({ email: "bob@example.com" });
-      assertEquals(Option.getOrThrow(yield* store.getUserByEmail("Bob@Example.com")).id, bob.id);
+      assertEquals(Option.getOrThrow(yield* store.findUserByEmail("Bob@Example.com")).id, bob.id);
       const outcome = yield* Effect.result(store.createUser({ email: "BOB@example.com" }));
       if (Result.isSuccess(outcome)) {
         throw new Error("an email differing only in case was accepted");
@@ -160,7 +163,7 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
   );
 
   // members
-  it.effect("Workspaces -- addMember + getMembers", () =>
+  it.effect("Workspaces -- addMember + listMembers", () =>
     Effect.gen(function* () {
       const store = yield* Workspaces;
       const owner = yield* store.createUser({ email: "owner@example.com" });
@@ -169,7 +172,7 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
 
       const member = yield* store.addMember(ws.id, editor.id, "editor");
       assertEquals(member.role, "editor");
-      const members: ReadonlyArray<WorkspaceMember> = yield* store.getMembers(ws.id);
+      const members: ReadonlyArray<WorkspaceMember> = yield* store.listMembers(ws.id);
       assertEquals(members.length, 2);
       assertEquals(members.find((m) => m.userId === editor.id)?.role, "editor");
     }),
@@ -186,7 +189,7 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
       yield* store.addMember(ws.id, user.id, "owner");
 
       assertEquals(yield* roleOf(ws.id, user.id), "owner");
-      assertEquals((yield* store.getMembers(ws.id)).length, 2);
+      assertEquals((yield* store.listMembers(ws.id)).length, 2);
     }),
   );
 
@@ -297,7 +300,7 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
       assertEquals(yield* store.hasAccess(kept.id, owner.id, "owner"), true);
 
       // the memberships stay for a restore
-      assertEquals((yield* store.getMembers(gone.id)).length, 2);
+      assertEquals((yield* store.listMembers(gone.id)).length, 2);
     }),
   );
 

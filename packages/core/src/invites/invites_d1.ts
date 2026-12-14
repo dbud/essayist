@@ -27,13 +27,13 @@ export const layerInvitesD1: Layer.Layer<Invites, never, D1Client.D1Client> = La
       execute: ({ email }) => client`DELETE FROM invites WHERE email = ${email} RETURNING email`,
     });
 
-    const findInvite = SqlSchema.findOneOption({
+    const selectInvite = SqlSchema.findOneOption({
       Request: Email,
       Result: Email,
       execute: ({ email }) => client`SELECT email FROM invites WHERE email = ${email}`,
     });
 
-    const findInvites = SqlSchema.findAll({
+    const selectInvites = SqlSchema.findAll({
       Request: Schema.Void,
       Result: Invite,
       execute: () => client`SELECT * FROM invites ORDER BY createdAt, rowid`,
@@ -49,11 +49,13 @@ export const layerInvitesD1: Layer.Layer<Invites, never, D1Client.D1Client> = La
     );
 
     const isInvited = Effect.fn("Invites.isInvited")((email: string) =>
-      Effect.map(Effect.orDie(findInvite({ email })), Option.isSome),
+      Effect.map(Effect.orDie(selectInvite({ email })), Option.isSome),
     );
 
-    const list = Effect.fn("Invites.list")(() => Effect.orDie(findInvites(undefined)));
+    const listInvites = Effect.fn("Invites.listInvites")(() =>
+      Effect.orDie(selectInvites(undefined)),
+    );
 
-    return Invites.of({ invite, uninvite, isInvited, list });
+    return Invites.of({ invite, uninvite, isInvited, listInvites });
   }),
 );

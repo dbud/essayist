@@ -21,7 +21,7 @@ export class NotInvitedError extends Schema.TaggedError<NotInvitedError>()("NotI
  */
 export const signInUser = Effect.fn("signInUser")(function* (input: UserInput) {
   const workspaces = yield* Workspaces;
-  const found = yield* workspaces.getUserByEmail(input.email);
+  const found = yield* workspaces.findUserByEmail(input.email);
   if (Option.isNone(found)) {
     const invited = yield* Invites.use((invites) => invites.isInvited(input.email));
     if (!invited) return yield* new NotInvitedError({ email: input.email });

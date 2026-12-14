@@ -95,7 +95,7 @@ export const getValidAccessToken = (
 ): Effect.Effect<Option.Option<string>, TokenRefreshError, AuthStore> =>
   Effect.gen(function* () {
     const auth = yield* AuthStore;
-    const found = yield* auth.getSessionTokens(sessionId);
+    const found = yield* auth.findSessionTokens(sessionId);
     if (Option.isNone(found)) return Option.none();
     const { userId, tokens } = found.value;
 
@@ -105,7 +105,7 @@ export const getValidAccessToken = (
     // The session-level refresh token first, the user-level store as the fallback: Google returns a
     // refresh token only on the first authorization.
     const refreshToken =
-      tokens.refreshToken ?? Option.getOrUndefined(yield* auth.getRefreshToken(userId));
+      tokens.refreshToken ?? Option.getOrUndefined(yield* auth.findRefreshToken(userId));
     if (refreshToken === undefined) {
       yield* Effect.logWarning("google token refresh skipped: no refresh token stored", {
         sessionId,
@@ -164,7 +164,7 @@ export const refreshTokensForUser = (
 ): Effect.Effect<Option.Option<SessionTokens>, never, AuthStore> =>
   Effect.gen(function* () {
     const auth = yield* AuthStore;
-    const stored = yield* auth.getRefreshToken(userId);
+    const stored = yield* auth.findRefreshToken(userId);
     if (Option.isNone(stored)) return Option.none();
     const refreshToken = stored.value;
 

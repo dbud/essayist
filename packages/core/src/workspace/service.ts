@@ -18,9 +18,9 @@ import type {
 export interface Interface {
   /** Create a user with a unique email; `UserEmailTakenError` on conflict. */
   createUser(data: UserInput): Effect.Effect<User, UserEmailTakenError>;
-  getUser(id: string): Effect.Effect<Option.Option<User>>;
+  findUser(id: string): Effect.Effect<Option.Option<User>>;
   /** Emails match regardless of the case of ASCII letters. */
-  getUserByEmail(email: string): Effect.Effect<Option.Option<User>>;
+  findUserByEmail(email: string): Effect.Effect<Option.Option<User>>;
   /** Replace the profile fields; a missing field clears it. */
   updateUser(id: string, changes: UserProfile): Effect.Effect<User, UserMissingError>;
   /** Set the site-wide role of a user. */
@@ -44,7 +44,7 @@ export interface Interface {
   /** Remove a member; `false` if they were not one. */
   removeMember(wsId: string, userId: string): Effect.Effect<boolean, LastOwnerError>;
   /** List all members of a workspace. */
-  getMembers(wsId: string): Effect.Effect<ReadonlyArray<WorkspaceMember>>;
+  listMembers(wsId: string): Effect.Effect<ReadonlyArray<WorkspaceMember>>;
   /** Whether `userId` can access `wsId`, optionally requiring a role.
    * `owner` satisfies an `editor` requirement (owner >= editor). False for a deleted workspace. */
   hasAccess(wsId: string, userId: string, role?: Role): Effect.Effect<boolean>;

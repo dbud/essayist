@@ -26,8 +26,8 @@ layer(testLayerD1(layerWorkspacesD1), { buildPerTest: true })((it) => {
       const raced = Workspaces.of({
         ...workspaces,
         // the first lookup runs before the other call creates the user
-        getUserByEmail: (email) =>
-          lookups++ === 0 ? Effect.succeed(Option.none()) : workspaces.getUserByEmail(email),
+        findUserByEmail: (email) =>
+          lookups++ === 0 ? Effect.succeed(Option.none()) : workspaces.findUserByEmail(email),
       });
 
       const { user, created } = yield* Effect.provideService(

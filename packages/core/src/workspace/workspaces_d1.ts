@@ -46,13 +46,13 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
         RETURNING *`,
     });
 
-    const findUser = SqlSchema.findOneOption({
+    const selectUser = SqlSchema.findOneOption({
       Request: ById,
       Result: User,
       execute: ({ id }) => client`SELECT * FROM users WHERE id = ${id}`,
     });
 
-    const findUserByEmail = SqlSchema.findOneOption({
+    const selectUserByEmail = SqlSchema.findOneOption({
       Request: Schema.Struct({ email: Schema.String }),
       Result: User,
       execute: ({ email }) => client`SELECT * FROM users WHERE email = ${email}`,
@@ -102,7 +102,7 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
         RETURNING id`,
     });
 
-    const findMemberWorkspaces = SqlSchema.findAll({
+    const selectMemberWorkspaces = SqlSchema.findAll({
       Request: Schema.Struct({ userId: Schema.String }),
       Result: Schema.Struct({ ...Workspace.fields, memberRole: Role }),
       execute: ({ userId }) =>
@@ -112,14 +112,14 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
         ORDER BY w.createdAt`,
     });
 
-    const findMembers = SqlSchema.findAll({
+    const selectMembers = SqlSchema.findAll({
       Request: Schema.Struct({ wsId: Schema.String }),
       Result: WorkspaceMember,
       execute: ({ wsId }) =>
         client`SELECT * FROM workspace_members WHERE wsId = ${wsId} ORDER BY createdAt`,
     });
 
-    const findMember = SqlSchema.findOneOption({
+    const selectMember = SqlSchema.findOneOption({
       Request: ByMember,
       Result: WorkspaceMember,
       execute: ({ wsId, userId }) =>
@@ -127,7 +127,7 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
     });
 
     // only a member of a workspace that is not deleted has a role here
-    const findAccess = SqlSchema.findOneOption({
+    const selectAccess = SqlSchema.findOneOption({
       Request: ByMember,
       Result: Schema.Struct({ role: Role }),
       execute: ({ wsId, userId }) =>
@@ -178,10 +178,12 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
       return inserted.value;
     });
 
-    const getUser = Effect.fn("Workspaces.getUser")((id: string) => Effect.orDie(findUser({ id })));
+    const findUser = Effect.fn("Workspaces.findUser")((id: string) =>
+      Effect.orDie(selectUser({ id })),
+    );
 
-    const getUserByEmail = Effect.fn("Workspaces.getUserByEmail")((email: string) =>
-      Effect.orDie(findUserByEmail({ email })),
+    const findUserByEmail = Effect.fn("Workspaces.findUserByEmail")((email: string) =>
+      Effect.orDie(selectUserByEmail({ email })),
     );
 
     const missing = (userId: string) => () => new UserMissingError({ userId });
@@ -235,7 +237,7 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
     });
 
     const listWorkspacesForUser = Effect.fn("Workspaces.listWorkspacesForUser")((userId: string) =>
-      findMemberWorkspaces({ userId }).pipe(
+      selectMemberWorkspaces({ userId }).pipe(
         Effect.map((rows) =>
           rows.map(({ memberRole, ...fields }) => ({
             workspace: new Workspace(fields),
@@ -246,8 +248,8 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
       ),
     );
 
-    const getMembers = Effect.fn("Workspaces.getMembers")((wsId: string) =>
-      Effect.orDie(findMembers({ wsId })),
+    const listMembers = Effect.fn("Workspaces.listMembers")((wsId: string) =>
+      Effect.orDie(selectMembers({ wsId })),
     );
 
     const addMember = Effect.fn("Workspaces.addMember")(function* (
@@ -268,7 +270,7 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
       const removed = yield* Effect.orDie(deleteMember({ wsId, userId }));
       if (Option.isSome(removed)) return true;
       // nothing was deleted: either not a member, or the last owner
-      const member = yield* Effect.orDie(findMember({ wsId, userId }));
+      const member = yield* Effect.orDie(selectMember({ wsId, userId }));
       if (Option.exists(member, ({ role }) => role === "owner")) {
         return yield* Effect.fail(new LastOwnerError({ wsId }));
       }
@@ -280,7 +282,7 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
       userId: string,
       role?: Role,
     ) {
-      const access = yield* Effect.orDie(findAccess({ wsId, userId }));
+      const access = yield* Effect.orDie(selectAccess({ wsId, userId }));
       if (Option.isNone(access)) return false;
       // owner satisfies an editor requirement
       return role !== "owner" || access.value.role === "owner";
@@ -288,8 +290,8 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
 
     return Workspaces.of({
       createUser,
-      getUser,
-      getUserByEmail,
+      findUser,
+      findUserByEmail,
       updateUser,
       setUserRole,
       createWorkspace,
@@ -297,7 +299,7 @@ export const layerWorkspacesD1: Layer.Layer<Workspaces, never, D1Client.D1Client
       listWorkspacesForUser,
       addMember,
       removeMember,
-      getMembers,
+      listMembers,
       hasAccess,
     });
   }),

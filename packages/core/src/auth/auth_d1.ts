@@ -28,13 +28,13 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
         id: Schema.String,
         now: Schema.DateTimeUtcFromString,
       });
-      const findSessionUser = SqlSchema.findOneOption({
+      const selectSessionUser = SqlSchema.findOneOption({
         Request: LiveSessionRequest,
         Result: Schema.Struct({ userId: Schema.String }),
         execute: ({ id, now }) =>
           client`SELECT userId FROM auth_session WHERE id = ${id} AND expiresAt > ${now}`,
       });
-      const findSessionTokens = SqlSchema.findOneOption({
+      const selectSessionTokens = SqlSchema.findOneOption({
         Request: LiveSessionRequest,
         Result: Schema.Struct({
           userId: Schema.String,
@@ -64,13 +64,13 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
         yield* Effect.orDie(sessions.insertVoid({ id, userId, expiresAt, tokens }));
       });
 
-      const getSessionUserId = Effect.fn("AuthStore.getSessionUserId")(function* (id: string) {
-        const found = yield* Effect.orDie(findSessionUser({ id, now: yield* DateTime.now }));
+      const findSessionUserId = Effect.fn("AuthStore.findSessionUserId")(function* (id: string) {
+        const found = yield* Effect.orDie(selectSessionUser({ id, now: yield* DateTime.now }));
         return Option.map(found, ({ userId }) => userId);
       });
 
-      const getSessionTokens = Effect.fn("AuthStore.getSessionTokens")(function* (id: string) {
-        const found = yield* Effect.orDie(findSessionTokens({ id, now: yield* DateTime.now }));
+      const findSessionTokens = Effect.fn("AuthStore.findSessionTokens")(function* (id: string) {
+        const found = yield* Effect.orDie(selectSessionTokens({ id, now: yield* DateTime.now }));
         return Option.flatMap(found, ({ userId, tokens }) =>
           Option.map(tokens, (value) => ({ userId, tokens: value })),
         );
@@ -103,7 +103,7 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
         yield* Effect.orDie(upsertRefreshTokenRow({ userId, refreshToken, updatedAt }));
       });
 
-      const getRefreshToken = Effect.fn("AuthStore.getRefreshToken")((userId: string) =>
+      const findRefreshToken = Effect.fn("AuthStore.findRefreshToken")((userId: string) =>
         refreshTokens.findById(userId).pipe(
           Effect.map((row) => Option.some(row.refreshToken)),
           Effect.catchTag("NoSuchElementError", () => Effect.succeed(Option.none())),
@@ -117,12 +117,12 @@ export const layerAuthD1: Layer.Layer<AuthStore, never, D1Client.D1Client | SqlC
 
       return AuthStore.of({
         createSession,
-        getSessionUserId,
-        getSessionTokens,
+        findSessionUserId,
+        findSessionTokens,
         updateSessionTokens,
         deleteSession,
         setRefreshToken,
-        getRefreshToken,
+        findRefreshToken,
         deleteRefreshToken,
       });
     }).pipe(Effect.orDie),

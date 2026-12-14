@@ -12,7 +12,7 @@ import { NotInvitedError, signInUser } from "./signIn.ts";
 
 const layerTest = testLayerD1(Layer.mergeAll(layerInvitesD1, layerWorkspacesD1));
 
-const userOf = (email: string) => Workspaces.use((workspaces) => workspaces.getUserByEmail(email));
+const userOf = (email: string) => Workspaces.use((workspaces) => workspaces.findUserByEmail(email));
 
 layer(layerTest, { buildPerTest: true })((it) => {
   it.effect("signInUser -- an email without an invite gets no user", () =>

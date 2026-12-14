@@ -11,7 +11,7 @@ export interface Interface {
   uninvite(email: string): Effect.Effect<boolean>;
   isInvited(email: string): Effect.Effect<boolean>;
   /** Oldest first. */
-  list(): Effect.Effect<ReadonlyArray<Invite>>;
+  listInvites(): Effect.Effect<ReadonlyArray<Invite>>;
 }
 
 export class Invites extends Context.Service<Invites, Interface>()(

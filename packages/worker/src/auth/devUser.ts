@@ -21,6 +21,6 @@ export async function resolveDevUser(c: Context): Promise<Option.Option<User>> {
   if (email === undefined) return Option.none();
   return await runEffect(
     c.env,
-    Workspaces.use((store) => store.getUserByEmail(email)),
+    Workspaces.use((store) => store.findUserByEmail(email)),
   );
 }

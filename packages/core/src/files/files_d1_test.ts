@@ -19,7 +19,7 @@ import {
 /** The id of the user who owns the current workspace. */
 const currentOwnerId = Effect.gen(function* () {
   const { wsId } = yield* WorkspaceId;
-  const [owner] = yield* Workspaces.use((workspaces) => workspaces.getMembers(wsId));
+  const [owner] = yield* Workspaces.use((workspaces) => workspaces.listMembers(wsId));
   return owner.userId;
 });
 

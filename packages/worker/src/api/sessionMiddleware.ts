@@ -64,7 +64,7 @@ function resolveUserSession(
     if (import.meta.env.DEV) {
       const email = request.headers[DEV_USER_HEADER]?.trim();
       if (email !== undefined) {
-        const devUser = yield* Workspaces.use((store) => store.getUserByEmail(email));
+        const devUser = yield* Workspaces.use((store) => store.findUserByEmail(email));
         if (Option.isSome(devUser)) {
           return { user: devUser.value, sessionId: DEV_SESSION_ID } satisfies UserSessionProps;
         }
@@ -75,11 +75,11 @@ function resolveUserSession(
     if (sessionId === undefined) {
       return yield* Effect.fail(new HttpApiError.Unauthorized({}));
     }
-    const userId = yield* AuthStore.use((store) => store.getSessionUserId(sessionId));
+    const userId = yield* AuthStore.use((store) => store.findSessionUserId(sessionId));
     if (Option.isNone(userId)) {
       return yield* Effect.fail(new HttpApiError.Unauthorized({}));
     }
-    const user = yield* Workspaces.use((store) => store.getUser(userId.value));
+    const user = yield* Workspaces.use((store) => store.findUser(userId.value));
     if (Option.isNone(user)) {
       return yield* Effect.fail(new HttpApiError.Unauthorized({}));
     }

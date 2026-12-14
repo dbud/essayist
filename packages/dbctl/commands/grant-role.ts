@@ -11,8 +11,8 @@ export const grantRole = Command.make(
   },
   Effect.fn("grant-role")(function* ({ emailOrId, role }) {
     const workspaces = yield* Workspaces;
-    const byEmail = yield* workspaces.getUserByEmail(emailOrId);
-    const found = Option.isSome(byEmail) ? byEmail : yield* workspaces.getUser(emailOrId);
+    const byEmail = yield* workspaces.findUserByEmail(emailOrId);
+    const found = Option.isSome(byEmail) ? byEmail : yield* workspaces.findUser(emailOrId);
     if (Option.isNone(found)) {
       return yield* new CommandError({ message: `no user matching "${emailOrId}"` });
     }

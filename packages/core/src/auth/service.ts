@@ -6,9 +6,9 @@ export interface Interface {
   /** Insert a session; expiry applies from the insert time. */
   createSession(id: string, userId: string, tokens?: SessionTokens): Effect.Effect<void>;
   /** The user of a session; none when it is missing or expired. */
-  getSessionUserId(id: string): Effect.Effect<Option.Option<string>>;
+  findSessionUserId(id: string): Effect.Effect<Option.Option<string>>;
   /** The Google tokens of a session and its user; none when it is missing, expired or has none. */
-  getSessionTokens(
+  findSessionTokens(
     id: string,
   ): Effect.Effect<Option.Option<{ readonly userId: string; readonly tokens: SessionTokens }>>;
   /** Replace the tokens of a session and re-apply the TTL. A no-op
@@ -19,7 +19,7 @@ export interface Interface {
   /** Store the user-level refresh token, surviving across sessions. */
   setRefreshToken(userId: string, refreshToken: string): Effect.Effect<void>;
   /** Read the user-level refresh token, or none. */
-  getRefreshToken(userId: string): Effect.Effect<Option.Option<string>>;
+  findRefreshToken(userId: string): Effect.Effect<Option.Option<string>>;
   /** Delete the user-level refresh token, e.g. after a revoked grant. */
   deleteRefreshToken(userId: string): Effect.Effect<void>;
 }

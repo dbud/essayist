@@ -24,7 +24,7 @@ layer(testLayerD1(layerInvitesD1), { buildPerTest: true })((it) => {
       const first = yield* invites.invite("ann@example.com");
       yield* TestClock.adjust(Duration.seconds(1));
       assertEquals(yield* invites.invite("ANN@example.com"), first);
-      assertEquals(yield* invites.list(), [first]);
+      assertEquals(yield* invites.listInvites(), [first]);
     }),
   );
 
@@ -45,7 +45,7 @@ layer(testLayerD1(layerInvitesD1), { buildPerTest: true })((it) => {
       yield* TestClock.adjust(Duration.seconds(1));
       yield* invites.invite("ann@example.com");
       assertEquals(
-        (yield* invites.list()).map(({ email }) => email),
+        (yield* invites.listInvites()).map(({ email }) => email),
         ["bob@example.com", "ann@example.com"],
       );
     }),
