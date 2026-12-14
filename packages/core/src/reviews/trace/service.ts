@@ -9,7 +9,7 @@ export interface Interface {
    * not checked. */
   append(runId: string, event: TraceEvent): Effect.Effect<void>;
   /** The trace of a run in seq order; with afterSeq, only the events past it. */
-  get(runId: string, afterSeq?: number): Effect.Effect<TraceEvent[], never, WorkspaceId>;
+  listEvents(runId: string, afterSeq?: number): Effect.Effect<TraceEvent[], never, WorkspaceId>;
 }
 
 export class TraceEvents extends Context.Service<TraceEvents, Interface>()(

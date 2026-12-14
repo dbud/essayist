@@ -38,7 +38,7 @@ export function fileReviewLoader(
     if (run === undefined) return null;
     // a version is deleted together with its runs, so the version of a listed run exists
     const { content } = yield* Effect.orDie(files.read(fileId, run.versionId));
-    const marks = yield* Marks.use((store) => store.ofRun(run.id));
+    const marks = yield* Marks.use((store) => store.listMarks(run.id));
     return { runId: run.id, versionId: run.versionId, content, marks };
   }).pipe(Effect.provideService(WorkspaceId, { wsId }));
 }

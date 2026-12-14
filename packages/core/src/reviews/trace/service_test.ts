@@ -11,7 +11,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
   it.effect("TraceEvents -- an unknown run reads as an empty trace", () =>
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
-      assertEquals(yield* traces.get("ghost"), []);
+      assertEquals(yield* traces.listEvents("ghost"), []);
     }),
   );
 
@@ -28,7 +28,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         });
       }
 
-      const trace = yield* traces.get(run.id);
+      const trace = yield* traces.listEvents(run.id);
 
       assertEquals(
         trace?.map((event) => event.seq),
@@ -50,16 +50,16 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         });
       }
 
-      const since2 = yield* traces.get(run.id, 2);
+      const since2 = yield* traces.listEvents(run.id, 2);
       assertEquals(
         since2.map((event) => event.seq),
         [3, 4],
       );
 
-      const since4 = yield* traces.get(run.id, 4);
+      const since4 = yield* traces.listEvents(run.id, 4);
       assertEquals(since4, []);
 
-      assertEquals(yield* traces.get("ghost", 0), []);
+      assertEquals(yield* traces.listEvents("ghost", 0), []);
     }),
   );
 
@@ -76,10 +76,10 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
 
       yield* traces.append(run.id, event);
 
-      const same = yield* traces.get(run.id);
+      const same = yield* traces.listEvents(run.id);
       assertEquals(same?.length, 1);
       // another workspace reads an empty trace, not an absent one
-      assertEquals(yield* inOtherWorkspace(traces.get(run.id)), []);
+      assertEquals(yield* inOtherWorkspace(traces.listEvents(run.id)), []);
     }),
   );
 
@@ -103,7 +103,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
 
       yield* traces.append(run.id, event);
 
-      assertEquals(yield* traces.get(run.id), [event]);
+      assertEquals(yield* traces.listEvents(run.id), [event]);
     }),
   );
 
@@ -122,7 +122,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
 
       yield* traces.append(run.id, event);
 
-      const [entry] = (yield* traces.get(run.id)) ?? [];
+      const [entry] = (yield* traces.listEvents(run.id)) ?? [];
       if (entry?.type !== "custom" || entry.event.type !== "prompt") {
         throw new Error("expected a custom prompt event");
       }
@@ -144,7 +144,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       yield* traces.append(run.id, mk("first"));
       yield* traces.append(run.id, mk("second"));
 
-      const trace = yield* traces.get(run.id);
+      const trace = yield* traces.listEvents(run.id);
       assertEquals(trace?.length, 1);
       assertEquals(trace?.[0], mk("second"));
     }),

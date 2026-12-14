@@ -26,7 +26,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const runId = yield* newRun;
       const saved = yield* Marks.use((marks) => marks.save(input(runId)));
-      const stored = yield* Marks.use((marks) => marks.ofRun(runId));
+      const stored = yield* Marks.use((marks) => marks.listMarks(runId));
       assertEquals(stored, [saved]);
       assertObjectMatch(stored[0], { ...input(runId) });
     }),
@@ -42,7 +42,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       yield* marks.save(input(runId, { comment: "another note" }));
       yield* marks.save(input(runId, { label: "unstyled" }));
       assertEquals(
-        (yield* marks.ofRun(runId)).map(({ label, comment }) => [label, comment]),
+        (yield* marks.listMarks(runId)).map(({ label, comment }) => [label, comment]),
         [
           ["grammar", "a note"],
           ["grammar", "another note"],
@@ -56,8 +56,11 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const runId = yield* newRun;
       yield* Marks.use((marks) => marks.save(input(runId)));
-      assertEquals((yield* inOtherWorkspace(Marks.use((marks) => marks.ofRun(runId)))).length, 0);
-      assertEquals((yield* Marks.use((marks) => marks.ofRun(runId))).length, 1);
+      assertEquals(
+        (yield* inOtherWorkspace(Marks.use((marks) => marks.listMarks(runId)))).length,
+        0,
+      );
+      assertEquals((yield* Marks.use((marks) => marks.listMarks(runId))).length, 1);
     }),
   );
 });

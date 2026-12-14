@@ -47,7 +47,7 @@ export const reviewsStep = step()({
           Option.map(({ data }) => data),
           Option.getOrNull,
         ),
-        marks: (yield* marks.ofRun(runId)).map((mark) => placedMark(mark, content)),
+        marks: (yield* marks.listMarks(runId)).map((mark) => placedMark(mark, content)),
       };
     });
     return [yield* artifact(reviews, yield* Effect.forEach(runIds, readReview))];

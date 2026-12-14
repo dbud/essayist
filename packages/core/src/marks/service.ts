@@ -20,7 +20,7 @@ export interface Interface {
    */
   save(input: MarkInput): Effect.Effect<Mark>;
   /** The marks of a run, in the order of the text. */
-  ofRun(runId: string): Effect.Effect<ReadonlyArray<Mark>, never, WorkspaceId>;
+  listMarks(runId: string): Effect.Effect<ReadonlyArray<Mark>, never, WorkspaceId>;
 }
 
 export class Marks extends Context.Service<Marks, Interface>()("@essayist/core/marks/Marks") {}

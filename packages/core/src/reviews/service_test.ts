@@ -265,8 +265,8 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
 
       yield* runs.deleteRun(run.id);
       assertInstanceOf(yield* Effect.flip(runs.getRun(run.id)), ReviewRunMissingError);
-      assertEquals(yield* Marks.use((marks) => marks.ofRun(run.id)), []);
-      assertEquals(yield* TraceEvents.use((traces) => traces.get(run.id)), []);
+      assertEquals(yield* Marks.use((marks) => marks.listMarks(run.id)), []);
+      assertEquals(yield* TraceEvents.use((traces) => traces.listEvents(run.id)), []);
       assertInstanceOf(yield* Effect.flip(runs.deleteRun(run.id)), ReviewRunMissingError);
     }),
   );

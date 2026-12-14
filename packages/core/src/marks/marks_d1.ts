@@ -17,7 +17,7 @@ export const layerMarksD1: Layer.Layer<Marks, never, D1Client.D1Client> = Layer.
       execute: (row) => client`INSERT INTO marks ${client.insert([row])}`,
     });
 
-    const findSameMark = SqlSchema.findOneOption({
+    const selectSameMark = SqlSchema.findOneOption({
       Request: Schema.Struct({
         runId: Schema.String,
         offset: Schema.Int,
@@ -33,7 +33,7 @@ export const layerMarksD1: Layer.Layer<Marks, never, D1Client.D1Client> = Layer.
         LIMIT 1`,
     });
 
-    const findRunMarks = SqlSchema.findAll({
+    const selectRunMarks = SqlSchema.findAll({
       Request: Schema.Struct({ wsId: Schema.String, runId: Schema.String }),
       Result: Mark,
       execute: ({ wsId, runId }) =>
@@ -46,7 +46,7 @@ export const layerMarksD1: Layer.Layer<Marks, never, D1Client.D1Client> = Layer.
 
     const save = Effect.fn("Marks.save")(function* (input: MarkInput) {
       const { runId, offset, length, label, comment } = input;
-      const same = yield* Effect.orDie(findSameMark({ runId, offset, length, label, comment }));
+      const same = yield* Effect.orDie(selectSameMark({ runId, offset, length, label, comment }));
       if (Option.isSome(same)) return same.value;
 
       const ids = yield* Ids;
@@ -55,11 +55,11 @@ export const layerMarksD1: Layer.Layer<Marks, never, D1Client.D1Client> = Layer.
       return created;
     });
 
-    const ofRun = Effect.fn("Marks.ofRun")(function* (runId: string) {
+    const listMarks = Effect.fn("Marks.listMarks")(function* (runId: string) {
       const { wsId } = yield* WorkspaceId;
-      return yield* Effect.orDie(findRunMarks({ wsId, runId }));
+      return yield* Effect.orDie(selectRunMarks({ wsId, runId }));
     });
 
-    return Marks.of({ save, ofRun });
+    return Marks.of({ save, listMarks });
   }),
 );

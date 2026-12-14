@@ -22,7 +22,7 @@ export const layerTraceEventsD1: Layer.Layer<TraceEvents, never, D1Client.D1Clie
         ON CONFLICT (runId, seq) DO UPDATE SET event = excluded.event`,
     });
 
-    const findEvents = SqlSchema.findAll({
+    const selectEvents = SqlSchema.findAll({
       Request: Schema.Struct({
         wsId: Schema.String,
         runId: Schema.String,
@@ -42,12 +42,15 @@ export const layerTraceEventsD1: Layer.Layer<TraceEvents, never, D1Client.D1Clie
       Effect.orDie(insertEvent({ runId, seq: event.seq, event })),
     );
 
-    const get = Effect.fn("TraceEvents.get")(function* (runId: string, afterSeq?: number) {
+    const listEvents = Effect.fn("TraceEvents.listEvents")(function* (
+      runId: string,
+      afterSeq?: number,
+    ) {
       const { wsId } = yield* WorkspaceId;
-      const rows = yield* Effect.orDie(findEvents({ wsId, runId, afterSeq }));
+      const rows = yield* Effect.orDie(selectEvents({ wsId, runId, afterSeq }));
       return rows.map((row) => row.event);
     });
 
-    return TraceEvents.of({ append, get });
+    return TraceEvents.of({ append, listEvents });
   }),
 );

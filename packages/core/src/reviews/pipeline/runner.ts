@@ -53,7 +53,7 @@ export const resumeReviewRun = Effect.fn("resumeReviewRun")(function* (
   const run = yield* runs.getRun(runId);
   const compiled = yield* runs.getCompiledPass(runId);
   // Pick up the trace where the previous attempt left off.
-  const priorTrace = yield* traces.get(run.id);
+  const priorTrace = yield* traces.listEvents(run.id);
   const priorLastSeq = priorTrace.at(-1)?.seq;
   const seq = priorLastSeq === undefined ? 0 : priorLastSeq + 1;
   return yield* execute(compiled, run, seq, priorTrace, tolerate(observer));

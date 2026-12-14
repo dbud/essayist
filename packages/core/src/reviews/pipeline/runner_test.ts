@@ -167,9 +167,9 @@ const unsettle = (runId: string) =>
       WHERE id = ${runId}`,
   );
 
-const traceOf = (runId: string) => TraceEvents.use((traces) => traces.get(runId));
+const traceOf = (runId: string) => TraceEvents.use((traces) => traces.listEvents(runId));
 
-const marksOf = (runId: string) => Marks.use((marks) => marks.ofRun(runId));
+const marksOf = (runId: string) => Marks.use((marks) => marks.listMarks(runId));
 
 /** The event types of each node, in order. For a custom event, the type of its review event. */
 function byNode(trace: TraceEvent[]): Record<string, string[]> {

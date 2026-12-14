@@ -16,7 +16,7 @@ export const trace = Command.make(
     ),
   },
   Effect.fn("trace")(function* ({ wsId, runId, summary }) {
-    const events = yield* TraceEvents.use((traces) => traces.get(runId));
+    const events = yield* TraceEvents.use((traces) => traces.listEvents(runId));
     if (events.length === 0) {
       return yield* new CommandError({ message: `No trace for run ${runId} in workspace ${wsId}` });
     }

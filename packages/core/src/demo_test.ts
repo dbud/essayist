@@ -13,7 +13,7 @@ import { layerTestWorkspace } from "./reviews/testing.ts";
 const labelsOf = Effect.gen(function* () {
   const [run] = yield* ReviewRuns.use((runs) => runs.listRuns());
   assertEquals(run.status, "completed");
-  const placed = yield* Marks.use((marks) => marks.ofRun(run.id));
+  const placed = yield* Marks.use((marks) => marks.listMarks(run.id));
   return placed.map((mark) => mark.label);
 });
 

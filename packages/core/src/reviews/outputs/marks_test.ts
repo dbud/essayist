@@ -49,7 +49,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         { selectedText: "brave", comment: "Adjective earns its place.", label: "grammar" },
       ]);
 
-      const [mark] = yield* Marks.use((marks) => marks.ofRun(pin.runId));
+      const [mark] = yield* Marks.use((marks) => marks.listMarks(pin.runId));
       assertEquals(outcome, {
         placed: [
           {
@@ -106,7 +106,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       assertObjectMatch(rejected[0], {
         reason: 'label "tone" is not allowed; use one of: grammar',
       });
-      assertEquals(yield* Marks.use((marks) => marks.ofRun(pin.runId)), []);
+      assertEquals(yield* Marks.use((marks) => marks.listMarks(pin.runId)), []);
     }),
   );
 
