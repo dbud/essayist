@@ -28,12 +28,12 @@ test("formatReview -- shows what each step wrote and where each mark is", () => 
           commits: [
             {
               type: "commit",
-              placed: [{ ...mark, markId: "m1", line: 3 }],
-              rejected: [{ ...mark, lineHint: 9, reason: "selected text not found" }],
+              placed: [{ ...mark, line: 3 }],
+              rejected: [{ ...mark, line: 9, reason: "selected text not found" }],
             },
             {
               type: "commit",
-              placed: [{ ...mark, markId: "m2", line: 8, lineHint: 9 }],
+              placed: [{ ...mark, line: 8 }],
               rejected: [],
             },
           ],

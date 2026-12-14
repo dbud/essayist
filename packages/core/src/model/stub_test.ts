@@ -26,8 +26,8 @@ const PROMPT = ["Mark it.", LABELS, numberLines(ESSAY)].join("\n\n");
 const essayLines = ESSAY.split("\n");
 
 /** Whether a mark quotes a phrase of the essay line its hint names. */
-const quotesItsLine = ({ selectedText, lineHint }: { selectedText: string; lineHint?: number }) =>
-  lineHint !== undefined && essayLines[lineHint - 1].includes(selectedText);
+const quotesItsLine = ({ selectedText, line }: { selectedText: string; line?: number }) =>
+  line !== undefined && essayLines[line - 1].includes(selectedText);
 
 const answer = <A>(
   schema: Schema.Codec<A, Schema.Json>,
@@ -43,17 +43,15 @@ it.effect(
 
       assertEquals(marks.length, 2);
       assert(marks.every(quotesItsLine));
-      assert(marks.every(({ lineHint }) => lineHint !== undefined && lineHint >= 3));
-      assertEquals(new Set(marks.map(({ lineHint }) => lineHint)).size, 2);
+      assert(marks.every(({ line }) => line !== undefined && line >= 3));
+      assertEquals(new Set(marks.map(({ line }) => line)).size, 2);
       assertEquals(
         marks.map(({ label }) => label),
         ["grammar", "structure"],
       );
       assertEquals(
         marks.map(({ comment }) => comment),
-        marks.map(
-          ({ selectedText, lineHint }) => `Stub note on line ${lineHint}: "${selectedText}"`,
-        ),
+        marks.map(({ selectedText, line }) => `Stub note on line ${line}: "${selectedText}"`),
       );
     }),
 );
@@ -74,7 +72,7 @@ it.effect(
       const repaired = yield* answer(MarkProposals, repair, { faultyProposals: 1 });
       assertEquals(repaired.marks.length, 1);
       assert(quotesItsLine(repaired.marks[0]));
-      assert([4, 5].includes(repaired.marks[0].lineHint ?? 0));
+      assert([4, 5].includes(repaired.marks[0].line ?? 0));
       assertEquals(repaired.marks[0].label, "grammar");
     }),
 );
@@ -100,7 +98,7 @@ it.effect("stub -- quotes different lines for different labels", () =>
     const firstLine = (labels: string) =>
       Effect.map(
         answer(MarkProposals, ["Mark it.", labels, essay].join("\n\n")),
-        ({ marks }) => marks[0].lineHint,
+        ({ marks }) => marks[0].line,
       );
 
     const lines = new Set([

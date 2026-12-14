@@ -259,9 +259,7 @@ test("groupTraceNodes -- commit events keep their placed and rejected marks", ()
         nodeId: "u.commit",
         event: {
           type: "commit",
-          placed: [
-            { selectedText: "a", comment: "tighten", label: "grammar", markId: "m", line: 1 },
-          ],
+          placed: [{ selectedText: "a", comment: "tighten", label: "grammar", line: 1 }],
           rejected: [{ selectedText: "b", comment: "cut", label: "grammar", reason: "no anchor" }],
         },
       },

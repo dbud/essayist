@@ -417,7 +417,7 @@ Example:
 
 test("generateInstructions is the same for a schema translated to JSON Schema and back", () => {
   const direct = generateInstructions(MarkProposals);
-  assert(direct.includes("  - lineHint: integer, optional"));
+  assert(direct.includes("  - line: integer, optional"));
   const translated = Result.getOrThrow(fromJsonSchema(toJsonSchema(MarkProposals)));
   assertEquals(generateInstructions(translated), direct);
 });

@@ -61,7 +61,6 @@ const committed = (nodeId: string, placed: number, rejected = 0): TraceEvent => 
       selectedText: "a",
       comment: "c",
       label: "grammar",
-      markId: "m",
       line: 1,
     })),
     rejected: Array.from({ length: rejected }, () => ({

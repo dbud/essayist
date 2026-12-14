@@ -25,7 +25,7 @@ export const MarkProposal = Schema.Struct({
     description: "Which aspect this mark is about. Use the allowed labels.",
     "x-stub": "label",
   }),
-  lineHint: Schema.optionalKey(
+  line: Schema.optionalKey(
     Schema.Int.annotate({
       description: "Line number of the span, when the text appears more than once.",
       "x-stub": "line",
@@ -34,18 +34,14 @@ export const MarkProposal = Schema.Struct({
 });
 export type MarkProposal = typeof MarkProposal.Type;
 
-export const PlacedMark = Schema.Struct({
-  ...MarkProposal.fields,
-  markId: Schema.String,
-  /** Where the mark was placed, which may differ from `lineHint`. */
-  line: Schema.Int,
-});
+/** A proposal placed on the version, on the line where it was found. */
+export const PlacedMark = Schema.Struct({ ...MarkProposal.fields, line: Schema.Int });
 export type PlacedMark = typeof PlacedMark.Type;
 
 export const RejectedMark = Schema.Struct({
   ...MarkProposal.fields,
   reason: Schema.String,
-  /** Numbered lines of the version around `lineHint`, when the text was not found. */
+  /** Numbered lines of the version around `line`, when the text was not found. */
   context: Schema.optionalKey(Schema.String),
 });
 export type RejectedMark = typeof RejectedMark.Type;
@@ -69,8 +65,7 @@ export type MarksFields = typeof MarksFields.Type;
 
 export const markArtifacts = {
   proposed: artifactType("marks.proposed", MarkProposals),
-  /** Without the ids and lines of the marks, since prompts show artifacts as they are. */
-  placed: artifactType("marks", Schema.Array(MarkProposal)),
+  placed: artifactType("marks", Schema.Array(PlacedMark)),
   rejected: artifactType("marks.rejected", Schema.Array(RejectedMark)),
 };
 
@@ -81,7 +76,7 @@ export const CommitEvent = Schema.Struct({
 });
 export type CommitEvent = typeof CommitEvent.Type;
 
-/** Lines on each side of the hint in the context of a rejected mark. */
+/** Lines on each side of `line` in the context of a rejected mark. */
 const CONTEXT_LINES = 5;
 
 type Outcome = Result.Result<PlacedMark, RejectedMark>;
@@ -96,24 +91,15 @@ export const placeMarks = Effect.fn("placeMarks")(function* (
   const { content } = yield* Files.use((files) => files.read(fileId, versionId));
   const text = new TokenizedText(content);
 
-  const place = (proposal: MarkProposal): Effect.Effect<Outcome> => {
-    if (!labels.includes(proposal.label)) {
-      return Effect.succeed(Result.fail(labelNotAllowed(proposal, labels)));
-    }
-    return Option.match(anchorText(text, proposal), {
-      onNone: () => Effect.succeed(Result.fail(textNotFound(proposal, content))),
-      onSome: (anchor) =>
-        marks.save({ ...anchor, runId, label: proposal.label, comment: proposal.comment }).pipe(
-          Effect.map((mark) =>
-            Result.succeed({
-              ...proposal,
-              markId: mark.id,
-              line: offsetToLine(content, mark.offset),
-            }),
-          ),
-        ),
+  const place = (proposal: MarkProposal): Effect.Effect<Outcome> =>
+    Effect.gen(function* () {
+      if (!labels.includes(proposal.label)) return Result.fail(labelNotAllowed(proposal, labels));
+      const anchor = anchorText(text, proposal);
+      if (Option.isNone(anchor)) return Result.fail(textNotFound(proposal, content));
+      const { label, comment } = proposal;
+      yield* marks.save({ ...anchor.value, runId, label, comment });
+      return Result.succeed({ ...proposal, line: offsetToLine(content, anchor.value.offset) });
     });
-  };
 
   const outcomes = yield* Effect.forEach(proposals, place);
   const [placed, rejected] = Arr.partition(outcomes, (outcome) => outcome);
@@ -125,13 +111,13 @@ function labelNotAllowed(proposal: MarkProposal, labels: readonly string[]): Rej
   return { ...proposal, reason };
 }
 
-/** The rejection of a text that is not in the version, with the numbered lines around the hint
- * when there is one. */
+/** The rejection of a text that is not in the version, with the numbered lines around `line` when
+ * the proposal has one. */
 function textNotFound(proposal: MarkProposal, content: string): RejectedMark {
   const rejected = { ...proposal, reason: "selected text not found" };
-  const { lineHint } = proposal;
-  if (lineHint === undefined) return rejected;
-  const range = { from: lineHint - CONTEXT_LINES, to: lineHint + CONTEXT_LINES };
+  const { line } = proposal;
+  if (line === undefined) return rejected;
+  const range = { from: line - CONTEXT_LINES, to: line + CONTEXT_LINES };
   return { ...rejected, context: numberLines(content, range) };
 }
 

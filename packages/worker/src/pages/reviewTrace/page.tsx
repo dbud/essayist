@@ -204,8 +204,8 @@ function CommitRow({
         commit
       </div>
       <div class="col-span-2 min-w-0 flex flex-col swiss-stack">
-        {placed.map((mark) => (
-          <MarkRow key={mark.markId} mark={mark} />
+        {placed.map((mark, index) => (
+          <MarkRow key={`placed-${index}`} mark={mark} />
         ))}
         {rejected.map((mark, index) => (
           <MarkRow key={`rejected-${index}`} mark={mark} />

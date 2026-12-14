@@ -180,8 +180,8 @@ test("a stream sends a snapshot of the stored trace and none of its text", async
         event: {
           type: "commit",
           placed: [
-            { selectedText: "a", comment: "c", label: "grammar", markId: "m1", line: 1 },
-            { selectedText: "b", comment: "c", label: "grammar", markId: "m2", line: 1 },
+            { selectedText: "a", comment: "c", label: "grammar", line: 1 },
+            { selectedText: "b", comment: "c", label: "grammar", line: 1 },
           ],
           rejected: [
             {

@@ -56,7 +56,6 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
             selectedText: "brave",
             comment: "Adjective earns its place.",
             label: "grammar",
-            markId: mark.id,
             line: 2,
           },
         ],
@@ -77,14 +76,14 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     }),
   );
 
-  it.effect("placeMarks -- text not found near a hint gets the numbered lines around it", () =>
+  it.effect("placeMarks -- text not found near its line gets the numbered lines around it", () =>
     Effect.gen(function* () {
       const lines = Array.from({ length: 20 }, (_, index) => `line ${index + 1}`);
       const pin = yield* pinOn(lines.join("\n"));
 
       const { rejected } = yield* place(pin, [
-        { selectedText: "lime 10", comment: "near", label: "grammar", lineHint: 10 },
-        { selectedText: "lime", comment: "no hint", label: "grammar" },
+        { selectedText: "lime 10", comment: "near", label: "grammar", line: 10 },
+        { selectedText: "lime", comment: "no line", label: "grammar" },
       ]);
 
       assertEquals(

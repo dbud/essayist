@@ -52,7 +52,7 @@ const formatMarks = ({ placed, rejected }: CommitEvent, round: number) => [
   ...(round === 0 ? [] : [`repair ${round}:`]),
   ...placed.map((mark) => formatMark(`line ${mark.line}`, mark)),
   ...rejected.map(
-    (mark) => `${formatMark(`line ${mark.lineHint ?? ""}?`, mark)}\n  rejected: ${mark.reason}`,
+    (mark) => `${formatMark(`line ${mark.line ?? ""}?`, mark)}\n  rejected: ${mark.reason}`,
   ),
 ];
 
