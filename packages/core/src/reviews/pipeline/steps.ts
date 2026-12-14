@@ -35,4 +35,7 @@ export const reviewSteps = {
 
 export type ReviewStepKind = keyof typeof reviewSteps;
 
+/** The decoded config of the step of `K`. */
+export type ReviewStepConfig<K extends ReviewStepKind> = (typeof reviewSteps)[K]["config"]["Type"];
+
 export type ReviewServices = ServicesOf<typeof reviewSteps>;

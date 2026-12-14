@@ -1,13 +1,17 @@
-import { Record } from "effect";
+import { Record, Schema } from "effect";
 
-import type { ForwardConfig } from "#/flow/forward.ts";
 import type { FlowNode } from "#/flow/graph.ts";
 import { upstreamNodes } from "#/reviews/bindings.ts";
+import {
+  type ReviewStepConfig,
+  type ReviewStepKind,
+  reviewSteps,
+} from "#/reviews/pipeline/steps.ts";
 import type { CallConfig } from "#/reviews/pipeline/steps/call.ts";
 import type { CompiledPass } from "#/reviews/types.ts";
 
 import type { CheckedPass, CheckedStep } from "./check.ts";
-import { extraFields, type PassDocument, RUN_INPUTS, type RunInputValues } from "./document.ts";
+import { type PassDocument, RUN_INPUTS, type RunInputValues } from "./document.ts";
 
 /**
  * The last node of every step has the id of the step, so a reference to a step depends on it. A run
@@ -25,7 +29,7 @@ export function compilePass(
   );
   const nodes: FlowNode[] = Record.toEntries(RUN_INPUTS)
     .filter(([id]) => referenced.has(id))
-    .map(([id, kind]) => ({ id, kind, dependsOn: [], config: inputs[id] ?? {} }));
+    .map(([id, kind]) => node({ id, kind, dependsOn: [], config: inputs[id] ?? {} }));
   const plan = new Map<string, readonly string[]>();
   for (const checked of steps) {
     const stepNodes = compileStep(checked, document);
@@ -38,6 +42,21 @@ export function compilePass(
   const resultStep = steps.find(({ id }) => id === document.result);
   const result = resultStep && { step: resultStep.id, type: outputOf(resultStep) };
   return { graph: { nodes }, plan, ...(result && { result }) };
+}
+
+/** A node of a registered kind, with `config` encoded by the step of that kind. */
+function node<K extends ReviewStepKind>({
+  id,
+  kind,
+  dependsOn,
+  config,
+}: {
+  readonly id: string;
+  readonly kind: K;
+  readonly dependsOn: readonly string[];
+  readonly config: ReviewStepConfig<K>;
+}): FlowNode {
+  return { id, kind, dependsOn, config: Schema.encodeSync(reviewSteps[kind].config)(config) };
 }
 
 /** Type of the output artifacts of a step: the accepted artifacts of its commit, or else the model
@@ -55,7 +74,7 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
   const { commit } = output;
   if (commit === undefined) {
     return [
-      {
+      node({
         id,
         kind: "call",
         dependsOn: inputs,
@@ -64,16 +83,16 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
           prompt: step.prompt,
           writes: outputOf(checked),
           bindings,
-        } satisfies CallConfig,
-      },
+        },
+      }),
     ];
   }
 
-  const { kind } = commit;
-  const commitConfig = extraFields(step);
   const commitId = (round: number) => (round === 0 ? `${id}.commit` : `${id}.commit${round}`);
+  // the registry has the step of the commit under its kind, and the step encodes the checked fields
+  const commitConfig = Schema.encodeSync(commit.step.config)(checked.fields);
   const nodes: FlowNode[] = [
-    {
+    node({
       id: `${id}.call`,
       kind: "call",
       dependsOn: inputs,
@@ -82,9 +101,9 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
         prompt: step.prompt,
         writes: commit.proposed.type,
         bindings,
-      } satisfies CallConfig,
-    },
-    { id: commitId(0), kind, dependsOn: [`${id}.call`], config: commitConfig },
+      },
+    }),
+    { id: commitId(0), kind: commit.kind, dependsOn: [`${id}.call`], config: commitConfig },
   ];
   const rounds = repair?.rounds ?? 0;
   if (repair !== undefined) {
@@ -98,23 +117,20 @@ function compileStep(checked: CheckedStep, document: PassDocument): FlowNode[] {
     for (let round = 1; round <= rounds; round++) {
       const repairId = `${id}.repair${round}`;
       nodes.push(
-        {
+        node({
           id: repairId,
           kind: "call",
           dependsOn: [commitId(round - 1), ...repairInputs],
           config: repairConfig,
-        },
-        { id: commitId(round), kind, dependsOn: [repairId], config: commitConfig },
+        }),
+        { id: commitId(round), kind: commit.kind, dependsOn: [repairId], config: commitConfig },
       );
     }
   }
-  const gatherConfig: ForwardConfig = { types: [outputOf(checked)] };
-  nodes.push({
-    id,
-    kind: "forward",
-    dependsOn: Array.from({ length: rounds + 1 }, (_, round) => commitId(round)),
-    config: gatherConfig,
-  });
+  const commitIds = Array.from({ length: rounds + 1 }, (_, round) => commitId(round));
+  nodes.push(
+    node({ id, kind: "forward", dependsOn: commitIds, config: { types: [outputOf(checked)] } }),
+  );
   return nodes;
 }
 

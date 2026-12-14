@@ -2,7 +2,7 @@ import { Exit, Result, Schema, SchemaTransformation } from "effect";
 import { parseDocument } from "yaml";
 
 import { describeCause } from "#/errors.ts";
-import type { ReviewStepKind, reviewSteps } from "#/reviews/pipeline/steps.ts";
+import type { ReviewStepConfig, ReviewStepKind } from "#/reviews/pipeline/steps.ts";
 
 /**
  * The inputs of a run, by the name templates use, with the kind of the node that outputs each: the
@@ -17,14 +17,12 @@ export const RUN_INPUTS = {
 
 type RunInputName = keyof typeof RUN_INPUTS;
 
-type ConfigOf<K extends ReviewStepKind> = (typeof reviewSteps)[K]["config"]["Type"];
-
 /** Values for the run inputs, each the config of its node. An input whose step takes no config has
  * no value, and an input without a value gets `{}`. */
 export type RunInputValues = {
-  readonly [K in RunInputName]?: keyof ConfigOf<(typeof RUN_INPUTS)[K]> extends never
+  readonly [K in RunInputName]?: keyof ReviewStepConfig<(typeof RUN_INPUTS)[K]> extends never
     ? never
-    : ConfigOf<(typeof RUN_INPUTS)[K]>;
+    : ReviewStepConfig<(typeof RUN_INPUTS)[K]>;
 };
 
 const Models = Schema.NonEmptyArray(Schema.NonEmptyString);
