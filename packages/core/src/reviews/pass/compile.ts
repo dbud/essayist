@@ -1,17 +1,25 @@
-import { Record, Schema } from "effect";
+import { Schema } from "effect";
 
 import type { FlowNode } from "#/flow/graph.ts";
-import { type ReviewStepConfig, type ReviewStepKind, reviewSteps } from "#/reviews/steps.ts";
+import {
+  refInputs,
+  type ReviewStepConfig,
+  type ReviewStepKind,
+  reviewSteps,
+  type RunInputValues,
+  subjectInputs,
+} from "#/reviews/steps.ts";
 import type { CallConfig } from "#/reviews/steps/call.ts";
 import type { CompiledPass } from "#/reviews/types.ts";
 
 import { upstreamNodes } from "./bindings.ts";
 import type { CheckedPass, CheckedStep } from "./check.ts";
-import { type PassDocument, RUN_INPUTS, type RunInputValues } from "./document.ts";
+import type { PassDocument } from "./document.ts";
 
 /**
  * The last node of every step has the id of the step, so a reference to a step depends on it. A run
- * input gets a node only when a step refers to it, with its value from `inputs` as the config.
+ * input gets a node only when a step refers to it. The config of a ref input is its list of refs
+ * from `inputs`, empty by default.
  */
 export function compilePass(
   { document, steps }: CheckedPass,
@@ -23,9 +31,14 @@ export function compilePass(
       ...upstreamNodes(repair?.bindings ?? {}),
     ]),
   );
-  const nodes: FlowNode[] = Record.toEntries(RUN_INPUTS)
-    .filter(([id]) => referenced.has(id))
-    .map(([id, kind]) => node({ id, kind, dependsOn: [], config: inputs[id] ?? {} }));
+  const used = <I extends { readonly kind: string }>(all: readonly I[]) =>
+    all.filter(({ kind }) => referenced.has(kind));
+  const nodes: FlowNode[] = [
+    ...used(subjectInputs).map(({ kind }) => node({ id: kind, kind, dependsOn: [], config: {} })),
+    ...used(refInputs).map(({ kind }) =>
+      node({ id: kind, kind, dependsOn: [], config: inputs[kind] ?? [] }),
+    ),
+  ];
   const plan = new Map<string, readonly string[]>();
   for (const checked of steps) {
     const stepNodes = compileStep(checked, document);

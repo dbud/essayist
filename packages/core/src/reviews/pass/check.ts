@@ -5,6 +5,7 @@ import { fromJsonSchema } from "#/json_schema.ts";
 import { builtInOutputs } from "#/reviews/outputs/builtins.ts";
 import type { Commit } from "#/reviews/outputs/commit.ts";
 import { fieldsOf, type OutputType, type PassContext } from "#/reviews/outputs/types.ts";
+import { runInputs } from "#/reviews/steps.ts";
 import { templateRefs } from "#/text/template.ts";
 
 import { type Binding, type Bindings, local, upstream } from "./bindings.ts";
@@ -15,7 +16,6 @@ import {
   parsePass,
   type PassStep,
   type Prompt,
-  RUN_INPUTS,
 } from "./document.ts";
 
 export interface CheckedStep {
@@ -59,7 +59,7 @@ const STEP_ID = /^[A-Za-z_][\w-]*$/;
 
 /** Bindings for every template of every step. */
 const RUN_BINDINGS: Bindings = Object.fromEntries(
-  Object.keys(RUN_INPUTS).map((name) => [name, upstream(name)]),
+  runInputs.map(({ kind }) => [kind, upstream(kind)]),
 );
 
 /** Bindings of a repair prompt, beside those of its step. */

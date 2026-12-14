@@ -353,7 +353,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
           fileId: essay.file.id,
           versionId: essay.version.id,
           reviewPassId: "judge",
-          compiled: compilePass(ATTACHED, { attachments: { versions } }),
+          compiled: compilePass(ATTACHED, { attachments: versions }),
         }),
       );
 
@@ -376,7 +376,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
           fileId: essay.file.id,
           versionId: essay.version.id,
           reviewPassId: "judge",
-          compiled: compilePass(ATTACHED, { attachments: { versions } }),
+          compiled: compilePass(ATTACHED, { attachments: versions }),
         }),
       );
 
@@ -403,7 +403,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
           fileId: reviewed.fileId,
           versionId: reviewed.versionId,
           reviewPassId: "judge",
-          compiled: compilePass(READS_REVIEWS, { reviews: { runs: [reviewed.id] } }),
+          compiled: compilePass(READS_REVIEWS, { reviews: [reviewed.id] }),
         }),
       );
 
@@ -439,7 +439,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
           fileId: other.file.id,
           versionId: other.version.id,
           reviewPassId: "judge",
-          compiled: compilePass(READS_REVIEWS, { reviews: { runs: [running.id] } }),
+          compiled: compilePass(READS_REVIEWS, { reviews: [running.id] }),
         }),
       );
 

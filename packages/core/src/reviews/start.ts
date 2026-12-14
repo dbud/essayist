@@ -5,7 +5,7 @@ import { ConfigMissingError } from "#/config/types.ts";
 import { Files } from "#/files/service.ts";
 import { type CheckedPass, readPass } from "#/reviews/pass/check.ts";
 import { compilePass } from "#/reviews/pass/compile.ts";
-import type { RunInputValues } from "#/reviews/pass/document.ts";
+import type { RunInputValues } from "#/reviews/steps.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import { RunDrivers } from "./drive/drivers.ts";

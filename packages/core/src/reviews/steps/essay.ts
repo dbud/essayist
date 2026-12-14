@@ -1,20 +1,12 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 
-import { Files } from "#/files/service.ts";
-import { artifactType } from "#/flow/artifact.ts";
-import { step } from "#/flow/step.ts";
-import { ReviewPin } from "#/reviews/drive/pin.ts";
 import { numberLines } from "#/text/lines.ts";
 
-export const essay = artifactType("essay", Schema.String);
+import { subjectInput } from "./input.ts";
 
-/** The essay of the pinned version, with numbered lines. */
-export const essayStep = step()({
-  config: Schema.Struct({}),
-  run: Effect.fn("essayStep")(function* (_, { artifact }) {
-    const { fileId, versionId } = yield* ReviewPin;
-    const files = yield* Files;
-    const snapshot = yield* files.read(fileId, versionId);
-    return [yield* artifact(essay, numberLines(snapshot.content))];
-  }),
+/** The text of the version under review, with numbered lines. */
+export const essayInput = subjectInput({
+  kind: "essay",
+  schema: Schema.String,
+  read: ({ content }) => numberLines(content),
 });

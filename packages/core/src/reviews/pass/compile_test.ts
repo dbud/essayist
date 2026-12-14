@@ -161,25 +161,26 @@ steps:
   );
 });
 
-test("compilePass -- the value of a run input is the config of its node, and {} without one", () => {
+test("compilePass -- the refs given to a ref input are the config of its node, none by default", () => {
   const pass = check(`
 name: Judge
 models: [m/a]
 result: summary
 steps:
   summary:
-    prompt: ["{{attachments}}", "{{brief}}"]
+    prompt: ["{{attachments}}", "{{brief}}", "{{reviews}}"]
     output: summary
 `);
   const versions = [{ fileId: "f1", versionId: "v1" }];
 
-  const { graph } = compilePass(pass, { attachments: { versions } });
+  const { graph } = compilePass(pass, { attachments: versions });
 
   assertEquals(
-    graph.nodes.slice(0, 2).map(({ id, config }) => [id, config]),
+    graph.nodes.slice(0, 3).map(({ id, config }) => [id, config]),
     [
       ["brief", {}],
-      ["attachments", { versions }],
+      ["attachments", versions],
+      ["reviews", []],
     ],
   );
 });

@@ -2,28 +2,6 @@ import { Exit, Result, Schema, SchemaTransformation } from "effect";
 import { parseDocument } from "yaml";
 
 import { describeCause } from "#/errors.ts";
-import type { ReviewStepConfig, ReviewStepKind } from "#/reviews/steps.ts";
-
-/**
- * The inputs of a run, by the name templates use, with the kind of the node that outputs each: the
- * essay with numbered lines, the brief of the version, and the files and reviews given to the run.
- */
-export const RUN_INPUTS = {
-  essay: "essay",
-  brief: "brief",
-  attachments: "attachments",
-  reviews: "reviews",
-} as const satisfies Readonly<Record<string, ReviewStepKind>>;
-
-type RunInputName = keyof typeof RUN_INPUTS;
-
-/** Values for the run inputs, each the config of its node. An input whose step takes no config has
- * no value, and an input without a value gets `{}`. */
-export type RunInputValues = {
-  readonly [K in RunInputName]?: keyof ReviewStepConfig<(typeof RUN_INPUTS)[K]> extends never
-    ? never
-    : ReviewStepConfig<(typeof RUN_INPUTS)[K]>;
-};
 
 const Models = Schema.NonEmptyArray(Schema.NonEmptyString);
 
