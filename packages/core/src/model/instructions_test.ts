@@ -120,6 +120,19 @@ test("generateInstructions handles array fields", () => {
   );
 });
 
+test("generateInstructions lists the values of an array of literals", () => {
+  const schema = Schema.Struct({
+    goals: Schema.Array(Schema.Literals(["grounded", "honest"])),
+  });
+
+  assertEquals(
+    generateInstructions(schema),
+    `${HEADER}
+
+- goals: (one of "grounded", "honest") array`,
+  );
+});
+
 test("generateInstructions handles union types", () => {
   const schema = Schema.Struct({
     value: Schema.Union([Schema.String, Schema.Number]),

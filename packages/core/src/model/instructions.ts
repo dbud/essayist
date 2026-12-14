@@ -50,7 +50,7 @@ function describeType(ast: Ast): string {
       if (ast.elements.length > 0) {
         return `(${ast.elements.map(describeType).join(", ")}) tuple`;
       }
-      if (ast.rest.length === 1) return `${describeType(ast.rest[0])} array`;
+      if (ast.rest.length === 1) return `${describeItem(ast.rest[0])} array`;
       // A rest with several types reads as a union of them.
       return `(${ast.rest.map(describeType).join(" | ")}) array`;
     case "Objects":
@@ -65,6 +65,13 @@ function describeType(ast: Ast): string {
     default:
       return "any";
   }
+}
+
+/** The type of the items of an array. Literal items show their values, which their scalar type
+ * would hide. */
+function describeItem(ast: Ast): string {
+  const literals = literalParts(ast);
+  return literals === undefined ? describeType(ast) : `(${literals[0]})`;
 }
 
 /** An object translated from JSON Schema may allow other fields besides its named ones. */
