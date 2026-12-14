@@ -50,7 +50,7 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
     const existingAtPath = (wsId: string, path: string) =>
       client`path = ${path} AND ${existing(wsId)}`;
 
-    const findFile = SqlSchema.findOne({
+    const selectFile = SqlSchema.findOne({
       Request: Schema.Struct({ wsId: Schema.String, fileId: Schema.String }),
       Result: File,
       execute: ({ wsId, fileId }) =>
@@ -78,34 +78,34 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
         client`UPDATE files SET path = ${path} WHERE ${existingById(wsId, fileId)} RETURNING *`,
     });
 
-    const findFileByPath = SqlSchema.findOne({
+    const selectFileByPath = SqlSchema.findOne({
       Request: Schema.Struct({ wsId: Schema.String, path: Schema.String }),
       Result: File,
       execute: ({ wsId, path }) => client`SELECT * FROM files WHERE ${existingAtPath(wsId, path)}`,
     });
 
-    const findLatestSnapshot = SqlSchema.findOne({
+    const selectLatestSnapshot = SqlSchema.findOne({
       Request: Schema.Struct({ fileId: Schema.String }),
       Result: FileSnapshot,
       execute: ({ fileId }) =>
         client`SELECT * FROM file_versions WHERE fileId = ${fileId} ORDER BY seq DESC LIMIT 1`,
     });
 
-    const findSnapshot = SqlSchema.findOne({
+    const selectSnapshot = SqlSchema.findOne({
       Request: FileVersionRef,
       Result: FileSnapshot,
       execute: ({ fileId, versionId }) =>
         client`SELECT * FROM file_versions WHERE id = ${versionId} AND fileId = ${fileId}`,
     });
 
-    const findVersion = SqlSchema.findOne({
+    const selectVersion = SqlSchema.findOne({
       Request: Schema.Struct({ versionId: Schema.String }),
       Result: FileVersion,
       execute: ({ versionId }) =>
         client`SELECT id, fileId, seq, createdAt FROM file_versions WHERE id = ${versionId}`,
     });
 
-    const findVersions = SqlSchema.findAll({
+    const selectVersions = SqlSchema.findAll({
       Request: Schema.Struct({ fileId: Schema.String }),
       Result: FileVersion,
       execute: ({ fileId }) =>
@@ -156,7 +156,7 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
         RETURNING *`,
     });
 
-    const findDraft = SqlSchema.findOneOption({
+    const selectDraft = SqlSchema.findOneOption({
       Request: Schema.Struct({ fileId: Schema.String }),
       Result: FileDraft,
       execute: ({ fileId }) => client`SELECT * FROM file_drafts WHERE fileId = ${fileId}`,
@@ -176,16 +176,16 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       client`(SELECT brief FROM file_versions WHERE fileId = ${fileId} ORDER BY seq DESC LIMIT 1)`;
 
     // a deleted file keeps its rows, so every operation by id checks the file first
-    const fileById = Effect.fn("Files.file")(function* (fileId: string) {
+    const getFile = Effect.fn("Files.getFile")(function* (fileId: string) {
       const { wsId } = yield* WorkspaceId;
-      return yield* required(findFile({ wsId, fileId }), () => new FileMissingError({ fileId }));
+      return yield* required(selectFile({ wsId, fileId }), () => new FileMissingError({ fileId }));
     });
 
     // a file always has a version, so none means the file is missing
     const latestSnapshot = (fileId: string) =>
-      required(findLatestSnapshot({ fileId }), () => new FileMissingError({ fileId }));
+      required(selectLatestSnapshot({ fileId }), () => new FileMissingError({ fileId }));
 
-    const list = Effect.fn("Files.list")(function* () {
+    const listFiles = Effect.fn("Files.listFiles")(function* () {
       const { wsId } = yield* WorkspaceId;
       // a single batch reads both at once, so every listed file has its latest version
       const [fileRows, versionRows] = yield* Effect.orDie(
@@ -209,14 +209,17 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       });
     });
 
-    const fileAt = Effect.fn("Files.fileAt")(function* (path: string) {
+    const getFileAt = Effect.fn("Files.getFileAt")(function* (path: string) {
       const { wsId } = yield* WorkspaceId;
-      return yield* required(findFileByPath({ wsId, path }), () => new FileMissingError({ path }));
+      return yield* required(
+        selectFileByPath({ wsId, path }),
+        () => new FileMissingError({ path }),
+      );
     });
 
     // a write failed: another file holds the path, or the backend failed, which is a defect
     const pathTaken = (path: string) => (cause: unknown) =>
-      fileAt(path).pipe(
+      getFileAt(path).pipe(
         Effect.flatMap(() => Effect.fail(new FileExistsError({ path }))),
         Effect.catchTag("FileMissingError", () => Effect.die(cause)),
       );
@@ -303,22 +306,22 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
         Schema.decodeUnknownEffect(Schema.Tuple([FileVersion]))(rows.at(-1)),
       );
       // the batch wrote the file, so a missing one is a defect
-      const file = yield* Effect.orDie(fileAt(path));
+      const file = yield* Effect.orDie(getFileAt(path));
       return { file, version, created: file.id === candidate.id };
     });
 
     const read = Effect.fn("Files.read")(function* (fileId: string, versionId?: string) {
-      yield* fileById(fileId);
+      yield* getFile(fileId);
       if (versionId === undefined) return yield* latestSnapshot(fileId);
       return yield* required(
-        findSnapshot({ fileId, versionId }),
+        selectSnapshot({ fileId, versionId }),
         () => new FileMissingError({ fileId, versionId }),
       );
     });
 
-    const versions = Effect.fn("Files.versions")(function* (fileId: string) {
-      yield* fileById(fileId);
-      return yield* Effect.orDie(findVersions({ fileId }));
+    const listVersions = Effect.fn("Files.listVersions")(function* (fileId: string) {
+      yield* getFile(fileId);
+      return yield* Effect.orDie(selectVersions({ fileId }));
     });
 
     /** Turn a draft upsert that saved nothing into the error of the missing file or stale base. */
@@ -333,7 +336,7 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
           // nothing saved: the file is missing, or a newer version was saved
           NoSuchElementError: () =>
             Effect.andThen(
-              fileById(fileId),
+              getFile(fileId),
               Effect.fail(new DraftStaleError({ fileId, baseVersionId })),
             ),
         },
@@ -370,12 +373,12 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
     });
 
     const readDraft = Effect.fn("Files.readDraft")(function* (fileId: string) {
-      yield* fileById(fileId);
-      return yield* Effect.orDie(findDraft({ fileId }));
+      yield* getFile(fileId);
+      return yield* Effect.orDie(selectDraft({ fileId }));
     });
 
     const promoteDraft = Effect.fn("Files.promoteDraft")(function* (fileId: string) {
-      yield* fileById(fileId);
+      yield* getFile(fileId);
       const ids = yield* Ids;
       const versionId = ids.next();
       const createdAt = DateTime.formatIso(yield* DateTime.now);
@@ -390,7 +393,7 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
         ]),
       );
       return yield* Effect.catchTags(
-        Effect.map(findVersion({ versionId }), (version) => ({ version, promoted: true })),
+        Effect.map(selectVersion({ versionId }), (version) => ({ version, promoted: true })),
         {
           // no version was written: there was no draft, or it was unchanged
           NoSuchElementError: () =>
@@ -419,13 +422,13 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
     });
 
     return Files.of({
-      list,
-      fileAt,
-      file: fileById,
+      listFiles,
+      getFileAt,
+      getFile,
       createAt,
       writeAt,
       read,
-      versions,
+      listVersions,
       writeDraftContent,
       writeDraftBrief,
       readDraft,

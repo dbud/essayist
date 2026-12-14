@@ -17,7 +17,7 @@ export const runs = Command.make(
   },
   Effect.fn("runs")(function* ({ path }) {
     const file = Option.isSome(path)
-      ? yield* Files.use((files) => files.fileAt(path.value))
+      ? yield* Files.use((files) => files.getFileAt(path.value))
       : undefined;
     const list = yield* ReviewRuns.use((store) => store.listRuns(file?.id));
     for (const run of list) yield* Console.log(pretty(encodeRun(run)));

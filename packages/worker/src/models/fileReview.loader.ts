@@ -21,7 +21,7 @@ export function fileReviewLoader(
 ): Effect.Effect<typeof FileReviewData.Type, FileMissingError, Files | Marks | ReviewRuns> {
   return Effect.gen(function* () {
     const files = yield* Files;
-    const versions = yield* files.versions(fileId);
+    const versions = yield* files.listVersions(fileId);
     const version =
       versionId === undefined ? versions.at(-1) : versions.find(({ id }) => id === versionId);
     if (version === undefined)

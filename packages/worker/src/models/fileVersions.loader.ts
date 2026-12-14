@@ -7,7 +7,7 @@ export function fileVersionsLoader(
   wsId: string,
   fileId: string,
 ): Effect.Effect<typeof FileVersionsData.Type, FileMissingError, Files> {
-  return Files.use((files) => files.versions(fileId)).pipe(
+  return Files.use((files) => files.listVersions(fileId)).pipe(
     Effect.provideService(WorkspaceId, { wsId }),
   );
 }

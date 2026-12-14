@@ -13,7 +13,7 @@ export const wipeRuns = Command.make(
     ),
   },
   Effect.fn("wipe-runs")(function* ({ path, versionId }) {
-    const file = yield* Files.use((files) => files.fileAt(path));
+    const file = yield* Files.use((files) => files.getFileAt(path));
     const deleted = yield* ReviewRuns.use((runs) =>
       runs.deleteRuns(file.id, Option.getOrUndefined(versionId)),
     );

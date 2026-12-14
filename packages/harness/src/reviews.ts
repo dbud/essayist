@@ -65,7 +65,7 @@ export const reviewEssay = Effect.fn("reviewEssay")(function* (target: ReviewTar
 export const latestReview = Effect.fn("latestReview")(function* (target: ReviewTarget) {
   const experiment = yield* findExperiment(target.experiment);
   return yield* Effect.gen(function* () {
-    const file = yield* Files.use((files) => files.fileAt(essayPath(target)));
+    const file = yield* Files.use((files) => files.getFileAt(essayPath(target)));
     const runs = yield* ReviewRuns.use((store) => store.listRuns(file.id));
     const latest = yield* Effect.fromNullishOr(runs.at(0));
     return yield* loadReview(latest.id);
@@ -90,7 +90,7 @@ export const listReviews = Effect.fn("listReviews")(function* (experiment: strin
     Effect.flatMap(
       Effect.forEach((run) =>
         Effect.gen(function* () {
-          const { path } = yield* Files.use((files) => files.file(run.fileId));
+          const { path } = yield* Files.use((files) => files.getFile(run.fileId));
           const { progress } = yield* loadProgressFeed(run);
           return { run, path, progress };
         }),

@@ -21,7 +21,7 @@ export default new Hono<{ Bindings: Cloudflare.Env }>().get("/:wsId/:runId", asy
     Effect.provideService(
       Effect.gen(function* () {
         const run = yield* ReviewRuns.use((runs) => runs.getRun(runId));
-        const { path } = yield* Files.use((files) => files.file(run.fileId));
+        const { path } = yield* Files.use((files) => files.getFile(run.fileId));
         const { compiled, trace } = yield* loadTrace(run);
         return { run, path, plan: compiled.plan, trace };
       }),

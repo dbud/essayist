@@ -14,7 +14,7 @@ export function fileTreeLoader(
   seqIntent?: number,
 ): Effect.Effect<typeof FileTreeData.Type, never, Files | UserState> {
   return Effect.gen(function* () {
-    const files = yield* Files.use((store) => store.list());
+    const files = yield* Files.use((store) => store.listFiles());
     const persisted = yield* UserState.use((store) => store.getSelectedFile(userId, wsId));
     const selected =
       files.find((entry) => entry.file.path === pathIntent) ??
@@ -26,7 +26,9 @@ export function fileTreeLoader(
     let selectedVersionId = selected.latest.id;
     if (seqIntent !== undefined && seqIntent !== selected.latest.seq) {
       // the file was just listed, so it exists
-      const versions = yield* Effect.orDie(Files.use((store) => store.versions(selectedFileId)));
+      const versions = yield* Effect.orDie(
+        Files.use((store) => store.listVersions(selectedFileId)),
+      );
       selectedVersionId = versions.find(({ seq }) => seq === seqIntent)?.id ?? selectedVersionId;
     }
     return { files, selectedFileId, selectedVersionId };

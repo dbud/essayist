@@ -81,7 +81,7 @@ export const seed = Command.make(
 /** Adds the demo essay and the notes. Returns the name of each, or null if it was there already. */
 const seedFiles = Effect.fn("seedFiles")(function* (wsName: string) {
   const store = yield* Files;
-  const paths = new Set((yield* store.list()).map(({ file }) => file.path));
+  const paths = new Set((yield* store.listFiles()).map(({ file }) => file.path));
   const essay = Object.keys(demoFiles).some((path) => paths.has(path))
     ? null
     : "the essay and its review";

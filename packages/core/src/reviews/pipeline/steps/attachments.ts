@@ -20,7 +20,7 @@ export const attachmentsStep = step()({
       fileId,
       versionId,
     }: FileVersionRef) {
-      const file = yield* files.file(fileId);
+      const file = yield* files.getFile(fileId);
       const snapshot = yield* files.read(fileId, versionId);
       return { path: file.path, content: snapshot.content };
     });

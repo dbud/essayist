@@ -47,7 +47,7 @@ const draftedFile = Effect.gen(function* () {
 });
 
 const versionCount = (fileId: string) =>
-  Files.use((files) => files.versions(fileId)).pipe(Effect.map((versions) => versions.length));
+  Files.use((files) => files.listVersions(fileId)).pipe(Effect.map((versions) => versions.length));
 
 layer(layerTestWorkspace, { buildPerTest: true })((it) => {
   it.effect("startReview -- saves the draft and wakes a run of the active pass", () =>

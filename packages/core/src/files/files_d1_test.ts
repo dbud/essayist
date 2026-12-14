@@ -34,11 +34,11 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const files = yield* Files;
       const { file, version } = yield* files.createAt("essay.md", "first draft");
       assertEquals(version.seq, 1);
-      assertEquals((yield* files.fileAt("essay.md")).id, file.id);
-      assertEquals((yield* files.file(file.id)).path, "essay.md");
+      assertEquals((yield* files.getFileAt("essay.md")).id, file.id);
+      assertEquals((yield* files.getFile(file.id)).path, "essay.md");
 
       yield* files.createAt("notes/a.md", "a");
-      const listed = yield* files.list();
+      const listed = yield* files.listFiles();
       assertEquals(
         listed.map((entry) => entry.file.path),
         ["essay.md", "notes/a.md"],
@@ -70,12 +70,12 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       );
       yield* files.remove(file.id, ownerId);
 
-      assertInstanceOf(yield* failure(files.file(file.id)), FileMissingError);
-      assertInstanceOf(yield* failure(files.fileAt("essay.md")), FileMissingError);
+      assertInstanceOf(yield* failure(files.getFile(file.id)), FileMissingError);
+      assertInstanceOf(yield* failure(files.getFileAt("essay.md")), FileMissingError);
       assertInstanceOf(yield* failure(files.read(file.id)), FileMissingError);
-      assertInstanceOf(yield* failure(files.versions(file.id)), FileMissingError);
+      assertInstanceOf(yield* failure(files.listVersions(file.id)), FileMissingError);
       assertEquals(
-        (yield* files.list()).map((entry) => entry.file.path),
+        (yield* files.listFiles()).map((entry) => entry.file.path),
         ["notes.md"],
       );
       assertInstanceOf(yield* failure(files.remove(file.id, ownerId)), FileMissingError);
@@ -97,8 +97,8 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
 
       const moved = yield* files.rename(file.id, "drafts/essay.md");
       assertEquals([moved.id, moved.path], [file.id, "drafts/essay.md"]);
-      assertEquals((yield* files.fileAt("drafts/essay.md")).id, file.id);
-      assertInstanceOf(yield* failure(files.fileAt("essay.md")), FileMissingError);
+      assertEquals((yield* files.getFileAt("drafts/essay.md")).id, file.id);
+      assertInstanceOf(yield* failure(files.getFileAt("essay.md")), FileMissingError);
       assertEquals((yield* files.read(file.id)).id, version.id);
       assertEquals((yield* files.rename(file.id, "drafts/essay.md")).path, "drafts/essay.md");
 
@@ -131,7 +131,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const files = yield* Files;
       const { file } = yield* files.createAt("essay.md", "one", "chosen-id");
       assertEquals(file.id, "chosen-id");
-      assertEquals((yield* files.file("chosen-id")).path, "essay.md");
+      assertEquals((yield* files.getFile("chosen-id")).path, "essay.md");
       // a repeated create, such as a retried request, finds the path taken
       assertInstanceOf(
         yield* failure(files.createAt("essay.md", "one", "chosen-id")),
@@ -143,8 +143,8 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
   it.effect("Files -- missing files and versions", () =>
     Effect.gen(function* () {
       const files = yield* Files;
-      assertInstanceOf(yield* failure(files.fileAt("nope.md")), FileMissingError);
-      assertInstanceOf(yield* failure(files.file("nope")), FileMissingError);
+      assertInstanceOf(yield* failure(files.getFileAt("nope.md")), FileMissingError);
+      assertInstanceOf(yield* failure(files.getFile("nope")), FileMissingError);
       assertInstanceOf(yield* failure(files.read("nope")), FileMissingError);
       const { file } = yield* files.createAt("essay.md", "one");
       assertInstanceOf(yield* failure(files.read(file.id, "nope")), FileMissingError);
@@ -159,13 +159,13 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const { version: third } = yield* files.writeAt("essay.md", "three");
       assertEquals([second.seq, third.seq], [2, 3]);
       assertEquals(
-        (yield* files.versions(file.id)).map((version) => version.id),
+        (yield* files.listVersions(file.id)).map((version) => version.id),
         [first.id, second.id, third.id],
       );
       assertEquals((yield* files.read(file.id)).content, "three");
       assertEquals((yield* files.read(file.id, first.id)).content, "one");
       assertEquals(
-        (yield* files.list()).map(({ latest }) => latest.id),
+        (yield* files.listFiles()).map(({ latest }) => latest.id),
         [third.id],
       );
     }),
@@ -197,7 +197,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         { concurrency: "unbounded" },
       );
       assertEquals(new Set(written.map(({ version }) => version.id)).size, 1);
-      assertEquals((yield* files.versions(file.id)).length, 2);
+      assertEquals((yield* files.listVersions(file.id)).length, 2);
     }),
   );
 
@@ -270,7 +270,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
 
       assertEquals(yield* files.promoteDraft(file.id), { version, promoted: false });
       assertEquals(yield* files.readDraft(file.id), Option.none());
-      assertEquals((yield* files.versions(file.id)).length, 1);
+      assertEquals((yield* files.listVersions(file.id)).length, 1);
     }),
   );
 
@@ -320,7 +320,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const files = yield* Files;
       yield* files.writeAt("essay.md", "one", { audience: "students" });
       yield* files.writeAt("essay.md", "two");
-      assertEquals((yield* files.read((yield* files.fileAt("essay.md")).id)).brief, {
+      assertEquals((yield* files.read((yield* files.getFileAt("essay.md")).id)).brief, {
         audience: "students",
       });
 
@@ -336,12 +336,15 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const files = yield* Files;
       const { file } = yield* files.createAt("essay.md", "alpha beta");
       assertInstanceOf(yield* inOtherWorkspace(failure(files.read(file.id))), FileMissingError);
-      assertInstanceOf(yield* inOtherWorkspace(failure(files.versions(file.id))), FileMissingError);
       assertInstanceOf(
-        yield* inOtherWorkspace(failure(files.fileAt("essay.md"))),
+        yield* inOtherWorkspace(failure(files.listVersions(file.id))),
         FileMissingError,
       );
-      assertInstanceOf(yield* inOtherWorkspace(failure(files.file(file.id))), FileMissingError);
+      assertInstanceOf(
+        yield* inOtherWorkspace(failure(files.getFileAt("essay.md"))),
+        FileMissingError,
+      );
+      assertInstanceOf(yield* inOtherWorkspace(failure(files.getFile(file.id))), FileMissingError);
     }),
   );
 
