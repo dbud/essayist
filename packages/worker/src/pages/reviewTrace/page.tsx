@@ -1,4 +1,5 @@
 import {
+  type Artifact,
   groupTraceNodes,
   type ModelCallRecord,
   type PlacedMark,
@@ -157,15 +158,15 @@ function RetryRow({ attempt, error }: { attempt: number; error: string }) {
   );
 }
 
-function OutputRow({ output }: { output: unknown }) {
+function ArtifactRow({ artifact }: { artifact: Artifact }) {
   return (
     <>
       <div class="swiss-cell--data">
         <ArrowRight size={14} />
-        output
+        {artifact.type}
       </div>
       <div class="swiss-cell--data col-span-2 min-w-0 max-h-72 overflow-y-auto break-words">
-        <pre class="min-w-0 whitespace-pre-wrap font-mono">{pretty(output)}</pre>
+        <pre class="min-w-0 whitespace-pre-wrap font-mono">{pretty(artifact.data)}</pre>
       </div>
     </>
   );
@@ -240,8 +241,6 @@ function EventRow({ event }: { event: NodeEvent }) {
       return <PromptRow system={event.system} prompt={event.prompt} />;
     case "reasoning":
       return <ReasoningRow text={event.text} />;
-    case "output":
-      return <OutputRow output={event.output} />;
     case "repair":
       return <RepairRow raw={event.raw} error={event.error} />;
     case "retry":
@@ -324,6 +323,9 @@ function NodeSection({ node }: { node: TraceNodeView }) {
       )}
       {node.events.map((event, i) => (
         <EventRow key={i} event={event} />
+      ))}
+      {node.artifacts?.map((artifact, i) => (
+        <ArtifactRow key={i} artifact={artifact} />
       ))}
     </>
   );

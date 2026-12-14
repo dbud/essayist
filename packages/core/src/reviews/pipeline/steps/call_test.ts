@@ -9,7 +9,7 @@ import type { Prompt } from "#/model/provider.ts";
 import { ModelClient } from "#/model/service.ts";
 import { constant, local, upstream } from "#/reviews/bindings.ts";
 
-import { type CallConfig, type CallEvent, callStep, PromptRenderError } from "./call.ts";
+import { type CallConfig, callStep, PromptRenderError } from "./call.ts";
 
 const CONFIG: CallConfig = {
   system: "You are an editor.",
@@ -36,7 +36,6 @@ const INPUTS: readonly Artifact[] = [
 
 const runCall = (config: CallConfig, inputs: readonly Artifact[]) => {
   const prompts: Prompt[] = [];
-  const events: CallEvent[] = [];
   const client = Layer.succeed(
     ModelClient,
     ModelClient.of({
@@ -50,16 +49,16 @@ const runCall = (config: CallConfig, inputs: readonly Artifact[]) => {
     callStep
       .run(config, {
         inputs: inputsOf(inputs),
-        emit: (event) => Effect.sync(() => void events.push(event)),
+        emit: () => Effect.void,
         artifact: (artifactType, data) => encodeArtifact(artifactType, data, "synthesize"),
       })
       .pipe(Effect.provide(client)),
   );
-  return { exit, prompts, events };
+  return { exit, prompts };
 };
 
 test("callStep -- renders the blocks from constants and inputs and writes the output", () => {
-  const { exit, prompts, events } = runCall(CONFIG, INPUTS);
+  const { exit, prompts } = runCall(CONFIG, INPUTS);
 
   assert(Exit.isSuccess(exit));
   assertEquals(exit.value, [
@@ -75,7 +74,6 @@ test("callStep -- renders the blocks from constants and inputs and writes the ou
       ].join("\n\n"),
     },
   ]);
-  assertEquals(events, [{ type: "output", output: { text: "Done." } }]);
 });
 
 test("callStep -- fails with every reference it can't fill", () => {

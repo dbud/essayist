@@ -95,13 +95,9 @@ test("foldCompleted -- leaves out failed and blocked nodes", () => {
   assertEquals([...folded.keys()], []);
 });
 
-test("foldCompleted -- ignores custom events carrying artifact data", () => {
+test("foldCompleted -- ignores the events of steps", () => {
   const folded = foldCompleted([
-    event(0, {
-      type: "custom",
-      nodeId: "propose",
-      event: { type: "output", output: { type: "marks", data: [] } },
-    }),
+    event(0, { type: "custom", nodeId: "propose", event: { type: "reasoning", text: "Hmm." } }),
   ]);
 
   assertEquals([...folded.keys()], []);

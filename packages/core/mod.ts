@@ -25,6 +25,7 @@ export {
   FileVersion,
   MAX_DOCUMENT_BYTES,
 } from "#/files/types.ts";
+export type { Artifact } from "#/flow/artifact.ts";
 export { layerInvitesD1 } from "#/invites/invites_d1.ts";
 export { Invites } from "#/invites/service.ts";
 export { Invite } from "#/invites/types.ts";

@@ -218,13 +218,13 @@ layer(layerTest, { buildPerTest: true })((it) => {
       const trace = yield* traceOf(run.id);
       assertEquals(byNode(trace), {
         essay: ["node_start", "node_end"],
-        analyze: ["node_start", "prompt", "model_call", "reasoning", "output", "node_end"],
-        "mechanics.call": ["node_start", "prompt", "model_call", "output", "node_end"],
+        analyze: ["node_start", "prompt", "model_call", "reasoning", "node_end"],
+        "mechanics.call": ["node_start", "prompt", "model_call", "node_end"],
         "mechanics.commit": ["node_start", "commit", "node_end"],
         "mechanics.repair1": ["node_start", "node_end"],
         "mechanics.commit1": ["node_start", "node_end"],
         mechanics: ["node_start", "node_end"],
-        synthesize: ["node_start", "prompt", "model_call", "output", "node_end"],
+        synthesize: ["node_start", "prompt", "model_call", "node_end"],
       });
       assertEquals(nodeEnd(trace, "mechanics.repair1")?.status, "skipped");
       assertEquals(nodeEnd(trace, "mechanics.commit1")?.status, "skipped");

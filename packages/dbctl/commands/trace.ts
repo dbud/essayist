@@ -35,13 +35,15 @@ export const trace = Command.make(
 function summarise(event: TraceEvent): string {
   const inner = event.type === "custom" ? event.event : undefined;
   const detail = (() => {
-    if (event.type === "node_end") return event.run.status;
+    if (event.type === "node_end") {
+      const { run } = event;
+      if (run.status !== "completed") return run.status;
+      return `completed ${run.artifacts.map(({ type }) => type).join(",")}`;
+    }
     if (!inner) return "";
     switch (inner.type) {
       case "model_call":
         return `${inner.call.model} ${inner.call.durationMs}ms`;
-      case "output":
-        return `keys=${Object.keys(inner.output ?? {}).join(",")}`;
       case "prompt":
         return `system=${inner.system.length} len=${inner.prompt.length}`;
       case "reasoning":

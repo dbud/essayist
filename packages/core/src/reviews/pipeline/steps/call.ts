@@ -9,13 +9,12 @@ import { Bindings, type Lookup, resolveBindings } from "#/reviews/bindings.ts";
 import { joinBlocks } from "#/text/markdown.ts";
 import { renderTemplate, TemplateError } from "#/text/template.ts";
 
-/** `callStructured` delivers them in order and ends with `output`. */
+/** `callStructured` delivers them in order. */
 export const CallEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("prompt"), system: Schema.String, prompt: Schema.String }),
   Schema.Struct({ type: Schema.Literal("reasoning"), text: Schema.String }),
   Schema.Struct({ type: Schema.Literal("repair"), raw: Schema.String, error: Schema.String }),
   Schema.Struct({ type: Schema.Literal("retry"), attempt: Schema.Int, error: Schema.String }),
-  Schema.Struct({ type: Schema.Literal("output"), output: Schema.Json }),
   Schema.Struct({ type: Schema.Literal("model_call"), call: ModelCallRecord }),
 ]);
 export type CallEvent = typeof CallEvent.Type;
@@ -42,23 +41,18 @@ export interface CallStructuredOptions<T extends Schema.Codec<unknown, Schema.Js
   schema: T;
 }
 
-/** Calls the model for a structured output. The events go to `onEvent` as they happen, ending with
- * `output`. */
+/** Calls the model for a structured output. The events go to `onEvent` as they happen. */
 export const callStructured = Effect.fn("callStructured")(function* <
   T extends Schema.Codec<unknown, Schema.Json>,
 >(options: CallStructuredOptions<T>) {
   const client = yield* ModelClient;
-  const output = yield* client.callModelStructured(options.input, options.schema, options.models, {
+  return yield* client.callModelStructured(options.input, options.schema, options.models, {
     onPrompt: (prompt) => options.onEvent({ type: "prompt", ...prompt }),
     onModelCall: (call) => options.onEvent({ type: "model_call", call }),
     onReasoning: (text) => options.onEvent({ type: "reasoning", text }),
     onRepair: (repair) => options.onEvent({ type: "repair", ...repair }),
     onRetry: (failure) => options.onEvent({ type: "retry", ...failure }),
   });
-  // The trace stores the encoded output. Encoding a value that was just decoded can't fail.
-  const encoded = yield* Effect.orDie(Schema.encodeEffect(options.schema)(output));
-  yield* options.onEvent({ type: "output", output: encoded });
-  return output;
 });
 
 export class PromptRenderError extends Schema.TaggedError<PromptRenderError>()(

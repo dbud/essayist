@@ -32,10 +32,16 @@ export function logTraceEvent(event: TraceEvent): Effect.Effect<void> {
           reason: event.run.reason,
         });
       } else {
-        return Effect.logInfo("node_end", {
-          node: event.nodeId,
-          durationMs: event.run.completedAt - event.run.startedAt,
-          artifacts: event.run.artifacts.length,
+        const { nodeId, run } = event;
+        return Effect.gen(function* () {
+          yield* Effect.logInfo("node_end", {
+            node: nodeId,
+            durationMs: run.completedAt - run.startedAt,
+            artifacts: run.artifacts.length,
+          });
+          // Serialized: the dev console bridge truncates nested annotation objects.
+          const artifacts = JSON.stringify(run.artifacts);
+          yield* Effect.logDebug("node_end", { node: nodeId, artifacts });
         });
       }
     case "custom":
@@ -84,11 +90,6 @@ function logCustom(nodeId: string, event: ReviewNodeEvent): Effect.Effect<void> 
         attempt: event.attempt,
         error: event.error,
       });
-    case "output": {
-      // Serialized: the dev console bridge truncates nested annotation objects.
-      const output = JSON.stringify(event.output);
-      return Effect.logDebug("output", { node: nodeId, output });
-    }
     case "commit":
       return Effect.logDebug("commit", {
         node: nodeId,

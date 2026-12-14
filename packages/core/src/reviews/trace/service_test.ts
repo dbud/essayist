@@ -87,22 +87,23 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     Effect.gen(function* () {
       const traces = yield* TraceEvents;
       const { run } = yield* reviewedFile();
-      const output = { text: "x".repeat(200_000) };
       const event: TraceEvent = {
         seq: 0,
         at: 1,
-        type: "custom",
+        type: "node_end",
         nodeId: "analyze",
-        event: { type: "output", output },
+        run: {
+          nodeId: "analyze",
+          startedAt: 0,
+          completedAt: 1,
+          status: "completed",
+          artifacts: [{ type: "text", data: { text: "x".repeat(200_000) }, producedBy: "analyze" }],
+        },
       };
 
       yield* traces.append(run.id, event);
 
-      const [entry] = (yield* traces.get(run.id)) ?? [];
-      if (entry?.type !== "custom" || entry.event.type !== "output") {
-        throw new Error("expected a custom output event");
-      }
-      assertEquals(entry.event.output, output);
+      assertEquals(yield* traces.get(run.id), [event]);
     }),
   );
 
