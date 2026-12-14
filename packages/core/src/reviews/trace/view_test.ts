@@ -2,13 +2,13 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { FlowEvent } from "#/flow/runner.ts";
-import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
+import type { CallEvent } from "#/reviews/pipeline/steps/call.ts";
 
 import type { TraceEvent } from "./types.ts";
 import { groupTraceNodes } from "./view.ts";
 
 /** Stamps seq and a wall clock so folds see realistic trace entries. */
-function trace(events: FlowEvent<ReviewNodeEvent>[]): TraceEvent[] {
+function trace(events: FlowEvent<CallEvent>[]): TraceEvent[] {
   return events.map((event, seq) => ({ ...event, seq, at: 100 + seq }));
 }
 
@@ -123,7 +123,7 @@ function modelCall(
     cost?: number;
   },
   nodeId = "n",
-): FlowEvent<ReviewNodeEvent> {
+): FlowEvent<CallEvent> {
   return {
     type: "custom",
     nodeId,
@@ -248,27 +248,4 @@ test("groupTraceNodes -- attaches kind when a map is supplied", () => {
   );
   assertEquals(nodes[0].kind, "call");
   assertEquals(nodes[1].kind, undefined);
-});
-
-test("groupTraceNodes -- commit events keep their placed and rejected marks", () => {
-  const { nodes } = groupTraceNodes(
-    trace([
-      { type: "node_start", nodeId: "u.commit" },
-      {
-        type: "custom",
-        nodeId: "u.commit",
-        event: {
-          type: "commit",
-          placed: [{ selectedText: "a", comment: "tighten", label: "grammar", line: 1 }],
-          rejected: [{ selectedText: "b", comment: "cut", label: "grammar", reason: "no anchor" }],
-        },
-      },
-    ]),
-  );
-  const commit = nodes[0].events[0];
-  assertEquals(commit?.type, "commit");
-  assertEquals(
-    commit?.type === "commit" ? [commit.placed.length, commit.rejected.length] : [],
-    [1, 1],
-  );
 });

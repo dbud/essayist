@@ -1,15 +1,17 @@
 /**
  * The progress of a review shown to the user: the state of each unit and the count of placed marks.
- * Built from trace events, leaving out prompts, model output, and reasoning. Status and timestamps
- * stay on the run.
+ * Built from the `node_start` and `node_end` events of the trace. Status and timestamps stay on
+ * the run.
  */
 
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 
+import type { FlowGraph } from "#/flow/graph.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 
+import { MARKS_COMMIT, marksCommit } from "./outputs/marks.ts";
 import type { TraceEvent } from "./trace/types.ts";
-import type { ReviewPlan } from "./types.ts";
+import type { CompiledPass, ReviewPlan } from "./types.ts";
 
 // Node run statuses, plus the two states of a unit that hasn't ended.
 const UNIT_STATES = [
@@ -23,6 +25,8 @@ const UNIT_STATES = [
 
 const UnitState = Schema.Literals(UNIT_STATES);
 export type UnitState = typeof UnitState.Type;
+
+type NodeEvent = Extract<TraceEvent, { type: "node_start" | "node_end" }>;
 
 export const ReviewProgress = Schema.Struct({
   units: Schema.Array(Schema.Struct({ id: Schema.String, state: UnitState })),
@@ -44,20 +48,32 @@ export function initialProgress(plan: ReviewPlan): ReviewProgress {
  * Returns the same object when the event doesn't change the progress, so callers can skip sending
  * an update. Any failed node fails its unit; the last node completing, being skipped or being
  * blocked ends the unit with that status. An ended unit changes again only when a resumed run
- * starts one of its nodes.
+ * starts one of its nodes. A commit node that completes adds the marks it placed.
  */
 export function applyTraceEvent(
-  plan: ReviewPlan,
+  { graph, plan }: CompiledPass,
   progress: ReviewProgress,
   event: TraceEvent,
 ): ReviewProgress {
-  if (event.type === "custom") {
-    if (event.event.type !== "commit") return progress;
-    const placed = event.event.placed.length;
-    if (placed === 0) return progress;
-    return { ...progress, marksPlaced: progress.marksPlaced + placed };
-  }
+  if (event.type === "custom") return progress;
+  const placed = placedBy(graph, event);
+  const counted =
+    placed === 0 ? progress : { ...progress, marksPlaced: progress.marksPlaced + placed };
+  return withUnitState(plan, counted, event);
+}
 
+function placedBy(graph: FlowGraph, event: NodeEvent): number {
+  if (event.type !== "node_end" || event.run.status !== "completed") return 0;
+  const node = graph.nodes.find(({ id }) => id === event.nodeId);
+  if (node?.kind !== MARKS_COMMIT) return 0;
+  return Result.getOrThrow(marksCommit(event.run.artifacts)).placed.length;
+}
+
+function withUnitState(
+  plan: ReviewPlan,
+  progress: ReviewProgress,
+  event: NodeEvent,
+): ReviewProgress {
   const index = progress.units.findIndex((unit) => plan.get(unit.id)?.includes(event.nodeId));
   if (index === -1) return progress;
   const { id, state } = progress.units[index];
@@ -70,11 +86,7 @@ export function applyTraceEvent(
   return { ...progress, units };
 }
 
-function nextState(
-  state: UnitState,
-  event: Extract<TraceEvent, { type: "node_start" | "node_end" }>,
-  lastNodeId: string | undefined,
-): UnitState {
+function nextState(state: UnitState, event: NodeEvent, lastNodeId: string | undefined): UnitState {
   if (event.type === "node_start") return "running";
   const { status } = event.run;
   if (status === "failed") return "failed";
@@ -84,17 +96,17 @@ function nextState(
 
 /** The progress of a run up to a trace event, with the seq of that event. */
 export interface ProgressFeed {
-  readonly plan: ReviewPlan;
+  readonly compiled: CompiledPass;
   readonly progress: ReviewProgress;
   readonly seq: number;
 }
 
-export function progressFeed(plan: ReviewPlan, trace: readonly TraceEvent[]): ProgressFeed {
+export function progressFeed(compiled: CompiledPass, trace: readonly TraceEvent[]): ProgressFeed {
   const progress = trace.reduce(
-    (current, event) => applyTraceEvent(plan, current, event),
-    initialProgress(plan),
+    (current, event) => applyTraceEvent(compiled, current, event),
+    initialProgress(compiled.plan),
   );
-  return { plan, progress, seq: trace.at(-1)?.seq ?? -1 };
+  return { compiled, progress, seq: trace.at(-1)?.seq ?? -1 };
 }
 
 /**
@@ -105,7 +117,7 @@ export function feedTraceEvent(feed: ProgressFeed, event: TraceEvent): ProgressF
   if (event.seq <= feed.seq) return feed;
   return {
     ...feed,
-    progress: applyTraceEvent(feed.plan, feed.progress, event),
+    progress: applyTraceEvent(feed.compiled, feed.progress, event),
     seq: event.seq,
   };
 }

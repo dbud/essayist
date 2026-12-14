@@ -1,6 +1,6 @@
 import type { Artifact } from "#/flow/artifact.ts";
 import type { NodeRun } from "#/flow/runner.ts";
-import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
+import type { CallEvent } from "#/reviews/pipeline/steps/call.ts";
 
 import type { TraceEvent } from "./types.ts";
 
@@ -15,7 +15,7 @@ export interface TraceNodeView {
   error?: string;
   reason?: string;
   artifacts?: readonly Artifact[];
-  events: ReviewNodeEvent[];
+  events: CallEvent[];
 }
 
 /** Summed over the usage of every model call, attached or orphaned. */

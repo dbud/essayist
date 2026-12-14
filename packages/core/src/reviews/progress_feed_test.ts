@@ -9,6 +9,8 @@ import { ReviewRunMissingError, ReviewRuns } from "./service.ts";
 import { layerTestWorkspace } from "./testing.ts";
 import { TraceEvents } from "./trace/service.ts";
 
+const node = (id: string, kind: string) => ({ id, kind, dependsOn: [], config: {} });
+
 /** A running review of two steps, with a trace of the first starting and the second placing a
  * mark. */
 const tracedRun = Effect.gen(function* () {
@@ -22,7 +24,14 @@ const tracedRun = Effect.gen(function* () {
         versionId: version.id,
         reviewPassId: "pass",
         compiled: {
-          graph: { nodes: [] },
+          graph: {
+            nodes: [
+              node("analyze", "call"),
+              node("mechanics.call", "call"),
+              node("mechanics.commit", "marks.commit"),
+              node("mechanics", "forward"),
+            ],
+          },
           plan: new Map([
             ["analyze", ["analyze"]],
             ["mechanics", ["mechanics.call", "mechanics.commit", "mechanics"]],
@@ -36,12 +45,21 @@ const tracedRun = Effect.gen(function* () {
   yield* traces.append(run.id, {
     seq: 1,
     at: 1,
-    type: "custom",
+    type: "node_end",
     nodeId: "mechanics.commit",
-    event: {
-      type: "commit",
-      placed: [{ selectedText: "a", comment: "c", label: "grammar", line: 1 }],
-      rejected: [],
+    run: {
+      nodeId: "mechanics.commit",
+      status: "completed",
+      startedAt: 0,
+      completedAt: 1,
+      artifacts: [
+        {
+          type: "marks",
+          data: [{ selectedText: "a", comment: "c", label: "grammar", line: 1 }],
+          producedBy: "mechanics.commit",
+        },
+        { type: "marks.rejected", data: [], producedBy: "mechanics.commit" },
+      ],
     },
   });
   return run;
@@ -58,7 +76,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       assertEquals(feed.progress, {
         units: [
           { id: "analyze", state: "running" },
-          { id: "mechanics", state: "pending" },
+          { id: "mechanics", state: "running" },
         ],
         marksPlaced: 1,
       });

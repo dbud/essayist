@@ -29,7 +29,7 @@ const steps = {
     config: Token,
     run: ({ token: value }, { inputs, artifact, emit }) =>
       Effect.gen(function* () {
-        yield* emit({ kind: "produced", content: yield* inputs.one(content) });
+        yield* emit({ kind: "produced", content: yield* Effect.fromResult(inputs.one(content)) });
         return [yield* artifact(token, value)];
       }),
   }),
@@ -38,7 +38,7 @@ const steps = {
     config: Schema.Null,
     run: (_, { inputs, artifact }) =>
       Effect.gen(function* () {
-        const tokens = yield* inputs.of(token);
+        const tokens = yield* Effect.fromResult(inputs.of(token));
         return [yield* artifact(content, tokens.join(","))];
       }),
   }),
@@ -158,7 +158,7 @@ it.effect("FlowRunner -- unions same-type artifacts in dependsOn order", () =>
           config: Schema.Null,
           run: (_, { inputs }) =>
             Effect.gen(function* () {
-              seen = yield* inputs.of(token);
+              seen = yield* Effect.fromResult(inputs.of(token));
               return [];
             }),
         }),
@@ -371,7 +371,7 @@ it.effect("FlowRunner -- records a skipped node and runs its dependents without 
           config: Schema.Null,
           run: (_, { inputs }) =>
             Effect.gen(function* () {
-              seen = yield* inputs.of(content);
+              seen = yield* Effect.fromResult(inputs.of(content));
               return [];
             }),
         }),
@@ -539,7 +539,7 @@ it.effect("FlowRunner -- a resumed node feeds its dependents", () =>
           config: Schema.Null,
           run: (_, { inputs, artifact }) =>
             Effect.gen(function* () {
-              seen = yield* inputs.of(token);
+              seen = yield* Effect.fromResult(inputs.of(token));
               return [yield* artifact(content, "done")];
             }),
         }),

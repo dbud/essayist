@@ -2,8 +2,6 @@ import {
   type Artifact,
   groupTraceNodes,
   type ModelCallRecord,
-  type PlacedMark,
-  type RejectedMark,
   type ReviewRun,
   type ReviewRunStatus,
   type TraceEvent,
@@ -21,7 +19,6 @@ import {
   MoveLeft,
   RefreshCw,
   Type,
-  Wrench,
 } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 
@@ -172,50 +169,6 @@ function ArtifactRow({ artifact }: { artifact: Artifact }) {
   );
 }
 
-function MarkRow({ mark }: { mark: PlacedMark | RejectedMark }) {
-  const reason = "reason" in mark ? mark.reason : undefined;
-  return (
-    <div class="swiss-cell--data col-span-2 min-w-0 max-h-72 overflow-y-auto break-words flex flex-col gap-4">
-      <div class="flex gap-2 items-start">
-        <span
-          class={`badge ${reason === undefined ? "badge--success" : "badge--error"} self-start`}
-        >
-          {reason === undefined ? "placed" : "rejected"}
-        </span>
-        <span class="self-start">{mark.label}</span>
-      </div>
-      <div class="whitespace-pre-wrap break-words font-serif italic">{mark.selectedText}</div>
-      <div class="whitespace-pre-wrap">{mark.comment}</div>
-      {reason !== undefined && <div class="text-[0.75rem] text-error">{reason}</div>}
-    </div>
-  );
-}
-
-function CommitRow({
-  placed,
-  rejected,
-}: {
-  placed: readonly PlacedMark[];
-  rejected: readonly RejectedMark[];
-}) {
-  return (
-    <>
-      <div class="swiss-cell--data">
-        <Wrench size={14} />
-        commit
-      </div>
-      <div class="col-span-2 min-w-0 flex flex-col swiss-stack">
-        {placed.map((mark, index) => (
-          <MarkRow key={`placed-${index}`} mark={mark} />
-        ))}
-        {rejected.map((mark, index) => (
-          <MarkRow key={`rejected-${index}`} mark={mark} />
-        ))}
-      </div>
-    </>
-  );
-}
-
 function ModelCallRow({ call }: { call: ModelCallRecord }) {
   const cost = call.usage?.cost;
   return (
@@ -247,11 +200,6 @@ function EventRow({ event }: { event: NodeEvent }) {
       return <RetryRow attempt={event.attempt} error={event.error} />;
     case "model_call":
       return <ModelCallRow call={event.call} />;
-    case "commit":
-      // A commit with nothing proposed has nothing to show.
-      return event.placed.length + event.rejected.length > 0 ? (
-        <CommitRow placed={event.placed} rejected={event.rejected} />
-      ) : null;
   }
 }
 

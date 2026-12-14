@@ -9,22 +9,29 @@ import {
   type ReviewProgress,
 } from "./progress.ts";
 import type { TraceEvent } from "./trace/types.ts";
-import type { ReviewPlan } from "./types.ts";
+import type { CompiledPass } from "./types.ts";
 
-const plan: ReviewPlan = new Map([
-  [
-    "mechanics",
-    [
-      "mechanics.propose",
-      "mechanics.commit",
-      "mechanics.repair1.gate",
-      "mechanics.repair1.propose",
-      "mechanics.commit1",
-      "mechanics.collect",
+const node = (id: string, kind: string) => ({ id, kind, dependsOn: [], config: {} });
+
+const compiled: CompiledPass = {
+  graph: {
+    nodes: [
+      node("mechanics.call", "call"),
+      node("mechanics.commit", "marks.commit"),
+      node("mechanics.repair1", "call"),
+      node("mechanics.commit1", "marks.commit"),
+      node("mechanics", "forward"),
+      node("summary", "call"),
     ],
-  ],
-  ["summary", ["summary"]],
-]);
+  },
+  plan: new Map([
+    [
+      "mechanics",
+      ["mechanics.call", "mechanics.commit", "mechanics.repair1", "mechanics.commit1", "mechanics"],
+    ],
+    ["summary", ["summary"]],
+  ]),
+};
 
 let seq = 0;
 const at = { seq: 0, at: 0 };
@@ -50,35 +57,41 @@ const blocked = (nodeId: string): TraceEvent => ({
   nodeId,
   run: { nodeId, status: "blocked", reason: "upstream failure" },
 });
+const marks = (count: number) =>
+  Array.from({ length: count }, () => ({
+    selectedText: "a",
+    comment: "c",
+    label: "grammar",
+    line: 1,
+  }));
 const committed = (nodeId: string, placed: number, rejected = 0): TraceEvent => ({
   ...at,
   seq: seq++,
-  type: "custom",
+  type: "node_end",
   nodeId,
-  event: {
-    type: "commit",
-    placed: Array.from({ length: placed }, () => ({
-      selectedText: "a",
-      comment: "c",
-      label: "grammar",
-      line: 1,
-    })),
-    rejected: Array.from({ length: rejected }, () => ({
-      selectedText: "b",
-      comment: "c",
-      label: "grammar",
-      reason: "selected text not found",
-    })),
+  run: {
+    nodeId,
+    status: "completed",
+    startedAt: 0,
+    completedAt: 0,
+    artifacts: [
+      { type: "marks", data: marks(placed), producedBy: nodeId },
+      {
+        type: "marks.rejected",
+        data: marks(rejected).map((mark) => ({ ...mark, reason: "selected text not found" })),
+        producedBy: nodeId,
+      },
+    ],
   },
 });
 
-const fold = (events: TraceEvent[], from: ReviewProgress = initialProgress(plan)) =>
-  events.reduce((progress, event) => applyTraceEvent(plan, progress, event), from);
+const fold = (events: TraceEvent[], from: ReviewProgress = initialProgress(compiled.plan)) =>
+  events.reduce((progress, event) => applyTraceEvent(compiled, progress, event), from);
 
 const states = (progress: ReviewProgress) => progress.units.map((u) => u.state);
 
 test("progress -- starts with every unit pending", () => {
-  assertEquals(initialProgress(plan), {
+  assertEquals(initialProgress(compiled.plan), {
     units: [
       { id: "mechanics", state: "pending" },
       { id: "summary", state: "pending" },
@@ -88,10 +101,10 @@ test("progress -- starts with every unit pending", () => {
 });
 
 test("progress -- a unit runs until its last node completes", () => {
-  const midway = fold([start("mechanics.propose"), completed("mechanics.propose")]);
+  const midway = fold([start("mechanics.call"), completed("mechanics.call")]);
   assertEquals(states(midway), ["running", "pending"]);
 
-  const done = fold([start("mechanics.collect"), completed("mechanics.collect")], midway);
+  const done = fold([start("mechanics"), completed("mechanics")], midway);
   assertEquals(states(done), ["completed", "pending"]);
 });
 
@@ -100,36 +113,44 @@ test("progress -- counts placed marks across commit and repair rounds", () => {
   assertEquals(progress.marksPlaced, 3);
 });
 
+test("progress -- the marks a step passes on count once", () => {
+  const progress = fold([committed("mechanics.commit", 2), committed("mechanics", 2)]);
+  assertEquals(progress.marksPlaced, 2);
+});
+
 test("progress -- a failure fails the unit, and a blocked last node blocks the next", () => {
   const progress = fold([
-    start("mechanics.propose"),
-    failed("mechanics.propose"),
-    blocked("mechanics.collect"),
+    start("mechanics.call"),
+    failed("mechanics.call"),
+    blocked("mechanics"),
     blocked("summary"),
   ]);
   assertEquals(states(progress), ["failed", "blocked"]);
 });
 
 test("progress -- a failed unit runs again when a resumed run starts its node", () => {
-  const stopped = fold([start("mechanics.propose"), failed("mechanics.propose")]);
-  const resumed = fold([start("mechanics.propose")], stopped);
+  const stopped = fold([start("mechanics.call"), failed("mechanics.call")]);
+  const resumed = fold([start("mechanics.call")], stopped);
   assertEquals(states(resumed), ["running", "pending"]);
 
-  const done = fold([completed("mechanics.propose"), completed("mechanics.collect")], resumed);
+  const done = fold([completed("mechanics.call"), completed("mechanics")], resumed);
   assertEquals(states(done), ["completed", "pending"]);
 });
 
 test("progress -- events a reader does not see return the same object", () => {
-  const before = fold([start("mechanics.propose")]);
-  assertStrictEquals(applyTraceEvent(plan, before, start("content")), before);
-  assertStrictEquals(applyTraceEvent(plan, before, start("mechanics.commit")), before);
-  assertStrictEquals(applyTraceEvent(plan, before, committed("mechanics.commit", 0, 2)), before);
+  const before = fold([start("mechanics.call")]);
+  assertStrictEquals(applyTraceEvent(compiled, before, start("content")), before);
+  assertStrictEquals(applyTraceEvent(compiled, before, start("mechanics.commit")), before);
   assertStrictEquals(
-    applyTraceEvent(plan, before, {
+    applyTraceEvent(compiled, before, committed("mechanics.commit", 0, 2)),
+    before,
+  );
+  assertStrictEquals(
+    applyTraceEvent(compiled, before, {
       ...at,
       seq: seq++,
       type: "custom",
-      nodeId: "mechanics.propose",
+      nodeId: "mechanics.call",
       event: { type: "reasoning", text: "thinking" },
     }),
     before,
@@ -137,10 +158,10 @@ test("progress -- events a reader does not see return the same object", () => {
 });
 
 test("progressFeed -- folds a stored trace", () => {
-  const { progress } = progressFeed(plan, [
-    start("mechanics.collect"),
+  const { progress } = progressFeed(compiled, [
+    start("mechanics"),
     committed("mechanics.commit", 2),
-    completed("mechanics.collect"),
+    completed("mechanics"),
     start("summary"),
   ]);
   assertEquals(states(progress), ["completed", "running"]);
@@ -148,23 +169,23 @@ test("progressFeed -- folds a stored trace", () => {
 });
 
 test("progressFeed -- remembers the seq of the last stored event", () => {
-  const first = start("mechanics.propose");
+  const first = start("mechanics.call");
   const second = committed("mechanics.commit", 1);
-  const feed = progressFeed(plan, [first, second]);
+  const feed = progressFeed(compiled, [first, second]);
   assertEquals(feed.seq, second.seq);
   assertEquals(feed.progress.marksPlaced, 1);
-  assertEquals(progressFeed(plan, []).seq, -1);
+  assertEquals(progressFeed(compiled, []).seq, -1);
 });
 
 test("feedTraceEvent -- an event the feed already includes counts once", () => {
   const event = committed("mechanics.commit", 2);
-  const feed = progressFeed(plan, [event]);
+  const feed = progressFeed(compiled, [event]);
   assertStrictEquals(feedTraceEvent(feed, event), feed);
   assertEquals(feedTraceEvent(feed, event).progress.marksPlaced, 2);
 });
 
 test("feedTraceEvent -- advances the seq, keeping progress when nothing a user sees changed", () => {
-  const feed = progressFeed(plan, [start("mechanics.propose")]);
+  const feed = progressFeed(compiled, [start("mechanics.call")]);
 
   const quiet = start("mechanics.commit");
   const afterQuiet = feedTraceEvent(feed, quiet);

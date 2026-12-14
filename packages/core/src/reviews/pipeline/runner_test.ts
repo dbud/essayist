@@ -8,6 +8,7 @@ import { Files } from "#/files/service.ts";
 import type { NodeRun } from "#/flow/runner.ts";
 import { Marks } from "#/marks/service.ts";
 import { createFakeModel, providerError } from "#/model/testing.ts";
+import { marksCommit } from "#/reviews/outputs/marks.ts";
 import { type CheckedPass, readPass } from "#/reviews/pass/check.ts";
 import { compilePass } from "#/reviews/pass/compile.ts";
 import { ReviewRunMissingError, ReviewRuns } from "#/reviews/service.ts";
@@ -176,10 +177,14 @@ function nodeEnd(trace: TraceEvent[], nodeId: string): NodeRun | undefined {
   return event?.type === "node_end" ? event.run : undefined;
 }
 
-function commitEvents(trace: TraceEvent[]) {
-  return trace.flatMap((event) =>
-    event.type === "custom" && event.event.type === "commit" ? [event.event] : [],
-  );
+/** The counts of the placed and the rejected marks of each commit node. */
+function commitSizes(trace: TraceEvent[], ...nodeIds: string[]) {
+  return nodeIds.map((nodeId) => {
+    const run = nodeEnd(trace, nodeId);
+    if (run?.status !== "completed") return undefined;
+    const { placed, rejected } = Result.getOrThrow(marksCommit(run.artifacts));
+    return [placed.length, rejected.length];
+  });
 }
 
 /** `ReviewRuns`, counting its heartbeats. */
@@ -220,7 +225,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
         essay: ["node_start", "node_end"],
         analyze: ["node_start", "prompt", "model_call", "reasoning", "node_end"],
         "mechanics.call": ["node_start", "prompt", "model_call", "node_end"],
-        "mechanics.commit": ["node_start", "commit", "node_end"],
+        "mechanics.commit": ["node_start", "node_end"],
         "mechanics.repair1": ["node_start", "node_end"],
         "mechanics.commit1": ["node_start", "node_end"],
         mechanics: ["node_start", "node_end"],
@@ -250,14 +255,11 @@ layer(layerTest, { buildPerTest: true })((it) => {
         const run = yield* review(marksPass(true), "hello world").pipe(Effect.provide(model));
 
         assertEquals(run.status, "completed");
-        const commits = commitEvents(yield* traceOf(run.id));
-        assertEquals(
-          commits.map(({ placed, rejected }) => [placed.length, rejected.length]),
-          [
-            [0, 1],
-            [1, 0],
-          ],
-        );
+        const trace = yield* traceOf(run.id);
+        assertEquals(commitSizes(trace, "mechanics.commit", "mechanics.commit1"), [
+          [0, 1],
+          [1, 0],
+        ]);
         assert(prompts[1].startsWith("Repair these."));
         assert(prompts[1].includes("selectedText: ghost span"));
         const marks = yield* marksOf(run.id);
@@ -283,10 +285,7 @@ layer(layerTest, { buildPerTest: true })((it) => {
         "mechanics",
         "summary",
       ]);
-      assertEquals(
-        commitEvents(trace).map(({ placed, rejected }) => [placed.length, rejected.length]),
-        [[0, 1]],
-      );
+      assertEquals(commitSizes(trace, "mechanics.commit"), [[0, 1]]);
       assertEquals(yield* marksOf(run.id), []);
     }),
   );

@@ -13,11 +13,11 @@ import { ReviewPin } from "#/reviews/pin.ts";
 import { layerTestWorkspace, reviewedFile } from "#/reviews/testing.ts";
 
 import {
-  type CommitEvent,
   type MarkProposal,
   MarkProposals,
   marksCommitStep,
   marksOutput,
+  marksCommit,
   placeMarks,
 } from "./marks.ts";
 import { fieldsOf, type PassContext } from "./types.ts";
@@ -134,18 +134,16 @@ test("placeMarks -- every mark carries a label", () => {
 
 const runCommit = (pin: Pin, inputs: readonly Artifact[]) =>
   Effect.gen(function* () {
-    const events: CommitEvent[] = [];
-    const output = yield* marksCommitStep
+    return yield* marksCommitStep
       .run(
         { labels: ["grammar"] },
         {
           inputs: inputsOf(inputs),
-          emit: (event) => Effect.sync(() => void events.push(event)),
+          emit: () => Effect.void,
           artifact: (artifactType, data) => encodeArtifact(artifactType, data, "mechanics.commit"),
         },
       )
       .pipe(Effect.provideService(ReviewPin, pin));
-    return { output, events };
   });
 
 layer(layerTestWorkspace, { buildPerTest: true })((it) => {
@@ -163,7 +161,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         producedBy: "mechanics.call",
       };
 
-      const { output, events } = yield* runCommit(pin, [proposed]);
+      const output = yield* runCommit(pin, [proposed]);
 
       assert(!isSkipped(output));
       assertEquals(
@@ -173,10 +171,17 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
           ["marks.rejected", 1],
         ],
       );
-      assertEquals(
-        events.map((event) => [event.placed.length, event.rejected.length]),
-        [[1, 1]],
-      );
+      assertEquals(Result.getOrThrow(marksCommit(output)), {
+        placed: [{ selectedText: "hello", comment: "placed", label: "grammar", line: 1 }],
+        rejected: [
+          {
+            selectedText: "brave",
+            comment: "not found",
+            label: "grammar",
+            reason: "selected text not found",
+          },
+        ],
+      });
     }),
   );
 
@@ -189,7 +194,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
         producedBy: "mechanics.call",
       };
 
-      const { output } = yield* runCommit(pin, [proposed]);
+      const output = yield* runCommit(pin, [proposed]);
 
       assert(!isSkipped(output));
       assertEquals(
@@ -204,10 +209,9 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
 
   it.effect("marksCommitStep -- skips when the node before it wrote no proposals", () =>
     Effect.gen(function* () {
-      const { output, events } = yield* runCommit(yield* pinOn("hello world"), []);
+      const output = yield* runCommit(yield* pinOn("hello world"), []);
 
       assertEquals(output, skip("nothing proposed"));
-      assertEquals(events, []);
     }),
   );
 });

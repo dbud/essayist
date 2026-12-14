@@ -1,7 +1,7 @@
 import { unreachable } from "@std/assert";
 import { Effect } from "effect";
 
-import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
+import type { CallEvent } from "#/reviews/pipeline/steps/call.ts";
 
 import type { TraceEvent } from "./types.ts";
 
@@ -51,7 +51,7 @@ export function logTraceEvent(event: TraceEvent): Effect.Effect<void> {
   }
 }
 
-function logCustom(nodeId: string, event: ReviewNodeEvent): Effect.Effect<void> {
+function logCustom(nodeId: string, event: CallEvent): Effect.Effect<void> {
   switch (event.type) {
     case "model_call": {
       const { model, durationMs } = event.call;
@@ -89,12 +89,6 @@ function logCustom(nodeId: string, event: ReviewNodeEvent): Effect.Effect<void> 
         node: nodeId,
         attempt: event.attempt,
         error: event.error,
-      });
-    case "commit":
-      return Effect.logDebug("commit", {
-        node: nodeId,
-        placed: event.placed.length,
-        rejected: event.rejected.length,
       });
     default:
       unreachable("logCustom: unknown node event type");

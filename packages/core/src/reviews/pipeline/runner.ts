@@ -27,11 +27,11 @@ import type { TraceEvent } from "#/reviews/trace/types.ts";
 import type { CompiledPass, ReviewRun, RunResult } from "#/reviews/types.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
-import type { ReviewNodeEvent } from "./events.ts";
 import { tolerate } from "./observer/tolerate.ts";
 import type { ReviewObserver } from "./observer/types.ts";
 import { ReviewPacing } from "./pacing.ts";
 import { type ReviewServices, reviewSteps } from "./steps.ts";
+import type { CallEvent } from "./steps/call.ts";
 
 /** Another driver holds a live lease on the run. */
 export class ReviewLeaseTakenError extends Schema.TaggedError<ReviewLeaseTakenError>()(
@@ -114,7 +114,7 @@ const execute = Effect.fn("execute")(function* (
   // Events are numbered and logged as they happen. A writer fiber stores them from a queue, so a
   // step does not wait for the database.
   const queue = yield* Queue.unbounded<TraceEvent, Cause.Done>();
-  const record = Effect.fn("record")(function* (event: FlowEvent<ReviewNodeEvent>) {
+  const record = Effect.fn("record")(function* (event: FlowEvent<CallEvent>) {
     const at = yield* Clock.currentTimeMillis;
     const entry: TraceEvent = { seq: seq++, at, ...event };
     yield* Queue.offer(queue, entry);
@@ -133,7 +133,7 @@ const execute = Effect.fn("execute")(function* (
   const fiber = yield* Effect.forkChild(heartbeatLoop(runs, wsId, run.id, owner, heartbeatMs));
   const writerFiber = yield* Effect.forkChild(writer);
 
-  const flow = new FlowRunner<ReviewNodeEvent, ReviewServices>({
+  const flow = new FlowRunner<CallEvent, ReviewServices>({
     steps: reviewSteps,
     onEvent: record,
   });

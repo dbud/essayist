@@ -1,4 +1,5 @@
 import {
+  type CompiledPass,
   NOTHING_TO_RUN,
   Files,
   ReviewRuns,
@@ -21,8 +22,8 @@ beforeEach(async () => {
   await applyD1Migrations(env.DB, TEST_MIGRATIONS);
 });
 
-/** A workspace with a file, and a running review with nothing to run. */
-const startRun = (path: string) =>
+/** A workspace with a file, and a running review of `compiled`, with nothing to run by default. */
+const startRun = (path: string, compiled: CompiledPass = NOTHING_TO_RUN) =>
   runtime(makeEnv(env)).runPromise(
     Effect.gen(function* () {
       const workspaces = yield* Workspaces;
@@ -38,7 +39,7 @@ const startRun = (path: string) =>
               fileId: file.id,
               versionId: version.id,
               reviewPassId: "none",
-              compiled: NOTHING_TO_RUN,
+              compiled,
             }),
           ),
         );
@@ -167,7 +168,11 @@ test("a stream that fails to attach ends without a frame", async () => {
 });
 
 test("a stream sends a snapshot of the stored trace and none of its text", async () => {
-  const { wsId, run } = await startRun("progress-smoke.md");
+  const commit = "mechanics.commit";
+  const { wsId, run } = await startRun("progress-smoke.md", {
+    graph: { nodes: [{ id: commit, kind: "marks.commit", dependsOn: [], config: {} }] },
+    plan: new Map([["mechanics", ["mechanics.call", commit, "mechanics"]]]),
+  });
   await inWorkspace(
     wsId,
     Effect.gen(function* () {
@@ -176,29 +181,42 @@ test("a stream sends a snapshot of the stored trace and none of its text", async
         seq: 1,
         at: 1,
         type: "custom",
-        nodeId: "mechanics.apply",
-        event: {
-          type: "commit",
-          placed: [
-            { selectedText: "a", comment: "c", label: "grammar", line: 1 },
-            { selectedText: "b", comment: "c", label: "grammar", line: 1 },
-          ],
-          rejected: [
-            {
-              selectedText: "x",
-              comment: "c",
-              label: "grammar",
-              reason: "selected text not found",
-            },
-          ],
-        },
+        nodeId: "mechanics.call",
+        event: { type: "reasoning", text: "thinking out loud" },
       });
       yield* traces.append(run.id, {
         seq: 2,
         at: 2,
-        type: "custom",
-        nodeId: "mechanics.propose",
-        event: { type: "reasoning", text: "thinking out loud" },
+        type: "node_end",
+        nodeId: commit,
+        run: {
+          nodeId: commit,
+          status: "completed",
+          startedAt: 1,
+          completedAt: 2,
+          artifacts: [
+            {
+              type: "marks",
+              data: [
+                { selectedText: "a", comment: "c", label: "grammar", line: 1 },
+                { selectedText: "b", comment: "c", label: "grammar", line: 1 },
+              ],
+              producedBy: commit,
+            },
+            {
+              type: "marks.rejected",
+              data: [
+                {
+                  selectedText: "x",
+                  comment: "c",
+                  label: "grammar",
+                  reason: "selected text not found",
+                },
+              ],
+              producedBy: commit,
+            },
+          ],
+        },
       });
     }),
   );
@@ -207,9 +225,8 @@ test("a stream sends a snapshot of the stored trace and none of its text", async
   const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
   const frames = await readFrames(reader, 1);
   expect(frames).not.toContain("thinking out loud");
-  // a run with nothing to run has no units; placed marks still count
   expect(frames).toContain("event: progress");
-  expect(frames).toContain('"units":[]');
+  expect(frames).toContain('"units":[{"id":"mechanics","state":"running"}]');
   expect(frames).toContain('"marksPlaced":2');
   await reader.cancel();
 });

@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Result, Schema } from "effect";
 
 import { asMessage } from "#/errors.ts";
 
@@ -28,26 +28,28 @@ export interface Inputs {
   readonly all: readonly Artifact[];
   /** Inputs output by the dependency `nodeId`. */
   from(nodeId: string): readonly Artifact[];
-  of<D>(artifactType: ArtifactType<D>): Effect.Effect<D[], InputError>;
+  of<D>(artifactType: ArtifactType<D>): Result.Result<D[], InputError>;
   /** Fails on none or several. */
-  one<D>(artifactType: ArtifactType<D>): Effect.Effect<D, InputError | InputCountError>;
+  one<D>(artifactType: ArtifactType<D>): Result.Result<D, InputError | InputCountError>;
 }
 
 export function inputsOf(artifacts: readonly Artifact[]): Inputs {
   const from = (nodeId: string) => artifacts.filter((artifact) => artifact.producedBy === nodeId);
   const of = <D>({ type, schema }: ArtifactType<D>) =>
-    Effect.forEach(
-      artifacts.filter((artifact) => artifact.type === type),
-      ({ data, producedBy }) =>
-        Schema.decodeUnknownEffect(schema)(data).pipe(
-          Effect.mapError((cause) => new InputError({ type, producedBy, cause })),
+    Result.all(
+      artifacts
+        .filter((artifact) => artifact.type === type)
+        .map(({ data, producedBy }) =>
+          Schema.decodeUnknownResult(schema)(data).pipe(
+            Result.mapError((cause) => new InputError({ type, producedBy, cause })),
+          ),
         ),
     );
   const one = <D>(artifactType: ArtifactType<D>) =>
-    Effect.flatMap(of(artifactType), (data) =>
+    Result.flatMap(of(artifactType), (data) =>
       data.length === 1
-        ? Effect.succeed(data[0])
-        : Effect.fail(new InputCountError({ type: artifactType.type, count: data.length })),
+        ? Result.succeed(data[0])
+        : Result.fail(new InputCountError({ type: artifactType.type, count: data.length })),
     );
   return { all: artifacts, from, of, one };
 }

@@ -2,13 +2,13 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { FlowEvent } from "#/flow/runner.ts";
-import type { ReviewNodeEvent } from "#/reviews/pipeline/events.ts";
+import type { CallEvent } from "#/reviews/pipeline/steps/call.ts";
 
 import { foldCompleted } from "./fold.ts";
 import type { TraceEvent } from "./types.ts";
 
 /** Stamps a bare flow event as a trace event. */
-function event(seq: number, flow: FlowEvent<ReviewNodeEvent>): TraceEvent {
+function event(seq: number, flow: FlowEvent<CallEvent>): TraceEvent {
   return { seq, at: seq, ...flow };
 }
 

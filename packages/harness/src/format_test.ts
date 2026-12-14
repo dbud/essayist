@@ -24,18 +24,22 @@ test("formatReview -- shows what each step wrote and where each mark is", () => 
           id: "argument",
           state: "completed",
           invalidReplies: [{ type: "repair", raw: "Sure!", error: "not JSON" }],
-          outputs: [],
+          outputs: [
+            {
+              type: "marks",
+              data: [
+                { ...mark, line: 3 },
+                { ...mark, line: 8 },
+              ],
+              producedBy: "argument",
+            },
+          ],
           commits: [
             {
-              type: "commit",
               placed: [{ ...mark, line: 3 }],
               rejected: [{ ...mark, line: 9, reason: "selected text not found" }],
             },
-            {
-              type: "commit",
-              placed: [{ ...mark, line: 8 }],
-              rejected: [],
-            },
+            { placed: [{ ...mark, line: 8 }], rejected: [] },
           ],
         },
         {

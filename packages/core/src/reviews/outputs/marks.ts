@@ -1,7 +1,8 @@
 import { Array as Arr, Effect, Option, Result, Schema } from "effect";
 
 import { Files } from "#/files/service.ts";
-import { artifactType } from "#/flow/artifact.ts";
+import { type Artifact, artifactType } from "#/flow/artifact.ts";
+import { type InputCountError, type InputError, inputsOf } from "#/flow/inputs.ts";
 import { skip, step } from "#/flow/step.ts";
 import { anchorText } from "#/marks/anchor.ts";
 import { Marks } from "#/marks/service.ts";
@@ -69,12 +70,25 @@ export const markArtifacts = {
   rejected: artifactType("marks.rejected", Schema.Array(RejectedMark)),
 };
 
-export const CommitEvent = Schema.Struct({
-  type: Schema.Literal("commit"),
-  placed: Schema.Array(PlacedMark),
-  rejected: Schema.Array(RejectedMark),
-});
-export type CommitEvent = typeof CommitEvent.Type;
+/** Kind of the node that places the marks of a reply. */
+export const MARKS_COMMIT = "marks.commit";
+
+/** The marks a commit node placed and rejected. */
+export interface MarksCommit {
+  readonly placed: readonly PlacedMark[];
+  readonly rejected: readonly RejectedMark[];
+}
+
+/** What a commit node that completed wrote, from its artifacts. */
+export function marksCommit(
+  artifacts: readonly Artifact[],
+): Result.Result<MarksCommit, InputError | InputCountError> {
+  const written = inputsOf(artifacts);
+  return Result.all({
+    placed: written.one(markArtifacts.placed),
+    rejected: written.one(markArtifacts.rejected),
+  });
+}
 
 /** Lines on each side of `line` in the context of a rejected mark. */
 const CONTEXT_LINES = 5;
@@ -123,16 +137,15 @@ function textNotFound(proposal: MarkProposal, content: string): RejectedMark {
 
 /** Places the proposed marks of its input and writes the placed and the rejected ones, even when
  * there are none. Skips when the node before it proposed nothing. */
-export const marksCommitStep = step<CommitEvent>()({
+export const marksCommitStep = step()({
   config: MarksFields,
-  run: Effect.fn("marksCommitStep")(function* ({ labels }, { inputs, artifact, emit }) {
-    const proposed = yield* inputs.of(markArtifacts.proposed);
+  run: Effect.fn("marksCommitStep")(function* ({ labels }, { inputs, artifact }) {
+    const proposed = yield* Effect.fromResult(inputs.of(markArtifacts.proposed));
     if (proposed.length === 0) return skip("nothing proposed");
     const { placed, rejected } = yield* placeMarks(
       proposed.flatMap(({ marks }) => marks),
       labels,
     );
-    yield* emit({ type: "commit", placed, rejected });
     return [
       yield* artifact(markArtifacts.placed, placed),
       yield* artifact(markArtifacts.rejected, rejected),
