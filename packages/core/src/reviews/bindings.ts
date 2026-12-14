@@ -1,7 +1,7 @@
 import { Option, Result, Schema } from "effect";
 
 import type { Artifact } from "#/flow/artifact.ts";
-import type { Inputs } from "#/flow/inputs.ts";
+import type { Inputs } from "#/flow/artifacts.ts";
 
 /** Binding of a name in a template. */
 export const Binding = Schema.Union([

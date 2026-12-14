@@ -1,7 +1,7 @@
 import type { Effect, Schema } from "effect";
 
 import type { Artifact, ArtifactError, ArtifactType } from "./artifact.ts";
-import type { Inputs } from "./inputs.ts";
+import type { Inputs } from "./artifacts.ts";
 
 export interface StepContext<E> {
   readonly inputs: Inputs;

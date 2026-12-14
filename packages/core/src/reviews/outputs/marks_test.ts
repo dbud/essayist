@@ -5,7 +5,7 @@ import { Effect, Exit, Result, Schema } from "effect";
 import { Files } from "#/files/service.ts";
 import { FileMissingError } from "#/files/types.ts";
 import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
-import { inputsOf } from "#/flow/inputs.ts";
+import { inputsOf } from "#/flow/artifacts.ts";
 import { isSkipped, skip } from "#/flow/step.ts";
 import { Marks } from "#/marks/service.ts";
 import { constant } from "#/reviews/bindings.ts";

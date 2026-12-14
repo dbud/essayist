@@ -14,7 +14,7 @@ import {
 
 import { asMessage } from "#/errors.ts";
 import type { Artifact } from "#/flow/artifact.ts";
-import { inputsOf } from "#/flow/inputs.ts";
+import { inputsOf } from "#/flow/artifacts.ts";
 import { type FlowEvent, FlowRunner } from "#/flow/runner.ts";
 import { Ids } from "#/idsRef.ts";
 import { dataOf } from "#/reviews/bindings.ts";

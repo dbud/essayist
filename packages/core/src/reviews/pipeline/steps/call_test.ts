@@ -3,7 +3,7 @@ import { Cause, Effect, Exit, Layer, Result, Schema } from "effect";
 import { test } from "vitest";
 
 import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
-import { inputsOf } from "#/flow/inputs.ts";
+import { inputsOf } from "#/flow/artifacts.ts";
 import { skip } from "#/flow/step.ts";
 import type { Prompt } from "#/model/provider.ts";
 import { ModelClient } from "#/model/service.ts";

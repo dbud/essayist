@@ -4,8 +4,8 @@ import { Clock, Effect, Exit, Queue, Result, Schema } from "effect";
 import { asMessage, describeCause } from "#/errors.ts";
 
 import { Artifact, encodeArtifact } from "./artifact.ts";
+import { inputsOf } from "./artifacts.ts";
 import { type FlowGraph, FlowGraphError, type FlowNode } from "./graph.ts";
-import { inputsOf } from "./inputs.ts";
 import { isSkipped, type Skipped, type Step, type StepContext } from "./step.ts";
 
 const FinishedRunFields = {

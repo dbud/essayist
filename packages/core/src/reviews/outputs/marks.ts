@@ -2,7 +2,7 @@ import { Array as Arr, Effect, Option, Result, Schema } from "effect";
 
 import { Files } from "#/files/service.ts";
 import { type Artifact, artifactType } from "#/flow/artifact.ts";
-import { type InputCountError, type InputError, inputsOf } from "#/flow/inputs.ts";
+import { type InputCountError, type InputError, inputsOf } from "#/flow/artifacts.ts";
 import { anchorText } from "#/marks/anchor.ts";
 import { Marks } from "#/marks/service.ts";
 import type { Mark } from "#/marks/types.ts";
