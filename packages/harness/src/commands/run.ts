@@ -18,7 +18,9 @@ export const run = Command.make(
       Argument.withDescription("File name of the essay in `essays/`, without `.md`."),
     ),
     model: Flag.String("model").pipe(
-      Flag.withDescription("Claude model for every step, or `stub`."),
+      Flag.withDescription(
+        "Claude model for every step, `pass` for the models the pass sets, or `stub`.",
+      ),
       Flag.withDefault("stub"),
     ),
     reviews: Flag.String("review").pipe(

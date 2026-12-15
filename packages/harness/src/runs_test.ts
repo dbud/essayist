@@ -246,4 +246,22 @@ layer(layerTestRoot, { buildPerTest: true })((it) => {
       expect(requests[0].prompt).toContain("Every draft begins as an excuse.");
     }),
   );
+
+  it.effect("a review with the model `pass` asks each step the model the pass sets", () =>
+    Effect.gen(function* () {
+      const requests: ModelRequest[] = [];
+      const complete = (request: ModelRequest) =>
+        Effect.sync(() => {
+          requests.push(request);
+          return { model: "claude-opus-5-5", text: '{"summary":"Solid draft."}' };
+        });
+
+      yield* runEssay({ experiment: "mixed", pass: "mixed", essay: "drafts", model: "pass" }).pipe(
+        Effect.provide(layerHarness(yield* TestRoot)),
+        Effect.provideService(ModelProvider, { complete }),
+      );
+
+      expect(requests.map(({ models }) => models)).toEqual([["sonnet"], ["opus"]]);
+    }),
+  );
 });

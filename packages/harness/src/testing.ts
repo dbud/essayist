@@ -40,11 +40,26 @@ steps:
     output: summary
 `;
 
+const MIXED_PASS = `
+name: Mixed
+models: [sonnet]
+result: summarize
+steps:
+  read:
+    prompt: "Read it. {{essay}}"
+    output: summary
+  summarize:
+    models: [opus]
+    prompt: "Summarize. {{read}}"
+    output: summary
+`;
+
 const FILES = {
   "passes/first.yaml": PASS,
   "passes/second.yaml": PASS,
   "passes/marks.yaml": MARKS_PASS,
   "passes/judge.yaml": JUDGE_PASS,
+  "passes/mixed.yaml": MIXED_PASS,
   "essays/drafts.md": "Every draft begins as an excuse.",
   "rubric.md": "Quote the essay.",
 };

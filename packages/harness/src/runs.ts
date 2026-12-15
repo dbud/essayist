@@ -21,6 +21,9 @@ export const ReviewRef = Schema.Struct({
 });
 export type ReviewRef = typeof ReviewRef.Type;
 
+/** The model name that keeps the models the pass sets for each step. */
+export const PASS_MODELS = "pass";
+
 export const RunTarget = Schema.Struct({
   experiment: Schema.NonEmptyString.annotate({
     description: "Name of a group of runs to compare. A new name starts a new experiment.",
@@ -33,8 +36,8 @@ export const RunTarget = Schema.Struct({
   }),
   model: Schema.NonEmptyString.annotate({
     description:
-      "Claude model for every step: `sonnet`, `opus`, `haiku` or a full name. `stub` places " +
-      "made-up marks without asking a model.",
+      "Claude model for every step: `sonnet`, `opus`, `haiku` or a full name. `pass` keeps the " +
+      "models the pass sets for each step. `stub` places made-up marks without asking a model.",
   }),
   reviews: Schema.optionalKey(
     Schema.Array(ReviewRef).annotate({
@@ -61,7 +64,8 @@ export type RunTarget = typeof RunTarget.Type;
  */
 export const startEssayRun = Effect.fn("startEssayRun")(function* (target: RunTarget) {
   const folder = yield* Folder;
-  const pass = withModel(yield* folder.readPass(target.pass), target.model);
+  const checked = yield* folder.readPass(target.pass);
+  const pass = target.model === PASS_MODELS ? checked : withModel(checked, target.model);
   const essay = yield* folder.readEssay(target.essay);
   const attachments = yield* Effect.forEach(target.attachments ?? [], (path) =>
     Effect.map(folder.readFile(path), (content) => ({ path, content })),
