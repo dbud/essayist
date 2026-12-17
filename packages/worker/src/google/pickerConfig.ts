@@ -74,6 +74,6 @@ export const pickerConfig = (
     return {
       accessToken: accessToken.value,
       developerKey: config.apiKey,
-      ...(config.appId !== undefined && { appId: config.appId }),
+      appId: config.appId,
     };
   });

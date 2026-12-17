@@ -50,9 +50,9 @@ export function CategoryForm({ entity, open }: { entity?: CategoryData; open: Si
     if (!label.trim()) return setError("Label is required.");
     const data: CategoryInput = {
       label: label.trim(),
-      ...(severity.trim() ? { severity: severity.trim() } : {}),
-      ...(colorEnabled ? { color: canonical } : {}),
-      ...(description.trim() ? { description: description.trim() } : {}),
+      severity: severity.trim() || undefined,
+      color: colorEnabled ? canonical : undefined,
+      description: description.trim() || undefined,
     };
     const ok = entity
       ? await admin.updateCategory(entity.id, data)
