@@ -3,7 +3,7 @@ import { Effect, Result, Schema } from "effect";
 import { artifactType } from "#/flow/artifact.ts";
 import { skip, step } from "#/flow/step.ts";
 import { fromJsonSchema } from "#/json_schema.ts";
-import type { Prompt } from "#/model/provider.ts";
+import { Effort, type ModelRequest, type Prompt } from "#/model/provider.ts";
 import { ModelCallRecord, ModelClient } from "#/model/service.ts";
 import { Bindings, type Lookup, resolveBindings } from "#/reviews/pass/bindings.ts";
 import { joinBlocks } from "#/text/markdown.ts";
@@ -29,6 +29,7 @@ export const CallConfig = Schema.Struct({
   /** Unrendered templates, a block each. */
   prompt: Schema.Array(Schema.String),
   models: Schema.NonEmptyArray(Schema.NonEmptyString),
+  effort: Schema.optionalKey(Effort),
   /** Artifact type of the output. */
   writes: Schema.String,
   /** JSON Schema of the output. */
@@ -40,8 +41,7 @@ export type CallConfig = typeof CallConfig.Type;
 
 export interface CallStructuredOptions<T extends Schema.Codec<unknown, Schema.Json>> {
   onEvent: (event: CallEvent) => Effect.Effect<void>;
-  input: Prompt;
-  models: readonly string[];
+  request: ModelRequest;
   schema: T;
 }
 
@@ -50,7 +50,7 @@ export const callStructured = Effect.fn("callStructured")(function* <
   T extends Schema.Codec<unknown, Schema.Json>,
 >(options: CallStructuredOptions<T>) {
   const client = yield* ModelClient;
-  return yield* client.callModelStructured(options.input, options.schema, options.models, {
+  return yield* client.callModelStructured(options.request, options.schema, {
     onPrompt: (prompt) => options.onEvent({ type: "prompt", ...prompt }),
     onModelCall: (call) => options.onEvent({ type: "model_call", call }),
     onReasoning: (text) => options.onEvent({ type: "reasoning", text }),
@@ -80,8 +80,11 @@ export const callStep = step<CallEvent>()({
     const input = yield* Effect.fromResult(renderPrompt(config, lookup.success));
     const output = yield* callStructured({
       onEvent: emit,
-      input,
-      models: config.models,
+      request: {
+        ...input,
+        models: config.models,
+        ...(config.effort !== undefined ? { effort: config.effort } : {}),
+      },
       schema,
     });
     return [yield* artifact(artifactType(config.writes, schema), output)];

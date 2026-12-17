@@ -7,7 +7,7 @@ import { asMessage } from "#/errors.ts";
 import { joinBlocks } from "#/text/markdown.ts";
 
 import { generateInstructions, stripMarkdownFences } from "./instructions.ts";
-import { ModelCallUsage, ModelProvider, type Prompt } from "./provider.ts";
+import { ModelCallUsage, ModelProvider, type ModelRequest, type Prompt } from "./provider.ts";
 
 /** A model call that got a reply, for the trace. */
 export const ModelCallRecord = Schema.Struct({
@@ -71,9 +71,8 @@ export interface Interface {
    * errors of the provider are retried before failing with {@linkcode ModelCallError}.
    */
   callModelStructured<T extends Schema.ConstraintDecoder<unknown>>(
-    input: Prompt,
+    request: ModelRequest,
     schema: T,
-    models: readonly string[],
     options?: StructuredCallOptions,
   ): Effect.Effect<T["Type"], StructuredParseError | ModelCallError>;
 }
@@ -94,15 +93,19 @@ export const ROUND_RETRY_DELAY_MS = 1_000;
 function buildImpl(provider: typeof ModelProvider.Service) {
   const callModelStructured = Effect.fn("ModelClient.callModelStructured")(function* <
     T extends Schema.ConstraintDecoder<unknown>,
-  >(input: Prompt, schema: T, models: readonly string[], options?: StructuredCallOptions) {
+  >(request: ModelRequest, schema: T, options?: StructuredCallOptions) {
+    const { models, effort } = request;
     const formatted: Prompt = {
-      system: input.system,
-      prompt: `${input.prompt}\n\n${generateInstructions(schema)}`,
+      system: request.system,
+      prompt: `${request.prompt}\n\n${generateInstructions(schema)}`,
     };
 
-    const post = Effect.fn("post")(function* (request: Prompt) {
+    const post = Effect.fn("post")(function* (message: Prompt) {
       const startedAt = yield* Clock.currentTimeMillis;
-      const { text, reasoning, model, usage } = yield* provider.complete({ models, ...request });
+      const { text, reasoning, model, usage } = yield* provider.complete({
+        ...request,
+        ...message,
+      });
       const durationMs = (yield* Clock.currentTimeMillis) - startedAt;
       const call: ModelCallRecord = {
         model,
@@ -113,15 +116,12 @@ function buildImpl(provider: typeof ModelProvider.Service) {
     });
 
     /** Posts a prompt. Retryable errors are retried, waiting longer after each attempt. */
-    const attempted = Effect.fn("attempted")(function* (request: Prompt) {
+    const attempted = Effect.fn("attempted")(function* (message: Prompt) {
       for (let attempt = 1; ; attempt++) {
-        yield* Effect.logInfo("structured call dispatched", {
-          attempt,
-          models,
-        });
-        const outcome = yield* Effect.result(post(request));
+        yield* Effect.logInfo("structured call dispatched", { attempt, models, effort });
+        const outcome = yield* Effect.result(post(message));
         if (Result.isSuccess(outcome)) {
-          yield* Effect.logInfo("structured call settled", { models });
+          yield* Effect.logInfo("structured call settled", { models, effort });
           return outcome.success;
         }
         if (!outcome.failure.retryable || attempt >= MAX_ROUND_ATTEMPTS) {
@@ -140,9 +140,9 @@ function buildImpl(provider: typeof ModelProvider.Service) {
     });
 
     /** Sends a prompt and parses the reply, reporting each event. */
-    const ask = Effect.fn("ask")(function* (request: Prompt) {
-      if (options?.onPrompt) yield* options.onPrompt(request);
-      const { text, reasoning, call } = yield* attempted(request);
+    const ask = Effect.fn("ask")(function* (message: Prompt) {
+      if (options?.onPrompt) yield* options.onPrompt(message);
+      const { text, reasoning, call } = yield* attempted(message);
       if (options?.onModelCall) yield* options.onModelCall(call);
       if (reasoning !== undefined && options?.onReasoning) {
         yield* options.onReasoning(reasoning);

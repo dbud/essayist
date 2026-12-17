@@ -32,8 +32,12 @@ const layerModelClient = Layer.effect(
     const client = yield* ModelClient;
     const stub = createStubModelClient();
     return ModelClient.of({
-      callModelStructured: (input, schema, models, options) =>
-        (models[0] === "stub" ? stub : client).callModelStructured(input, schema, models, options),
+      callModelStructured: (request, schema, options) =>
+        (request.models[0] === "stub" ? stub : client).callModelStructured(
+          request,
+          schema,
+          options,
+        ),
     });
   }),
 ).pipe(Layer.provide(ModelClient.layer), Layer.provide(layerStoredAnswers));

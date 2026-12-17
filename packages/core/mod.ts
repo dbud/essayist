@@ -47,6 +47,7 @@ export {
 export { type ModelCallRecord, ModelClient, StructuredParseError } from "#/model/service.ts";
 export { layerOpenRouter } from "#/model/openrouter.ts";
 export {
+  Effort,
   ModelCallUsage,
   ModelProvider,
   ModelProviderError,

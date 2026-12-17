@@ -240,3 +240,25 @@ steps:
     [["m/d"], ["m/d"]],
   );
 });
+
+const EFFORT_PASS = `
+name: Review
+models: [m/a]
+effort: low
+result: summary
+steps:
+  analyze:
+    prompt: "Read it. {{essay}}"
+    output: text
+    effort: high
+  summary:
+    prompt: "Summarize {{analyze}}"
+    output: summary
+`;
+
+test("compilePass -- a step's effort takes the place of the effort of the pass", () => {
+  const efforts = compilePass(check(EFFORT_PASS))
+    .graph.nodes.filter(({ kind }) => kind === "call")
+    .map(({ config }) => (config as { effort?: string }).effort);
+  assertEquals(efforts, ["high", "low"]);
+});

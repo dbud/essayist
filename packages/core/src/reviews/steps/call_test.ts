@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { artifactsOf } from "#/flow/artifacts.ts";
 import { skip } from "#/flow/step.ts";
-import type { Prompt } from "#/model/provider.ts";
+import type { ModelRequest } from "#/model/provider.ts";
 import { ModelClient } from "#/model/service.ts";
 import { constant, local, upstream } from "#/reviews/pass/bindings.ts";
 
@@ -35,12 +35,12 @@ const INPUTS: readonly Artifact[] = [
 ];
 
 const runCall = (config: CallConfig, inputs: readonly Artifact[]) => {
-  const prompts: Prompt[] = [];
+  const requests: ModelRequest[] = [];
   const client = Layer.succeed(
     ModelClient,
     ModelClient.of({
-      callModelStructured: (input, schema) => {
-        prompts.push(input);
+      callModelStructured: (request, schema) => {
+        requests.push(request);
         return Effect.orDie(Schema.decodeUnknownEffect(schema)({ text: "Done." }));
       },
     }),
@@ -54,19 +54,20 @@ const runCall = (config: CallConfig, inputs: readonly Artifact[]) => {
       })
       .pipe(Effect.provide(client)),
   );
-  return { exit, prompts };
+  return { exit, requests };
 };
 
 test("callStep -- renders the blocks from constants and inputs and writes the output", () => {
-  const { exit, prompts } = runCall(CONFIG, INPUTS);
+  const { exit, requests } = runCall(CONFIG, INPUTS);
 
   assert(Exit.isSuccess(exit));
   assertEquals(exit.value, [
     { type: "summary", data: { text: "Done." }, producedBy: "synthesize" },
   ]);
-  assertEquals(prompts, [
+  assertEquals(requests, [
     {
       system: "You are an editor.",
+      models: ["m/a"],
       prompt: [
         "Labels:\n- grammar: Grammar",
         "Thesis: Cities need trees.",
@@ -76,8 +77,17 @@ test("callStep -- renders the blocks from constants and inputs and writes the ou
   ]);
 });
 
+test("callStep -- asks with the effort of the config", () => {
+  const { requests } = runCall({ ...CONFIG, effort: "low" }, INPUTS);
+
+  assertEquals(
+    requests.map(({ effort }) => effort),
+    ["low"],
+  );
+});
+
 test("callStep -- fails with every reference it can't fill", () => {
-  const { exit, prompts } = runCall(
+  const { exit, requests } = runCall(
     { ...CONFIG, system: "", prompt: ["{{analyze.claims}}", "{{structure}}"] },
     INPUTS,
   );
@@ -89,7 +99,7 @@ test("callStep -- fails with every reference it can't fill", () => {
     error.success.errors.map((templateError) => templateError.message),
     ['{{analyze.claims}}: no field "claims"', '{{structure}}: nothing named "structure"'],
   );
-  assertEquals(prompts, []);
+  assertEquals(requests, []);
 });
 
 const REPAIR: CallConfig = {
@@ -101,13 +111,13 @@ const REPAIR: CallConfig = {
 };
 
 test("callStep -- fills a local from the inputs of its artifact type", () => {
-  const { exit, prompts } = runCall(REPAIR, [
+  const { exit, requests } = runCall(REPAIR, [
     ...INPUTS,
     { type: "marks.rejected", data: [{ comment: "c" }], producedBy: "mechanics.commit" },
   ]);
 
   assert(Exit.isSuccess(exit));
-  assertEquals(prompts, [{ system: "", prompt: "Repair these:\n- comment: c" }]);
+  assertEquals(requests, [{ system: "", prompt: "Repair these:\n- comment: c", models: ["m/a"] }]);
 });
 
 test("callStep -- skips without calling the model when a local has no items", () => {
@@ -117,18 +127,18 @@ test("callStep -- skips without calling the model when a local has no items", ()
     { type: "marks.rejected", data: [], producedBy: "mechanics.commit" },
   ]);
 
-  for (const { exit, prompts } of [missing, empty]) {
+  for (const { exit, requests } of [missing, empty]) {
     assert(Exit.isSuccess(exit));
     assertEquals(exit.value, skip("nothing for rejected"));
-    assertEquals(prompts, []);
+    assertEquals(requests, []);
   }
 });
 
 test("callStep -- renders an upstream list without items as an empty list", () => {
-  const { exit, prompts } = runCall({ ...CONFIG, system: "", prompt: ["Marks: {{mechanics}}"] }, [
+  const { exit, requests } = runCall({ ...CONFIG, system: "", prompt: ["Marks: {{mechanics}}"] }, [
     { type: "marks", data: [], producedBy: "mechanics" },
   ]);
 
   assert(Exit.isSuccess(exit));
-  assertEquals(prompts, [{ system: "", prompt: "Marks: []" }]);
+  assertEquals(requests, [{ system: "", prompt: "Marks: []", models: ["m/a"] }]);
 });

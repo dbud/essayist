@@ -147,9 +147,11 @@ function callConfigBase(
   { step, output }: CheckedStep,
   document: PassDocument,
 ): Omit<CallConfig, "prompt" | "writes" | "bindings"> {
+  const effort = step.effort ?? document.effort;
   return {
     system: step.system ?? document.system ?? "",
     models: step.models ?? document.models,
+    ...(effort !== undefined ? { effort } : {}),
     schema: output.jsonSchema,
   };
 }

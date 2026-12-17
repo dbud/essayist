@@ -65,6 +65,26 @@ it.effect("layerOpenRouter -- sends the models and the prompt, and reads the rep
   }),
 );
 
+it.effect("layerOpenRouter -- sends the effort as the effort of the reasoning", () =>
+  Effect.gen(function* () {
+    const bodies: unknown[] = [];
+    yield* complete(
+      async (input, init) => {
+        bodies.push(await new Request(input, init).json());
+        return chatResult({ content: "Done." });
+      },
+      { ...REQUEST, effort: "low" },
+    );
+    expect(bodies).toEqual([
+      {
+        models: REQUEST.models,
+        messages: [{ role: "user", content: REQUEST.prompt }],
+        reasoning: { effort: "low" },
+      },
+    ]);
+  }),
+);
+
 it.effect("layerOpenRouter -- joins the text parts of a reply", () =>
   Effect.gen(function* () {
     const content = [

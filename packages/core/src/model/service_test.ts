@@ -25,9 +25,8 @@ function structured<T extends Schema.ConstraintDecoder<unknown>>(
   return Effect.gen(function* () {
     const client = yield* ModelClient;
     return yield* client.callModelStructured(
-      { system: "", prompt: "ping" },
+      { system: "", prompt: "ping", models: ["m/a"] },
       schema,
-      ["m/a"],
       options,
     );
   });
@@ -117,14 +116,34 @@ it.effect("ModelClient.callModelStructured -- sends the system part with both re
     });
     const call = ModelClient.use((client) =>
       client.callModelStructured(
-        { system: "You are an editor.", prompt: "ping" },
+        { system: "You are an editor.", prompt: "ping", models: ["m/a"] },
         Schema.Struct({ ok: Schema.Boolean }),
-        ["m/a"],
       ),
     );
 
     yield* Effect.provide(call, Layer.provide(ModelClient.layer, provider));
     assertEquals(systems, ["You are an editor.", "You are an editor."]);
+  }),
+);
+
+it.effect("ModelClient.callModelStructured -- sends the effort to the provider", () =>
+  Effect.gen(function* () {
+    const efforts: (string | undefined)[] = [];
+    const provider = Layer.succeed(ModelProvider, {
+      complete: ({ effort }) => {
+        efforts.push(effort);
+        return Effect.succeed({ model: "m/a", text: '{"ok":true}' });
+      },
+    });
+    const call = ModelClient.use((client) =>
+      client.callModelStructured(
+        { system: "", prompt: "ping", models: ["m/a"], effort: "low" },
+        Schema.Struct({ ok: Schema.Boolean }),
+      ),
+    );
+
+    yield* Effect.provide(call, Layer.provide(ModelClient.layer, provider));
+    assertEquals(efforts, ["low"]);
   }),
 );
 

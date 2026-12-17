@@ -16,9 +16,13 @@ export interface Prompt {
   readonly prompt: string;
 }
 
+export const Effort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
+export type Effort = typeof Effort.Type;
+
 export interface ModelRequest extends Prompt {
   /** In order of preference. */
   readonly models: readonly string[];
+  readonly effort?: Effort;
 }
 
 export interface ModelReply {

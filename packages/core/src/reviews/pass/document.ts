@@ -2,6 +2,7 @@ import { Exit, Result, Schema, SchemaTransformation } from "effect";
 import { parseDocument } from "yaml";
 
 import { describeCause } from "#/errors.ts";
+import { Effort } from "#/model/provider.ts";
 
 const Models = Schema.NonEmptyArray(Schema.NonEmptyString);
 
@@ -23,6 +24,7 @@ export const StepFields = Schema.Struct({
   prompt: Prompt,
   output: Schema.NonEmptyString,
   models: Schema.optionalKey(Models),
+  effort: Schema.optionalKey(Effort),
   system: Schema.optionalKey(Schema.String),
   /** Repair rounds for rejected items; one round by default. */
   repair: Schema.optionalKey(
@@ -47,6 +49,7 @@ export function extraFields(step: PassStep): Schema.JsonObject {
 export const PassDocument = Schema.Struct({
   name: Schema.NonEmptyString,
   models: Models,
+  effort: Schema.optionalKey(Effort),
   system: Schema.optionalKey(Schema.String),
   /** Id of the step with the run result. */
   result: Schema.NonEmptyString,
