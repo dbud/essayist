@@ -108,6 +108,28 @@ core adds the `dom` lib for portable web APIs and excludes the two dormant wasm 
 - Inside an Effect, print with `Console`. Formatting helpers return strings, so plain code can print
   them too.
 
+### Optional fields
+
+`exactOptionalPropertyTypes` is off, so TypeScript reads `effort?: Effort` as absent or `undefined`.
+The rest follows from that:
+
+- Build objects with optional fields directly, as in `effort: step.effort ?? document.effort`,
+  not with conditional spreads. A `null` from an outside API becomes `undefined` at the edge (`??
+  undefined`).
+- In schemas, an optional field is `Schema.optional`: absent or `undefined`. Encoding keeps a key
+  with `undefined`, and JSON and YAML drop it.
+- `Schema.optionalKey` (absent, never `undefined`) is for the places where an `undefined` does harm:
+  - schemas that become JSON Schema, such as model outputs and the input of MCP tools, since
+    `optional` shows there as `null`
+  - values inside `Schema.Json`, such as the configs of graph nodes, which reject `undefined`
+  - the shapes of outside formats, such as the output of Claude Code
+
+  Where such a value is built from an optional input, a conditional spread is still needed, with a
+  comment saying why.
+
+- Tests compare objects with optional fields using `expect(…).toEqual`, which treats a key with
+  `undefined` as absent. `assertEquals` doesn't.
+
 ### Reads
 
 Methods and functions for reading stored data use a single vocabulary:
