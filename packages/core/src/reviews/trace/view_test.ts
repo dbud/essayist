@@ -132,7 +132,7 @@ function modelCall(
       call: {
         model: "openai/gpt-5.2",
         durationMs: 100,
-        ...(usage ? { usage } : {}),
+        usage,
       },
     },
   };

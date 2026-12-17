@@ -14,7 +14,7 @@ export const ModelCallRecord = Schema.Struct({
   /** The model that answered. */
   model: Schema.String,
   durationMs: Schema.Number,
-  usage: Schema.optionalKey(ModelCallUsage),
+  usage: Schema.optional(ModelCallUsage),
 });
 export type ModelCallRecord = Schema.Schema.Type<typeof ModelCallRecord>;
 
@@ -107,11 +107,7 @@ function buildImpl(provider: typeof ModelProvider.Service) {
         ...message,
       });
       const durationMs = (yield* Clock.currentTimeMillis) - startedAt;
-      const call: ModelCallRecord = {
-        model,
-        durationMs,
-        ...(usage !== undefined ? { usage } : {}),
-      };
+      const call: ModelCallRecord = { model, durationMs, usage };
       return { text, reasoning, call };
     });
 

@@ -5,9 +5,9 @@ import { asMessage } from "#/errors.ts";
 export const ModelCallUsage = Schema.Struct({
   inputTokens: Schema.Int,
   outputTokens: Schema.Int,
-  cachedTokens: Schema.optionalKey(Schema.Int),
-  reasoningTokens: Schema.optionalKey(Schema.Int),
-  cost: Schema.optionalKey(Schema.Number),
+  cachedTokens: Schema.optional(Schema.Int),
+  reasoningTokens: Schema.optional(Schema.Int),
+  cost: Schema.optional(Schema.Number),
 });
 export type ModelCallUsage = typeof ModelCallUsage.Type;
 

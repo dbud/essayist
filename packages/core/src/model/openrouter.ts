@@ -28,19 +28,17 @@ const layerProvider: Layer.Layer<ModelProvider, never, OpenRouterClient> = Layer
             .createChatCompletion({
               models,
               messages,
-              ...(effort !== undefined ? { reasoning: { effort } } : {}),
+              reasoning: effort && { effort },
             })
             .pipe(Effect.timeout(REQUEST_TIMEOUT_MS));
           const message = body.choices[0]?.message;
           const text = contentOf(message);
           if (text === undefined) return yield* Effect.fail(noContent());
-          const reasoning = message?.reasoning ?? undefined;
-          const usage = usageOf(body.usage);
           return {
             text,
             model: body.model,
-            ...(reasoning !== undefined ? { reasoning } : {}),
-            ...(usage !== undefined ? { usage } : {}),
+            reasoning: message?.reasoning ?? undefined,
+            usage: usageOf(body.usage),
           };
         },
         Effect.mapError(
@@ -92,13 +90,11 @@ function contentOf(
 
 function usageOf(usage: ChatReply["usage"]): ModelCallUsage | undefined {
   if (usage === undefined) return undefined;
-  const cachedTokens = usage.prompt_tokens_details?.cached_tokens;
-  const reasoningTokens = usage.completion_tokens_details?.reasoning_tokens;
   return {
     inputTokens: usage.prompt_tokens,
     outputTokens: usage.completion_tokens,
-    ...(typeof cachedTokens === "number" ? { cachedTokens } : {}),
-    ...(typeof reasoningTokens === "number" ? { reasoningTokens } : {}),
-    ...(typeof usage.cost === "number" ? { cost: usage.cost } : {}),
+    cachedTokens: usage.prompt_tokens_details?.cached_tokens,
+    reasoningTokens: usage.completion_tokens_details?.reasoning_tokens ?? undefined,
+    cost: usage.cost ?? undefined,
   };
 }
