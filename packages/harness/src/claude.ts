@@ -1,4 +1,5 @@
 import {
+  type Effort,
   type ModelCallUsage,
   ModelProvider,
   ModelProviderError,
@@ -88,9 +89,14 @@ export function layerClaude({ executable = "claude" }: ClaudeOptions = {}): Laye
         if (authMethod !== "claude.ai") return yield* failure(NOT_SIGNED_IN);
       });
 
-      const call = Effect.fn("claude")(function* (model: string, { system, prompt }: Prompt) {
+      const call = Effect.fn("claude")(function* (
+        model: string,
+        effort: Effort | undefined,
+        { system, prompt }: Prompt,
+      ) {
         yield* checkLogin;
         const args = [...CALL_ARGS, `--system-prompt=${system}`, `--model=${model}`];
+        if (effort !== undefined) args.push(`--effort=${effort}`);
         const output = yield* claude(args, prompt);
         const reply = yield* decodeOutput(CallResult, output);
         if (reply.is_error) {
@@ -101,8 +107,8 @@ export function layerClaude({ executable = "claude" }: ClaudeOptions = {}): Laye
       });
 
       return ModelProvider.of({
-        complete: ({ models: [model], ...prompt }) =>
-          call(model, prompt).pipe(
+        complete: ({ models: [model], effort, ...prompt }) =>
+          call(model, effort, prompt).pipe(
             Effect.timeout(CALL_TIMEOUT),
             Effect.catchTags({
               PlatformError: (cause) => failure(cause),

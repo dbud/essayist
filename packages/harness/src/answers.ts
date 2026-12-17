@@ -2,10 +2,11 @@ import { hash } from "node:crypto";
 
 import {
   asMessage,
+  Effort,
   ModelCallUsage,
   ModelProvider,
   ModelProviderError,
-  type Prompt,
+  type ModelRequest,
 } from "@essayist/core";
 import { Effect, Layer, Option, Schema, SchemaTransformation } from "effect";
 import { parse, stringify } from "yaml";
@@ -57,14 +58,23 @@ function jsonObject(text: string): Schema.Json | undefined {
 const Answer = Schema.Struct({
   /** The requested name, such as `opus`. */
   model: Schema.String,
+  effort: Schema.optionalKey(Effort),
   system: Schema.String,
   prompt: Schema.String,
   reply: StoredReply,
 });
 
-/** Equal for the same model and prompt, so a repeated request finds its stored answer. */
-export const answerId = (model: string, { system, prompt }: Prompt) =>
-  hash("sha256", JSON.stringify([model, system, prompt])).slice(0, 12);
+/**
+ * Equal for the same first model, effort and prompt, so a repeated request finds its stored answer.
+ * The effort is part of the id only when set, so answers stored before efforts keep their ids.
+ */
+export const answerId = ({ models: [model], effort, system, prompt }: ModelRequest) =>
+  hash(
+    "sha256",
+    JSON.stringify(
+      effort === undefined ? [model, system, prompt] : [model, system, prompt, effort],
+    ),
+  ).slice(0, 12);
 
 /**
  * Stores each reply of a `ModelProvider` in the folder. Sending the same prompt to the same model
@@ -80,16 +90,26 @@ export const layerStoredAnswers: Layer.Layer<ModelProvider, never, Folder | Mode
       return ModelProvider.of({
         complete: Effect.fn("storedAnswer")(
           function* (request) {
-            const { models, system, prompt } = request;
-            const [model] = models;
-            const id = answerId(model, { system, prompt });
+            const {
+              models: [model],
+              effort,
+              system,
+              prompt,
+            } = request;
+            const id = answerId(request);
 
             const stored = yield* folder.findAnswer(id);
             if (Option.isSome(stored)) return (yield* decodeAnswer(id, stored.value)).reply;
 
             const reply = yield* provider.complete(request);
             const answer = yield* Effect.orDie(
-              Schema.encodeEffect(Answer)({ model, system, prompt, reply }),
+              Schema.encodeEffect(Answer)({
+                model,
+                ...(effort !== undefined ? { effort } : {}),
+                system,
+                prompt,
+                reply,
+              }),
             );
             yield* folder.writeAnswer(id, stringify(answer, { lineWidth: 0 }));
             return reply;

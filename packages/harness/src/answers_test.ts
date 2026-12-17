@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, layer } from "@effect/vitest";
 import { ModelProvider, ModelProviderError, type ModelReply } from "@essayist/core";
 import { Effect, FileSystem, Layer } from "effect";
+import { test } from "vitest";
 
 import { answerId, layerStoredAnswers } from "./answers.ts";
 import { layerTestFolder, TestRoot } from "./testing.ts";
@@ -32,7 +33,7 @@ const withReplies = (replies: Effect.Effect<ModelReply, ModelProviderError>[]) =
 };
 
 const answerPath = Effect.map(TestRoot, (root) =>
-  join(root, "answers", `${answerId("opus", { system: "", prompt: PROMPT })}.yaml`),
+  join(root, "answers", `${answerId({ models: ["opus"], system: "", prompt: PROMPT })}.yaml`),
 );
 
 layer(layerTestFolder, { buildPerTest: true })((it) => {
@@ -55,6 +56,21 @@ layer(layerTestFolder, { buildPerTest: true })((it) => {
         Effect.succeed({ ...REPLY, model: "claude-sonnet-5-5" }),
       ]),
     ),
+  );
+
+  it.effect("another effort is asked again, and the effort is stored", () =>
+    Effect.gen(function* () {
+      yield* ask();
+      const low = ModelProvider.use((provider) =>
+        provider.complete({ models: ["opus"], effort: "low", system: "", prompt: PROMPT }),
+      );
+      expect((yield* low).text).toBe("low");
+      expect((yield* low).text).toBe("low");
+      const fs = yield* FileSystem.FileSystem;
+      const id = answerId({ models: ["opus"], effort: "low", system: "", prompt: PROMPT });
+      const stored = yield* fs.readFileString(join(yield* TestRoot, "answers", `${id}.yaml`));
+      expect(stored).toContain("effort: low");
+    }).pipe(withReplies([Effect.succeed(REPLY), Effect.succeed({ ...REPLY, text: "low" })])),
   );
 
   it.effect("another system prompt is asked again", () =>
@@ -104,8 +120,12 @@ layer(layerTestFolder, { buildPerTest: true })((it) => {
       const error = yield* Effect.flip(ask());
       expect(error.retryable).toBe(false);
       expect(error.message).toContain(
-        `invalid answers/${answerId("opus", { system: "", prompt: PROMPT })}.yaml`,
+        `invalid answers/${answerId({ models: ["opus"], system: "", prompt: PROMPT })}.yaml`,
       );
     }).pipe(withReplies([])),
   );
+});
+
+test("answerId -- a request without an effort keeps the id of answers stored before efforts", () => {
+  expect(answerId({ models: ["opus"], system: "", prompt: "Hi" })).toBe("340df98758dc");
 });

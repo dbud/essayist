@@ -129,6 +129,17 @@ layer(layerTest, { buildPerTest: true, excludeTestServices: true })((it) => {
       }),
   );
 
+  it.effect("a request with an effort passes it on", () =>
+    Effect.gen(function* () {
+      yield* install(`printf '%s\\n' "$@" > "$dir/args"\n${print(reply({}))}`);
+      const executable = join(yield* FakeClaude, "claude");
+      yield* ModelProvider.use((provider) =>
+        provider.complete({ models: ["sonnet"], effort: "low", system: "", prompt: "Read it." }),
+      ).pipe(Effect.provide(layerClaude({ executable })));
+      expect((yield* read("args")).trim().split("\n").at(-1)).toBe("--effort=low");
+    }),
+  );
+
   it.effect("a login other than a Claude plan is refused before the call", () =>
     Effect.gen(function* () {
       yield* install(`touch "$dir/called"\n${print(reply({}))}`, "oauth_token");
