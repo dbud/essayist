@@ -16,8 +16,8 @@ import { Folder } from "./folder.ts";
 const replyFields = {
   /** The exact version that replied, such as `claude-opus-5-5`. */
   model: Schema.String,
-  reasoning: Schema.optionalKey(Schema.String),
-  usage: Schema.optionalKey(ModelCallUsage),
+  reasoning: Schema.optional(Schema.String),
+  usage: Schema.optional(ModelCallUsage),
 };
 
 const Reply = Schema.Struct({ ...replyFields, text: Schema.String });
@@ -58,7 +58,7 @@ function jsonObject(text: string): Schema.Json | undefined {
 const Answer = Schema.Struct({
   /** The requested name, such as `opus`. */
   model: Schema.String,
-  effort: Schema.optionalKey(Effort),
+  effort: Schema.optional(Effort),
   system: Schema.String,
   prompt: Schema.String,
   reply: StoredReply,
@@ -103,13 +103,7 @@ export const layerStoredAnswers: Layer.Layer<ModelProvider, never, Folder | Mode
 
             const reply = yield* provider.complete(request);
             const answer = yield* Effect.orDie(
-              Schema.encodeEffect(Answer)({
-                model,
-                ...(effort !== undefined ? { effort } : {}),
-                system,
-                prompt,
-                reply,
-              }),
+              Schema.encodeEffect(Answer)({ model, effort, system, prompt, reply }),
             );
             yield* folder.writeAnswer(id, stringify(answer, { lineWidth: 0 }));
             return reply;

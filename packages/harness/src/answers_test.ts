@@ -58,7 +58,7 @@ layer(layerTestFolder, { buildPerTest: true })((it) => {
     ),
   );
 
-  it.effect("another effort is asked again, and the effort is stored", () =>
+  it.effect("another effort is asked again, and only a set effort is stored", () =>
     Effect.gen(function* () {
       yield* ask();
       const low = ModelProvider.use((provider) =>
@@ -70,6 +70,7 @@ layer(layerTestFolder, { buildPerTest: true })((it) => {
       const id = answerId({ models: ["opus"], effort: "low", system: "", prompt: PROMPT });
       const stored = yield* fs.readFileString(join(yield* TestRoot, "answers", `${id}.yaml`));
       expect(stored).toContain("effort: low");
+      expect(yield* fs.readFileString(yield* answerPath)).not.toContain("effort");
     }).pipe(withReplies([Effect.succeed(REPLY), Effect.succeed({ ...REPLY, text: "low" })])),
   );
 
