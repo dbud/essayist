@@ -80,11 +80,7 @@ export const callStep = step<CallEvent>()({
     const input = yield* Effect.fromResult(renderPrompt(config, lookup.success));
     const output = yield* callStructured({
       onEvent: emit,
-      request: {
-        ...input,
-        models: config.models,
-        ...(config.effort !== undefined ? { effort: config.effort } : {}),
-      },
+      request: { ...input, models: config.models, effort: config.effort },
       schema,
     });
     return [yield* artifact(artifactType(config.writes, schema), output)];

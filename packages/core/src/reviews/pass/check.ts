@@ -154,15 +154,11 @@ function checkStep(
       step,
       ...checked.typed,
       bindings: { ...checked.system, ...checked.prompt },
-      ...(step.repair === undefined
-        ? {}
-        : {
-            repair: {
-              rounds: step.repair.rounds ?? 1,
-              prompt: step.repair.prompt,
-              bindings: { ...checked.system, ...checked.repairPrompt },
-            },
-          }),
+      repair: step.repair && {
+        rounds: step.repair.rounds ?? 1,
+        prompt: step.repair.prompt,
+        bindings: { ...checked.system, ...checked.repairPrompt },
+      },
     })),
   );
 }

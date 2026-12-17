@@ -53,7 +53,7 @@ export const CompiledPass = Schema.Struct({
   plan: ReviewPlan,
   /** Step whose output finishes the run, and the type of that output. Without one, the run
    * completes with no result. */
-  result: Schema.optionalKey(Schema.Struct({ step: Schema.String, type: Schema.String })),
+  result: Schema.optional(Schema.Struct({ step: Schema.String, type: Schema.String })),
 });
 export type CompiledPass = typeof CompiledPass.Type;
 

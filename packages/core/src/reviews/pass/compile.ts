@@ -50,7 +50,7 @@ export function compilePass(
   }
   const resultStep = steps.find(({ id }) => id === document.result);
   const result = resultStep && { step: resultStep.id, type: outputOf(resultStep) };
-  return { graph: { nodes }, plan, ...(result && { result }) };
+  return { graph: { nodes }, plan, result };
 }
 
 /** A node of a registered kind, with `config` encoded by the step of that kind. */
@@ -151,6 +151,7 @@ function callConfigBase(
   return {
     system: step.system ?? document.system ?? "",
     models: step.models ?? document.models,
+    // the config is encoded as JSON, which has no undefined
     ...(effort !== undefined ? { effort } : {}),
     schema: output.jsonSchema,
   };

@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { Cause, Effect, Exit, Layer, Result, Schema } from "effect";
-import { test } from "vitest";
+import { expect, test } from "vitest";
 
 import { type Artifact, encodeArtifact } from "#/flow/artifact.ts";
 import { artifactsOf } from "#/flow/artifacts.ts";
@@ -64,7 +64,7 @@ test("callStep -- renders the blocks from constants and inputs and writes the ou
   assertEquals(exit.value, [
     { type: "summary", data: { text: "Done." }, producedBy: "synthesize" },
   ]);
-  assertEquals(requests, [
+  expect(requests).toEqual([
     {
       system: "You are an editor.",
       models: ["m/a"],
@@ -117,7 +117,9 @@ test("callStep -- fills a local from the inputs of its artifact type", () => {
   ]);
 
   assert(Exit.isSuccess(exit));
-  assertEquals(requests, [{ system: "", prompt: "Repair these:\n- comment: c", models: ["m/a"] }]);
+  expect(requests).toEqual([
+    { system: "", prompt: "Repair these:\n- comment: c", models: ["m/a"] },
+  ]);
 });
 
 test("callStep -- skips without calling the model when a local has no items", () => {
@@ -140,5 +142,5 @@ test("callStep -- renders an upstream list without items as an empty list", () =
   ]);
 
   assert(Exit.isSuccess(exit));
-  assertEquals(requests, [{ system: "", prompt: "Marks: []", models: ["m/a"] }]);
+  expect(requests).toEqual([{ system: "", prompt: "Marks: []", models: ["m/a"] }]);
 });
