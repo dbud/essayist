@@ -10,6 +10,7 @@ import { defineConfig, type Plugin } from "vite";
 
 import pkg from "./package.json" with { type: "json" };
 import { clientAllowlist } from "./scripts/client-allowlist.ts";
+import { devModel } from "./scripts/dev-model.ts";
 
 // Requires vite's own rolldown, so the analyzer version matches the builder.
 const requireFromVite = createRequire(import.meta.resolve("vite"));
@@ -62,6 +63,7 @@ export default defineConfig({
     clientAllowlist(pkg.client ?? {}),
     process.env.ANALYZE_BUNDLE !== undefined && bundleAnalyzerPlugin({ format: "md" }),
     tailwindcss(),
+    devModel("/__dev/model"),
     cloudflare({ viteEnvironment: { name: "worker" } }),
     sentryCloudflareVitePlugin(),
     ...sentryMaps,

@@ -3,11 +3,13 @@ import {
   createStubModelClient,
   layerCoreD1,
   layerD1,
+  layerRemoteProvider,
   ModelClient,
+  ModelProvider,
   ReviewPacing,
   type RunDrivers,
 } from "@essayist/core";
-import { type Effect, Layer, LogLevel, ManagedRuntime, References } from "effect";
+import { Effect, Layer, LogLevel, ManagedRuntime, References } from "effect";
 
 import { env, type GoogleConfig, googleConfigLayer, type WorkerEnv } from "./env.ts";
 import { logLayer } from "./log.ts";
@@ -31,6 +33,33 @@ interface RuntimeCell {
   readonly runtime: WorkerRuntime;
 }
 
+/** Claude through the model server of `vite dev` when `DEV_MODEL_URL` is set; the stub otherwise.
+/** */
+function layerModelClient(e: WorkerEnv): Layer.Layer<ModelClient> {
+  if (import.meta.env.DEV && e.devModelUrl !== undefined) {
+    return ModelClient.layer.pipe(
+      Layer.provide(layerOnlyModel(e.devModel)),
+      Layer.provide(layerRemoteProvider(e.devModelUrl)),
+    );
+  }
+  return Layer.succeed(
+    ModelClient,
+    createStubModelClient({ delayMs: e.stubModelDelayMs, faultyProposals: e.stubModelFaults }),
+  );
+}
+
+/** Sends every request to `model`, whichever models it names. */
+function layerOnlyModel(model: string): Layer.Layer<ModelProvider, never, ModelProvider> {
+  return Layer.effect(
+    ModelProvider,
+    Effect.map(ModelProvider, (provider) =>
+      ModelProvider.of({
+        complete: (request) => provider.complete({ ...request, models: [model] }),
+      }),
+    ),
+  );
+}
+
 const cells = new Map<WorkerEnv, RuntimeCell>();
 
 // One cell per env snapshot. env() memoizes the snapshot per isolate, so a cell builds once per
@@ -39,13 +68,7 @@ function cell(workerEnv: WorkerEnv): RuntimeCell {
   return cells.getOrInsertComputed(workerEnv, (e) => {
     const layer: RuntimeLayer = Layer.mergeAll(
       layerCoreD1,
-      Layer.succeed(
-        ModelClient,
-        createStubModelClient({
-          delayMs: e.stubModelDelayMs,
-          faultyProposals: e.stubModelFaults,
-        }),
-      ),
+      layerModelClient(e),
       layerRunDrivers(e.runDriver),
       Layer.succeed(ReviewPacing, {
         heartbeatMs: e.driverHeartbeatMs,

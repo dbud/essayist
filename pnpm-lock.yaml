@@ -502,6 +502,12 @@ importers:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261203.1
+      '@essayist/cli':
+        specifier: workspace:*
+        version: link:../cli
+      '@essayist/harness':
+        specifier: workspace:*
+        version: link:../harness
       '@resvg/resvg-wasm':
         specifier: 2.6.2
         version: 2.6.2

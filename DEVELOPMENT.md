@@ -218,6 +218,12 @@ Typegen writes an env-only `worker-configuration.d.ts` (committed); rerun it aft
 `wrangler.jsonc` or the `.dev.vars` key set. `.dev.vars` must define `SENTRY_DSN`: the worker
 refuses to serve without it, and CI's deploy job fails the same way before deploying.
 
+With `DEV_MODEL_URL=http://localhost:5173/__dev/model` in `.dev.vars`, reviews in `vite dev` ask
+Claude through `claude -p`, within the limits of your Claude plan: the dev server answers the model
+calls of the worker (`scripts/dev-model.ts`) and prints a line for each. `DEV_MODEL` sets the model
+of every step, whatever the pass names (default `sonnet`). The port must match the dev server.
+Without the URL, and in builds, reviews use the stub.
+
 CI gates every branch push. Pushes to main deploy the live worker once the checks pass; other branch
 pushes run checks only. Manual workflow dispatches deploy prod from any ref.
 

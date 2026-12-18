@@ -14,6 +14,8 @@ interface __BaseEnv_Env {
 	STUB_MODEL_DELAY_MS: string;
 	STUB_MODEL_FAULTS: string;
 	DEV_USER_EMAIL: string;
+	DEV_MODEL_URL: string;
+	DEV_MODEL: string;
 	RUN_DRIVER: DurableObjectNamespace<import("./src/main").ReviewRunDriver>;
 }
 declare namespace Cloudflare {
@@ -28,7 +30,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "LOG_LEVEL" | "GOOGLE_CLIENT_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_API_KEY" | "GOOGLE_APP_ID" | "OPENROUTER_API_KEY" | "SENTRY_DSN" | "SENTRY_AUTH_TOKEN" | "STUB_MODEL_DELAY_MS" | "STUB_MODEL_FAULTS" | "DEV_USER_EMAIL">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "LOG_LEVEL" | "GOOGLE_CLIENT_SECRET" | "GOOGLE_CLIENT_ID" | "GOOGLE_API_KEY" | "GOOGLE_APP_ID" | "OPENROUTER_API_KEY" | "SENTRY_DSN" | "SENTRY_AUTH_TOKEN" | "STUB_MODEL_DELAY_MS" | "STUB_MODEL_FAULTS" | "DEV_USER_EMAIL" | "DEV_MODEL_URL" | "DEV_MODEL">> {}
 }
 declare module "*.txt" {
 	const value: string;

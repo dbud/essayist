@@ -27,6 +27,8 @@ const config = Config.all({
   ),
   STUB_MODEL_DELAY_MS: Config.option(Config.schema(Schema.NumberFromString, "STUB_MODEL_DELAY_MS")),
   STUB_MODEL_FAULTS: Config.option(Config.schema(Schema.NumberFromString, "STUB_MODEL_FAULTS")),
+  DEV_MODEL_URL: Config.option(Config.String("DEV_MODEL_URL")),
+  DEV_MODEL: Config.String("DEV_MODEL").pipe(Config.withDefault("sonnet")),
 });
 
 export interface WorkerEnv {
@@ -43,6 +45,10 @@ export interface WorkerEnv {
   readonly driverRetryMs: number;
   readonly stubModelDelayMs: number | undefined;
   readonly stubModelFaults: number | undefined;
+  /** URL of the model server of `vite dev`; without it, reviews use the stub. */
+  readonly devModelUrl: string | undefined;
+  /** The Claude model of every call through the model server of `vite dev`. */
+  readonly devModel: string;
   readonly db: D1Database;
   readonly runDriver: Cloudflare.Env["RUN_DRIVER"];
 }
@@ -104,6 +110,8 @@ export function env(bindings: Cloudflare.Env): WorkerEnv {
     driverRetryMs: snapshot.DRIVER_RETRY_MS,
     stubModelDelayMs: Option.getOrUndefined(snapshot.STUB_MODEL_DELAY_MS),
     stubModelFaults: Option.getOrUndefined(snapshot.STUB_MODEL_FAULTS),
+    devModelUrl: Option.getOrUndefined(snapshot.DEV_MODEL_URL),
+    devModel: snapshot.DEV_MODEL,
     db,
     runDriver,
   };
