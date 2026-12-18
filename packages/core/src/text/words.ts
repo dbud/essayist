@@ -189,15 +189,8 @@ export class Words {
   captureBeforeContext(anchor: number, span: number): string {
     if (anchor <= 0) return "";
     const target = anchor - span;
-    // Largest word start at or before `target`; falls back to the text start.
-    let p = 0;
-    for (let k = this.#tokens.length - 1; k >= 0; k--) {
-      if (this.#tokens[k].offset <= target) {
-        p = this.#tokens[k].offset;
-        break;
-      }
-    }
-    return this.#text.slice(p, anchor);
+    const before = this.#firstToken((token) => token.offset > target) - 1;
+    return this.#text.slice(this.#tokens[before]?.offset ?? 0, anchor);
   }
 
   /**
@@ -211,27 +204,17 @@ export class Words {
     if (anchor >= n) return "";
 
     const target = anchor + span;
-    // Smallest word end at or after `target`; falls back to the text end.
-    let e = n;
-    for (const t of this.#tokens) {
-      if (t.endOffset >= target) {
-        e = t.endOffset;
-        break;
-      }
-    }
-    return this.#text.slice(anchor, e);
+    const after = this.#firstToken((token) => token.endOffset >= target);
+    return this.#text.slice(anchor, this.#tokens[after]?.endOffset ?? n);
   }
 
   #nearestTokenIndex(charOffset: number): number {
     const tokens = this.#tokens;
     if (tokens.length === 0) return 0;
-    let lo = 0;
-    let hi = tokens.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (tokens[mid].offset < charOffset) lo = mid + 1;
-      else hi = mid;
-    }
+    const lo = Math.min(
+      this.#firstToken((token) => token.offset >= charOffset),
+      tokens.length - 1,
+    );
     let best = lo;
     if (lo > 0) {
       const dLo = Math.abs(tokens[lo].offset - charOffset);
@@ -239,6 +222,21 @@ export class Words {
       if (dPrev <= dLo) best = lo - 1;
     }
     return best;
+  }
+
+  /**
+   * The index of the first token that `isPast` holds for, or the token count when there is none.
+   * `isPast` must hold for every token after that one.
+   */
+  #firstToken(isPast: (token: Token) => boolean): number {
+    let low = 0;
+    let high = this.#tokens.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (isPast(this.#tokens[middle])) high = middle;
+      else low = middle + 1;
+    }
+    return low;
   }
 
   #windowCharSpan(idx: number, radiusTokens: number): [number, number] {
