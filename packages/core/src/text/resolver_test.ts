@@ -31,24 +31,24 @@ function resolve(
 }
 
 // Arithmetic mapping (unchanged region)
-test("resolveAnchors -- pure insertion inside mark region (no division by zero)", () => {
+test("resolveAnchors -- pure insertion inside the anchor (no division by zero)", () => {
   /*
     old: "It has been used as a typing test since the late 1800s."
     new: "It has been used as a typing test since the aaaaaa late 1800s."
                                                       ^^^^^^
-                                                      inserted "aaaaaa " inside the mark region
+                                                      inserted "aaaaaa " inside the anchor
 
-    The diff hunk is a pure insertion (oldStart == oldEnd) fully inside the mark.
-    The mark expands to include the inserted text.
+    The diff hunk is a pure insertion (oldStart == oldEnd) fully inside the anchor.
+    The anchor expands to include the inserted text.
   */
   const oldContent = "It has been used as a typing test since the late 1800s.";
   const newContent = "It has been used as a typing test since the aaaaaa late 1800s.";
   const insertionLen = "aaaaaa ".length;
-  const markStart = oldContent.indexOf("since the late");
+  const anchorStart = oldContent.indexOf("since the late");
   const anchors = [
     createAnchor({
       selectedText: "since the late",
-      offset: markStart,
+      offset: anchorStart,
       beforeContext: "It has been used as a typing test ",
       afterContext: " 1800s.",
     }),
@@ -59,20 +59,23 @@ test("resolveAnchors -- pure insertion inside mark region (no division by zero)"
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
     status: "resolved",
-    offset: markStart,
+    offset: anchorStart,
     length: "since the late".length + insertionLen,
-    selectedText: newContent.slice(markStart, markStart + "since the late".length + insertionLen),
+    selectedText: newContent.slice(
+      anchorStart,
+      anchorStart + "since the late".length + insertionLen,
+    ),
   });
 });
 
-test("resolveAnchors -- insertion before mark shifts offset right", () => {
+test("resolveAnchors -- insertion before anchor shifts offset right", () => {
   /*
     "The fox jumps"
     "The quick fox jumps"
          ^^^^^^
-         "quick " inserted before mark
+         "quick " inserted before anchor
 
-    mark: "fox" at offset 4 -> offset 10
+    anchor: "fox" at offset 4 -> offset 10
   */
   const oldContent = "The fox jumps";
   const newContent = "The quick fox jumps";
@@ -84,14 +87,14 @@ test("resolveAnchors -- insertion before mark shifts offset right", () => {
   assertObjectMatch(result[0], { status: "resolved", offset: 10 });
 });
 
-test("resolveAnchors -- deletion before mark shifts offset left", () => {
+test("resolveAnchors -- deletion before anchor shifts offset left", () => {
   /*
     "The quick brown fox"
     "The brown fox"
          ^^^^^^
-         "quick " deleted before mark
+         "quick " deleted before anchor
 
-    mark: "brown" at offset 10 -> offset 4
+    anchor: "brown" at offset 10 -> offset 4
   */
   const oldContent = "The quick brown fox";
   const newContent = "The brown fox";
@@ -103,13 +106,13 @@ test("resolveAnchors -- deletion before mark shifts offset left", () => {
   assertObjectMatch(result[0], { status: "resolved", offset: 4 });
 });
 
-test("resolveAnchors -- multiple edits before mark, cumulative delta", () => {
+test("resolveAnchors -- multiple edits before anchor, cumulative delta", () => {
   /*
     "Alpha. Beta. Gamma. Delta."
     "One. Two. Gamma. Delta."
      ^^^^^^^^
 
-    mark: "Gamma" at offset 13 -> offset 10
+    anchor: "Gamma" at offset 13 -> offset 10
   */
   const oldContent = "Alpha. Beta. Gamma. Delta.";
   const newContent = "One. Two. Gamma. Delta.";
@@ -124,14 +127,14 @@ test("resolveAnchors -- multiple edits before mark, cumulative delta", () => {
   });
 });
 
-test("resolveAnchors -- edit after mark, offset unchanged", () => {
+test("resolveAnchors -- edit after anchor, offset unchanged", () => {
   /*
     "The fox jumps over"
     "The fox leaps over"
              ^^^^^
-             "jumps" -> "leaps" (after the mark)
+             "jumps" -> "leaps" (after the anchor)
 
-    mark: "The " at offset 0 -> offset 0
+    anchor: "The " at offset 0 -> offset 0
   */
   const oldContent = "The fox jumps over";
   const newContent = "The fox leaps over";
@@ -154,7 +157,7 @@ test("resolveAnchors -- identical content, offset unchanged", () => {
 });
 
 // Phase 1: selected text found (exact or fuzzy)
-test("resolveAnchors -- minor typo fix inside marked text (fuzzy)", () => {
+test("resolveAnchors -- minor typo fix inside anchored text (fuzzy)", () => {
   /*
     "The quick brown fox"
     "The quik brown fox"
@@ -254,7 +257,7 @@ test("resolveAnchors -- paragraph rewritten, context fuzzy-matches at boundary",
     old: "The conclusion of the previous section was clear and well supported. The entire paragraph needs complete revision. The next section begins with an introduction."
     new: "The conclusion of the previous section was clear and somewhat supported. The entire paragraph was completely rewritten from scratch. The next section begins with an introduction."
 
-    The user rewrote the marked paragraph and tweaked the sentence before it.
+    The user rewrote the anchored paragraph and tweaked the sentence before it.
 
     beforeContext: "The conclusion of the previous section was clear and well supported. "
     selectedText:  "The entire paragraph needs complete revision."
@@ -289,7 +292,7 @@ test("resolveAnchors -- paragraph rewritten, context fuzzy-matches at boundary",
   });
 });
 
-test("resolveAnchors -- sentence deleted, contexts abut, zero-length resolved mark", () => {
+test("resolveAnchors -- sentence deleted, contexts abut, zero-length resolved span", () => {
   /*
     old: "Keep this.Delete this.Keep that."
     new: "Keep this.Keep that."
@@ -432,12 +435,12 @@ test("resolveAnchors -- only afterContext matches, stale zero-length at start of
   });
 });
 
-test("resolveAnchors -- empty beforeContext (mark at content start)", () => {
+test("resolveAnchors -- empty beforeContext (anchor at content start)", () => {
   /*
     old: "Hello world today"
     new: "Goodbye world today"
 
-    beforeContext: "" (empty -- mark starts at content beginning)
+    beforeContext: "" (empty -- anchor starts at content beginning)
     selectedText:  "Hello"
     afterContext:  " world"
 
@@ -469,14 +472,14 @@ test("resolveAnchors -- empty beforeContext (mark at content start)", () => {
   });
 });
 
-test("resolveAnchors -- empty afterContext (mark at content end)", () => {
+test("resolveAnchors -- empty afterContext (anchor at content end)", () => {
   /*
     old: "Hello world today"
     new: "Hello world yesterday"
 
     beforeContext: "Hello world "
     selectedText:  "today"
-    afterContext:  "" (empty -- mark ends at content end)
+    afterContext:  "" (empty -- anchor ends at content end)
 
     Phase 1: "today" not found -> fails
     Phase 2: beforeContext "Hello world " matches exactly
@@ -516,11 +519,11 @@ test("resolveAnchors -- both contexts empty (selectedText is entire content)", (
     selectedText:  "Hello world"
     afterContext: "" (empty)
 
-    The mark covers the entire content and the edit ("Hello " -> "Goodbye ")
-    is inside the mark region, so the mark stays resolved and covers the
-    new content. This is consistent with the "insertion inside a mark
+    The anchor covers the entire content and the edit ("Hello " -> "Goodbye ")
+    is inside the anchor, so the anchor stays resolved and covers the
+    new content. This is consistent with the "insertion inside an anchor
     spanning multiple lines" and "deletion and insertion inside
-    full-content mark" tests above.
+    full-content anchor" tests above.
   */
   const oldContent = "Hello world";
   const newContent = "Goodbye world";
@@ -622,7 +625,7 @@ test("resolveAnchors -- Phase 3 finds moved text when contexts become adjacent",
 });
 
 // Stale
-test("resolveAnchors -- marked region and all context deleted entirely", () => {
+test("resolveAnchors -- anchored text and all context deleted entirely", () => {
   /*
     old: "Unique preamble. Marked text. Unique postamble."
     new: "Completely different content with no overlap."
@@ -680,10 +683,10 @@ test("resolveAnchors -- selected text with 1-char edit resolves via context", ()
   assertObjectMatch(result[0], { status: "resolved", selectedText: "quik" });
 });
 
-test("resolveAnchors -- insertion inside a mark spanning multiple lines", () => {
+test("resolveAnchors -- insertion inside an anchor spanning multiple lines", () => {
   /*
-    Mark spans the entire content. A insertion (".     ") is made inside
-    the mark (after "fox"). The mark should expand to include the
+    The anchor spans the entire content. A insertion (".     ") is made inside
+    the anchor (after "fox"). The anchor should expand to include the
     inserted text.
   */
   const oldContent = [
@@ -718,14 +721,14 @@ test("resolveAnchors -- insertion inside a mark spanning multiple lines", () => 
   });
 });
 
-test("resolveAnchors -- deletion and insertion inside full-content mark", () => {
+test("resolveAnchors -- deletion and insertion inside full-content anchor", () => {
   /*
     old: "The quick brown fox jumps over a lazy dog"
     new: "The quick fox jumps over a very lazy dog"
                     ^^^^^^           ^^^^
                     deleted "brown   inserted "very
 
-    Mark spans the entire old content. The mark should shrink by the
+    The anchor spans the entire old content. The anchor should shrink by the
     deletion and grow by the insertion.
   */
   const oldContent = "The quick brown fox jumps over a lazy dog";
@@ -756,17 +759,17 @@ test("resolveAnchors -- deletion and insertion inside full-content mark", () => 
 // Each fix is described inline.
 
 // Bug 1: mapOffset double-counts the accumulated shift when several separated hunks come before the
-// mark. `offsetDelta += hunk.newEnd - hunk.oldEnd` re-adds the prior hunks' shift that is already
+// anchor. `offsetDelta += hunk.newEnd - hunk.oldEnd` re-adds the prior hunks' shift that is already
 // baked into `hunk.newEnd`. The correct delta is the net length change of the hunk itself: `(newEnd
 // - newStart) - (oldEnd - oldStart)`.
-test("resolveAnchors -- multiple separated hunks before mark apply only their own net delta", () => {
+test("resolveAnchors -- multiple separated hunks before anchor apply only their own net delta", () => {
   /*
       old: "A B C MARK"
       new: "AAAA B Y MARK"
              ^^^^         (A -> AAAA, +3)
                     ^      (C -> Y, net 0)
       Two separated replace hunks; only the first changes length (+3).
-      Mark "MARK" at old offset 6 should move to new offset 9.
+      The anchor on "MARK" at old offset 6 should move to new offset 9.
       Current code returns offset 12 with selectedText "K".
     */
   const oldContent = "A B C MARK";
@@ -784,15 +787,15 @@ test("resolveAnchors -- multiple separated hunks before mark apply only their ow
   });
 });
 
-// Bug 2: a mark whose start coincides with the start of a hunk (e.g. a whole-document mark with an
-// edit at offset 0) is NOT treated as "strictly inside" -- `markStart < hunk.oldStart` is strict --
-// so it falls through to fuzzy matching, which shrinks and shifts the mark.
-test("resolveAnchors -- whole-content mark with edit at start boundary stays resolved", () => {
+// Bug 2: an anchor whose start coincides with the start of a hunk (e.g. a whole-document anchor
+// with an edit at offset 0) is NOT treated as "strictly inside" -- `start < hunk.oldStart` is
+// strict -- so it falls through to fuzzy matching, which shrinks and shifts the anchor.
+test("resolveAnchors -- whole-content anchor with edit at start boundary stays resolved", () => {
   /*
       old: "Hello world."
       new: "Jello world."
-      Mark spans the whole content. A 1-char edit at offset 0 is inside
-      the mark, so the mark should cover the whole new content.
+      The anchor spans the whole content. A 1-char edit at offset 0 is inside
+      the anchor, so the anchor should cover the whole new content.
       Current code returns offset 1, length 11, selectedText "ello world.".
     */
   const oldContent = "Hello world.";
@@ -816,14 +819,14 @@ test("resolveAnchors -- whole-content mark with edit at start boundary stays res
   });
 });
 
-// Bug 3: same boundary issue at the END of a whole-content mark. `markEnd > hunk.oldEnd` is strict,
-// so an edit whose hunk ends exactly at markEnd goes fuzzy and the mark shrinks.
-test("resolveAnchors -- whole-content mark with edit at end boundary stays resolved", () => {
+// Bug 3: same boundary issue at the END of a whole-content anchor. `end > hunk.oldEnd` is strict,
+// so an edit whose hunk ends exactly at the end of the anchor goes fuzzy and the anchor shrinks.
+test("resolveAnchors -- whole-content anchor with edit at end boundary stays resolved", () => {
   /*
       old: "Hello world foo"
       new: "Hello world FOO"
-      Mark spans the whole content; only the last word changes case.
-      Mark should cover the whole new content.
+      The anchor spans the whole content; only the last word changes case.
+      The anchor should cover the whole new content.
       Current code returns length 14, selectedText "Hello world FO".
     */
   const oldContent = "Hello world foo";
@@ -849,12 +852,12 @@ test("resolveAnchors -- whole-content mark with edit at end boundary stays resol
 
 // Bug 4: the word-token diff drops leading whitespace (the tokenizer `\S+\s*` only captures
 // trailing whitespace per token). Inserting whitespace at the very start of the document produces
-// NO hunks, so marks keep their old offsets and selectedText drifts.
-test("resolveAnchors -- leading-whitespace insertion migrates mark offsets", () => {
+// NO hunks, so anchors keep their old offsets and selectedText drifts.
+test("resolveAnchors -- leading-whitespace insertion migrates anchor offsets", () => {
   /*
       old: "Hello world"
       new: "  Hello world"
-      Two spaces inserted at the start. Mark on "Hello" should shift to
+      Two spaces inserted at the start. The anchor on "Hello" should shift to
       offset 2. Current code keeps offset 0 and yields selectedText "  Hel".
     */
   const oldContent = "Hello world";
@@ -872,16 +875,16 @@ test("resolveAnchors -- leading-whitespace insertion migrates mark offsets", () 
   });
 });
 
-// Bug 5: in fuzzyResolveMark, Phase 1's exact-match step used `text.indexOf(pattern, start)`,
+// Bug 5: in fuzzyResolve, Phase 1's exact-match step used `text.indexOf(pattern, start)`,
 // which returns the LEFTMOST occurrence in the search window -- not the occurrence nearest
-// `expectedNewOffset`. With repeated text the mark could latch onto the wrong copy.
+// `expectedNewOffset`. With repeated text the anchor could latch onto the wrong copy.
 test("resolveAnchors -- Phase 1 exact match picks nearest occurrence among duplicates", () => {
   /*
       old: "word   word"
       new: "word word"
-      Mark is on the SECOND "word" (old offset 6). The inter-word spaces
-      collapse, producing a replace hunk that overlaps the mark, so the
-      mark goes through fuzzy resolution. "word" occurs twice in the new
+      The anchor is on the SECOND "word" (old offset 6). The inter-word spaces
+      collapse, producing a replace hunk that overlaps the anchor, so the
+      anchor goes through fuzzy resolution. "word" occurs twice in the new
       content (offsets 0 and 5); Phase 1's exact match must pick the one
       nearest the expected offset (5), not the leftmost (0).
     */
@@ -903,13 +906,13 @@ test("resolveAnchors -- Phase 1 exact match picks nearest occurrence among dupli
 // Bug 6: when Phase 1 fails and both before/after contexts match but in reversed
 // order (afterContext appears BEFORE beforeContext in the new text), `beforeEnd =
 // beforeResult.nextOffset` ends up GREATER than `afterStart = afterResult.startOffset`. The code
-// still resolves (to a zero-length, out-of-bounds mark) instead of going stale.
-test("resolveAnchors -- reversed contexts produce a stale mark", () => {
+// still resolves (to a zero-length, out-of-bounds span) instead of going stale.
+test("resolveAnchors -- reversed contexts produce a stale span", () => {
   /*
       old: "BEFORE XXX AFTER"
       new: "AFTER YYY BEFORE"
       The selected text "XXX" is gone, and the surrounding contexts were
-      swapped. The mark should be stale. Current code returns
+      swapped. The span should be stale. Current code returns
       status "resolved", offset 16 (== newContent.length), length 0.
     */
   const oldContent = "BEFORE XXX AFTER";
@@ -932,7 +935,7 @@ test("resolveAnchors -- reversed contexts produce a stale mark", () => {
 // Token-based context matching (Phase 2 robustness)
 test("resolveAnchors -- clause reorder within afterContext stays resolved", () => {
   /*
-    beforeContext is intact, the marked word is rewritten, and the
+    beforeContext is intact, the anchored word is rewritten, and the
     afterContext has its clauses reordered ("she needed milk and eggs"
     -> "milk and eggs were needed"). Token-based context matching treats
     the moved words as a few token edits and resolves.
@@ -962,9 +965,9 @@ test("resolveAnchors -- clause reorder within afterContext stays resolved", () =
 
 test("resolveAnchors -- punctuation tweak in context does not break Phase 2", () => {
   /*
-    The marked word is rewritten (Phase 2 invoked) and a comma in the
+    The anchored word is rewritten (Phase 2 invoked) and a comma in the
     beforeContext is removed. Token matching ignores punctuation, so
-    the context still anchors and the mark resolves to the rewritten word.
+    the context still matches and the anchor resolves to the rewritten word.
   */
   const oldContent = "She said, hello there friend.";
   const newContent = "She said hi there friend.";
@@ -988,7 +991,7 @@ test("resolveAnchors -- punctuation tweak in context does not break Phase 2", ()
 
 test("resolveAnchors -- paragraph reflow (newline to space) in context stays resolved", () => {
   /*
-    The marked word is rewritten and the paragraph break before it is
+    The anchored word is rewritten and the paragraph break before it is
     joined into a space. Token matching is blind to whitespace shape,
     so the context still anchors.
   */
@@ -1014,7 +1017,7 @@ test("resolveAnchors -- paragraph reflow (newline to space) in context stays res
 
 test("resolveAnchors -- resolved selectedText excludes surrounding whitespace", () => {
   /*
-    A word mark resolved via context matching should not pick up the
+    A word anchor resolved via context matching should not pick up the
     spaces around the selected word (the contexts own those separators).
   */
   const oldContent = "The quick brown fox jumps.";
