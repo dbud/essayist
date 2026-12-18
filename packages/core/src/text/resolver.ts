@@ -1,8 +1,9 @@
 import type { Anchor } from "./anchor.ts";
 import { trimContextSeparators, wordEdges } from "./context.ts";
 import { computeDiff, type DiffHunk } from "./diff.ts";
+import { IndexedText } from "./indexed.ts";
 import type { Span } from "./span.ts";
-import { Words, wordTokens } from "./words.ts";
+import { wordTokens } from "./words.ts";
 
 /** Default fuzzy threshold for matching context (Phase 2). */
 export const DEFAULT_CONTEXT_FUZZY_THRESHOLD = 0.8;
@@ -42,12 +43,12 @@ export function resolveAnchors<K>(
   if (anchors.size === 0) return new Map();
 
   const hunks = computeDiff(oldContent, newContent);
-  const words = new Words(newContent);
+  const text = new IndexedText(newContent);
   return mapValues(anchors, (anchor) => {
     const [exact, offset, length] = mapOffset(anchor, hunks);
     return exact
       ? { offset, length, status: "resolved" }
-      : fuzzyResolve(anchor, words, offset, options);
+      : fuzzyResolve(anchor, text, offset, options);
   });
 }
 
@@ -109,7 +110,7 @@ function mapOffset(anchor: Anchor, hunks: DiffHunk[]): [boolean, number, number]
  */
 function fuzzyResolve(
   anchor: Anchor,
-  tt: Words,
+  text: IndexedText,
   expectedNewOffset: number,
   options?: ResolveOptions,
 ): ResolvedSpan {
@@ -127,7 +128,8 @@ function fuzzyResolve(
   const radiusTokens = Math.max(minSearchRadius, searchRadiusMultiplier * anchorWords);
 
   // Phase 1: find the selected text exactly near the expected offset.
-  const selectedOffset = tt.findExactInTokenWindow(anchor.selectedText, {
+  const { words } = text;
+  const selectedOffset = words.findExactInTokenWindow(anchor.selectedText, {
     near: expectedNewOffset,
     withinTokens: radiusTokens,
   });
@@ -144,12 +146,12 @@ function fuzzyResolve(
   // selectedText decides whether trailing punctuation belongs to the selection or to the
   // afterContext).
   function matchContext(
-    text: string,
+    context: string,
     near: number,
     side: "before" | "after",
   ): { startOffset: number; nextOffset: number } | null {
-    if (text.length === 0) return null;
-    const match = tt.findFuzzyInTokenWindow(text, {
+    if (context.length === 0) return null;
+    const match = words.findFuzzyInTokenWindow(context, {
       near,
       withinTokens: radiusTokens,
       threshold: contextFuzzyThreshold,
@@ -190,10 +192,10 @@ function fuzzyResolve(
   }
 
   const start = beforeEnd ?? 0;
-  const end = afterStart ?? tt.length;
+  const end = afterStart ?? text.text.length;
 
   // Phase 3: full-content scan for the selected text (it may have moved).
-  const nearestOffset = tt.findExactNear(anchor.selectedText, expectedNewOffset);
+  const nearestOffset = words.findExactNear(anchor.selectedText, expectedNewOffset);
   // Nothing found anywhere -- stale.
   if (!beforeResult && !afterResult && nearestOffset === null) {
     return { offset: anchor.offset, length: 0, status: "stale" };
@@ -208,7 +210,7 @@ function fuzzyResolve(
   // than the selection. Whitespace is always trimmed; punctuation is trimmed only on a side where
   // the original selectedText starts/ends with a word character (so a selection that genuinely
   // includes trailing punctuation keeps it).
-  const raw = tt.text.slice(start, end);
+  const raw = text.text.slice(start, end);
   const { startsWithWord, endsWithWord } = wordEdges(anchor.selectedText);
   const trimmed = trimContextSeparators(raw, startsWithWord, endsWithWord);
   // If the selected text was deleted (empty gap), only treat it as a zero-length resolved span when

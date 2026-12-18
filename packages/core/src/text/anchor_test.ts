@@ -3,14 +3,14 @@ import { Option } from "effect";
 import { test } from "vitest";
 
 import { anchorText } from "./anchor.ts";
-import { Words } from "./words.ts";
+import { IndexedText } from "./indexed.ts";
 
 const offsetOf = (content: string, find: { selectedText: string; line?: number }) =>
-  Option.map(anchorText(new Words(content), find), ({ offset }) => offset);
+  Option.map(anchorText(new IndexedText(content), find), ({ offset }) => offset);
 
 test("anchorText -- finds the text with the words around it", () => {
   assertEquals(
-    anchorText(new Words("The quick brown fox jumps."), { selectedText: "quick brown" }),
+    anchorText(new IndexedText("The quick brown fox jumps."), { selectedText: "quick brown" }),
     Option.some({
       selectedText: "quick brown",
       offset: 4,

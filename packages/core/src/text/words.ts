@@ -48,14 +48,6 @@ export class Words {
     this.#tokens = wordTokens(text);
   }
 
-  get length(): number {
-    return this.#text.length;
-  }
-
-  get text(): string {
-    return this.#text;
-  }
-
   /**
    * Find an exact occurrence of `pattern` within the character span of the token window around
    * `near`. The window is aligned to word edges, so a match never straddles a word boundary at the
@@ -145,7 +137,7 @@ export class Words {
     const buildMatch = (i: number, len: number, score: number): TokenFuzzyMatch => {
       return {
         startOffset: this.#tokens[i].offset,
-        nextOffset: this.#tokens[i + len]?.offset ?? this.length,
+        nextOffset: this.#tokens[i + len]?.offset ?? this.#text.length,
         score,
       };
     };

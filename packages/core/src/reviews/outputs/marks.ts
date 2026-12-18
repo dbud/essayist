@@ -12,8 +12,8 @@ import type { Mark } from "#/marks/types.ts";
 import { ReviewPin } from "#/reviews/drive/pin.ts";
 import { constant } from "#/reviews/pass/bindings.ts";
 import { anchorText } from "#/text/anchor.ts";
+import { IndexedText } from "#/text/indexed.ts";
 import { numberLines, offsetToLine } from "#/text/lines.ts";
-import { Words } from "#/text/words.ts";
 
 import { commit } from "./commit.ts";
 import { outputType } from "./types.ts";
@@ -113,7 +113,7 @@ export const placeMarks = Effect.fn("placeMarks")(function* (
   const marks = yield* Marks;
   const { runId, fileId, versionId } = yield* ReviewPin;
   const { content } = yield* Files.use((files) => files.read(fileId, versionId));
-  const text = new Words(content);
+  const text = new IndexedText(content);
 
   const place = (proposal: MarkProposal): Effect.Effect<Outcome> =>
     Effect.gen(function* () {
