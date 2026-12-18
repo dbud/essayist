@@ -13,15 +13,16 @@ export interface DiffHunk {
 }
 
 // The \s+ alternative captures leading whitespace; without it \S+\s* would skip it and leading-
-// whitespace changes would be invisible to the diff. Punctuation stays attached to the word.
+// whitespace changes would be invisible to the diff. Punctuation stays attached to the word. The
+// tokens cover the text without gaps, which `buildHunks` relies on.
 const DIFF_TOKEN_REGEX = /(\s+)|(\S+\s*)/g;
 
 const tokenize = createTokenizer(DIFF_TOKEN_REGEX);
 
-// Two interchangeable Myers implementations share the encode/decode boundary (tokens -> integer
-// ids -> flat op Int32Array -> DiffOp[]): the pure-JS `jsMyers` (default) and a faster Rust
-// implementation injected via `setMyers`. `diff.ts` never imports the Rust crate, so the browser
-// bundle only pulls in the wasm glue when it's explicitly enabled.
+// Two interchangeable Myers implementations share the encode/decode boundary (tokens -> integer ids
+// -> flat op Int32Array -> hunks): the pure-JS `jsMyers` (default) and a faster Rust implementation
+// injected via `setMyers`. `diff.ts` never imports the Rust crate, so the browser bundle only pulls
+// in the wasm glue when it's explicitly enabled.
 export type MyersFn = (oldTokenIds: Int32Array, newTokenIds: Int32Array) => Int32Array;
 
 let myersFn: MyersFn = jsMyers;
@@ -69,19 +70,19 @@ export function computeDiffWith(oldText: string, newText: string, fn: MyersFn): 
 
   const oldTokens = tokenize(oldText);
   const newTokens = tokenize(newText);
-
-  const ops = myersDiff(
+  const { oldIds, newIds } = assignTextIds(
     oldTokens.map((token) => token.text),
     newTokens.map((token) => token.text),
-    fn,
   );
-  return buildHunks(ops, oldTokens, newTokens, oldText, newText);
-}
 
-interface DiffOp {
-  type: "equal" | "insert" | "delete";
-  oldIdx?: number;
-  newIdx?: number;
+  // Only the tokens between the shared start and the shared end go through Myers.
+  const head = commonPrefixLen(oldIds, newIds);
+  const tail = commonSuffixLen(oldIds.subarray(head), newIds.subarray(head));
+  const ops = fn(
+    oldIds.subarray(head, oldIds.length - tail),
+    newIds.subarray(head, newIds.length - tail),
+  );
+  return buildHunks(ops, head, oldTokens, newTokens, oldText, newText);
 }
 
 // Each distinct token text maps to a single integer id shared across old/new so the core compares
@@ -118,36 +119,6 @@ function assignTextIds(
     }
   }
   return { oldIds, newIds };
-}
-
-/** Translate the flat op Int32Array back into `DiffOp[]`. */
-function decodeOps(flat: Int32Array): DiffOp[] {
-  const ops: DiffOp[] = [];
-  for (let i = 0; i < flat.length; i += 3) {
-    const type = flat[i];
-    const oldIdx = flat[i + 1];
-    const newIdx = flat[i + 2];
-    if (type === EQ) {
-      ops.push({ type: "equal", oldIdx, newIdx });
-    } else if (type === INS) {
-      ops.push({ type: "insert", newIdx });
-    } else if (type === DEL) {
-      ops.push({ type: "delete", oldIdx });
-    } else {
-      unreachable(`decodeOps: unknown op type ${type}`);
-    }
-  }
-  return ops;
-}
-
-/** Ops for two token sequences compared by text identity; indices refer to the given arrays. */
-function myersDiff(
-  oldTexts: readonly string[],
-  newTexts: readonly string[],
-  fn: MyersFn = myersFn,
-): DiffOp[] {
-  const { oldIds, newIds } = assignTextIds(oldTexts, newTexts);
-  return decodeOps(fn(oldIds, newIds));
 }
 
 export function jsMyers(a: Int32Array, b: Int32Array): Int32Array {
@@ -284,72 +255,49 @@ function commonSuffixLen(a: Int32Array, b: Int32Array): number {
   return s;
 }
 
+/**
+ * The hunks of the runs of edits in `ops`, which start at token `head` of both texts. A token index
+ * also gives a position in the text, since the tokens cover it without gaps.
+ */
 function buildHunks(
-  ops: DiffOp[],
-  oldTokens: Token[],
-  newTokens: Token[],
+  ops: Int32Array,
+  head: number,
+  oldTokens: readonly Token[],
+  newTokens: readonly Token[],
   oldText: string,
   newText: string,
 ): DiffHunk[] {
   const hunks: DiffHunk[] = [];
+  let oldIndex = head;
+  let newIndex = head;
   let i = 0;
-
   while (i < ops.length) {
-    // Skip equal ops; if nothing remains, done
-    while (i < ops.length && ops[i].type === "equal") i++;
-    if (i >= ops.length) break;
-
-    // Collect a run of non-equal ops
-    const changeStart = i;
-    while (i < ops.length && ops[i].type !== "equal") i++;
-
-    let oldStart = Infinity;
-    let oldEnd = 0;
-    let newStart = Infinity;
-    let newEnd = 0;
-
-    for (let j = changeStart; j < i; j++) {
-      const op = ops[j];
-      if (op.type === "delete" && op.oldIdx !== undefined) {
-        const t = oldTokens[op.oldIdx];
-        oldStart = Math.min(oldStart, t.offset);
-        oldEnd = Math.max(oldEnd, t.endOffset);
-      } else if (op.type === "insert" && op.newIdx !== undefined) {
-        const t = newTokens[op.newIdx];
-        newStart = Math.min(newStart, t.offset);
-        newEnd = Math.max(newEnd, t.endOffset);
-      }
+    if (ops[i] === EQ) {
+      oldIndex++;
+      newIndex++;
+      i += 3;
+      continue;
     }
-
-    if (oldStart === Infinity) {
-      oldStart = oldEnd =
-        // oxlint-disable-next-line typescript/no-non-null-assertion
-        changeStart > 0 ? oldTokens[ops[changeStart - 1].oldIdx!].endOffset : 0;
+    const oldFrom = oldIndex;
+    const newFrom = newIndex;
+    for (; i < ops.length && ops[i] !== EQ; i += 3) {
+      if (ops[i] === DEL) oldIndex++;
+      else if (ops[i] === INS) newIndex++;
+      else unreachable(`buildHunks: unknown op type ${ops[i]}`);
     }
-    if (newStart === Infinity) {
-      newStart = newEnd =
-        // oxlint-disable-next-line typescript/no-non-null-assertion
-        changeStart > 0 ? newTokens[ops[changeStart - 1].newIdx!].endOffset : 0;
-    }
-
-    const oldSlice = oldText.slice(oldStart, oldEnd);
-    const newSlice = newText.slice(newStart, newEnd);
-
-    let type: DiffHunk["type"];
-    if (oldSlice === "" && newSlice !== "") type = "insert";
-    else if (oldSlice !== "" && newSlice === "") type = "delete";
-    else type = "replace";
-
+    const oldStart = oldTokens[oldFrom]?.offset ?? oldText.length;
+    const oldEnd = oldTokens[oldIndex]?.offset ?? oldText.length;
+    const newStart = newTokens[newFrom]?.offset ?? newText.length;
+    const newEnd = newTokens[newIndex]?.offset ?? newText.length;
     hunks.push({
-      type,
+      type: oldStart === oldEnd ? "insert" : newStart === newEnd ? "delete" : "replace",
       oldStart,
       oldEnd,
       newStart,
       newEnd,
-      oldText: oldSlice,
-      newText: newSlice,
+      oldText: oldText.slice(oldStart, oldEnd),
+      newText: newText.slice(newStart, newEnd),
     });
   }
-
   return hunks;
 }

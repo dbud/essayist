@@ -137,7 +137,7 @@ export function runDiffCases(label: string, compute: Compute): void {
     assertEquals(result.length, 1);
     assertObjectMatch(result[0], {
       type: "delete",
-      oldText: "sentence. Second ",
+      oldText: "Second sentence. ",
     });
   });
 
@@ -148,7 +148,7 @@ export function runDiffCases(label: string, compute: Compute): void {
     assertEquals(result.length, 1);
     assertObjectMatch(result[0], {
       type: "insert",
-      newText: "sentence. Second ",
+      newText: "Second sentence. ",
     });
   });
 
@@ -269,6 +269,34 @@ The third paragraph is about publishing.`,
       oldText: "",
       newText: "quick ",
     });
+  });
+
+  test(name("insert at the start has correct offsets"), () => {
+    assertEquals(compute("brown fox", "The brown fox"), [
+      {
+        type: "insert",
+        oldStart: 0,
+        oldEnd: 0,
+        newStart: 0,
+        newEnd: 4,
+        oldText: "",
+        newText: "The ",
+      },
+    ]);
+  });
+
+  test(name("insert at the end has correct offsets"), () => {
+    assertEquals(compute("The brown ", "The brown fox"), [
+      {
+        type: "insert",
+        oldStart: 10,
+        oldEnd: 10,
+        newStart: 10,
+        newEnd: 13,
+        oldText: "",
+        newText: "fox",
+      },
+    ]);
   });
 
   test(name("two changes have correct offsets"), () => {
