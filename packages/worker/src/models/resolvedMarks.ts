@@ -1,4 +1,4 @@
-import { type ResolvedMark, resolveMarks } from "@essayist/core";
+import { type ResolvedSpan, resolveAnchors } from "@essayist/core";
 import { computed, type ReadonlySignal } from "@preact/signals";
 
 import type { FileContents } from "./fileContents.ts";
@@ -11,7 +11,7 @@ import { deepComputed } from "./utils/deepComputed.ts";
 const RESOLVE_DEBOUNCE_MS = 60;
 
 /** A mark of the review as the editor shows it: on its text, or stale when the text is gone. */
-export type Mark = ResolvedMark<MarkData>;
+export type Mark = MarkData & ResolvedSpan;
 
 /**
  * How the open view stands relative to its review: the marks are anchored to the text the review
@@ -31,6 +31,12 @@ export interface ResolvedMarks {
 
 const asResolved = (marks: readonly MarkData[]): readonly Mark[] =>
   marks.map((mark) => ({ ...mark, status: "resolved" }));
+
+/** Resolves the anchors of `marks` from `baseline` in `live`, keyed by the marks themselves. */
+function reanchor(marks: readonly MarkData[], baseline: string, live: string): readonly Mark[] {
+  const spans = resolveAnchors(new Map(marks.map((mark) => [mark, mark])), baseline, live);
+  return Array.from(spans, ([mark, span]) => ({ ...mark, ...span }));
+}
 
 export function createResolvedMarks(
   fileContents: FileContents,
@@ -52,9 +58,7 @@ export function createResolvedMarks(
     () => view.value,
     async (input) =>
       // the JS resolver of core; the wasm port is ESS-90
-      input.phase === "idle"
-        ? input.marks
-        : resolveMarks({ marks: input.marks, oldContent: input.baseline, newContent: input.live }),
+      input.phase === "idle" ? input.marks : reanchor(input.marks, input.baseline, input.live),
     {
       debounce: RESOLVE_DEBOUNCE_MS,
       initial: [] as readonly Mark[],

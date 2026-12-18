@@ -1,27 +1,23 @@
 import type { Anchor } from "./anchor.ts";
 import { trimContextSeparators, wordEdges } from "./context.ts";
 import { computeDiff, type DiffHunk } from "./diff.ts";
+import type { Span } from "./span.ts";
 import { TokenizedText, wordTokens } from "./tokenized.ts";
 
 /** Default fuzzy threshold for matching context (Phase 2). */
 export const DEFAULT_CONTEXT_FUZZY_THRESHOLD = 0.8;
 
-/** Multiplier for the word count of a mark, to determine the search radius. */
+/** Multiplier for the word count of an anchor, to determine the search radius. */
 export const DEFAULT_SEARCH_RADIUS_MULTIPLIER = 2;
 
 /** Minimum search radius, in tokens (words). */
 export const DEFAULT_MIN_SEARCH_RADIUS = 60;
 
-/** A resolved mark sits on its text in the new content; a stale one lost its text. */
-export type MarkStatus = "resolved" | "stale";
-
-export type ResolvedMark<M extends Anchor> = M & { status: MarkStatus };
-
-export interface ResolveInput<M extends Anchor = Anchor> {
-  marks: readonly M[];
-  oldContent: string;
-  newContent: string;
-}
+/**
+ * A span in the new content. A resolved span sits on the text of its anchor. A stale span lost that
+ * text and is zero-length, at the best guess of where the text was.
+ */
+export type ResolvedSpan = Span & { readonly status: "resolved" | "stale" };
 
 export interface ResolveOptions {
   contextFuzzyThreshold?: number;
@@ -30,123 +26,113 @@ export interface ResolveOptions {
 }
 
 /**
- * Resolve a set of marks from an old version against new content.
- *
- * The algorithm: 1. Compute a word-level diff between old and new content. 2. For each mark, check
- * if it falls in an unchanged region. - If yes: map its offset arithmetically. - If no: search for
- * the mark's text using fuzzy matching. 3. Marks whose text cannot be found are returned as stale.
- *
- * The results are plain copies of the input marks, not instances of their class.
+ * Finds each anchor of `oldContent` in `newContent`, under the same key. An anchor with no edit
+ * across its edges moves by the edits before it and grows or shrinks by the edits inside it. Any
+ * other anchor is searched for by its text and context, and goes stale when they are gone.
  */
-export function resolveMarks<M extends Anchor>(
-  { marks, newContent, oldContent }: ResolveInput<M>,
+export function resolveAnchors<K>(
+  anchors: ReadonlyMap<K, Anchor>,
+  oldContent: string,
+  newContent: string,
   options?: ResolveOptions,
-): ResolvedMark<M>[] {
+): Map<K, ResolvedSpan> {
   if (oldContent === "" || oldContent === newContent) {
-    return marks.map((mark) => ({ ...mark, status: "resolved" }));
+    return mapValues(anchors, ({ offset, length }) => ({ offset, length, status: "resolved" }));
   }
-  if (marks.length === 0) return [];
+  if (anchors.size === 0) return new Map();
 
   const hunks = computeDiff(oldContent, newContent);
   const tokenizedText = new TokenizedText(newContent);
-
-  return marks.map((mark) => {
-    const [exact, newOffset, newLength] = mapOffset(mark, hunks);
-    if (exact) {
-      return {
-        ...mark,
-        status: "resolved",
-        offset: newOffset,
-        length: newLength,
-        selectedText: newContent.slice(newOffset, newOffset + newLength),
-      };
-    }
-
-    return fuzzyResolveMark(mark, tokenizedText, newOffset, options);
+  return mapValues(anchors, (anchor) => {
+    const [exact, offset, length] = mapOffset(anchor, hunks);
+    return exact
+      ? { offset, length, status: "resolved" }
+      : fuzzyResolve(anchor, tokenizedText, offset, options);
   });
 }
 
-function mapOffset(mark: Anchor, hunks: DiffHunk[]): [boolean, number, number] {
-  const markStart = mark.offset;
-  const markEnd = mark.offset + mark.length;
+function mapValues<K, V, W>(map: ReadonlyMap<K, V>, f: (value: V) => W): Map<K, W> {
+  return new Map(Array.from(map, ([key, value]) => [key, f(value)]));
+}
+
+function mapOffset(anchor: Anchor, hunks: DiffHunk[]): [boolean, number, number] {
+  const start = anchor.offset;
+  const end = anchor.offset + anchor.length;
   let offsetDelta = 0;
   let lengthDelta = 0;
   for (const hunk of hunks) {
-    if (markEnd <= hunk.oldStart) {
+    if (end <= hunk.oldStart) {
       break;
     }
-    if (markStart < hunk.oldEnd && markEnd > hunk.oldStart) {
-      // Mark overlaps this hunk.
+    if (start < hunk.oldEnd && end > hunk.oldStart) {
+      // The anchor overlaps this hunk.
       //
-      // If the hunk is contained within the mark (allowing boundary contact, but strictly contained
-      // on at least one side), the edit is inside the marked region: keep the offset and adjust
-      // length. A hunk that exactly equals the mark span is NOT treated as inside -- that case (the
-      // whole marked text was replaced) is left to fuzzy matching.
-      const hunkIsInsideMark =
-        markStart <= hunk.oldStart &&
-        markEnd >= hunk.oldEnd &&
-        (markStart < hunk.oldStart || markEnd > hunk.oldEnd);
-      if (!hunkIsInsideMark) {
-        // Mark boundary is at or inside the hunk -- go fuzzy.
-        const oldSpan = hunk.oldEnd - hunk.oldStart;
-        const ratio = oldSpan > 0 ? (markStart - hunk.oldStart) / oldSpan : 0;
+      // If the hunk is contained within the anchor (allowing boundary contact, but strictly
+      // contained on at least one side), the edit is inside the anchor: keep the offset and adjust
+      // length. A hunk that exactly equals the anchor is NOT treated as inside -- that case (the
+      // whole text of the anchor was replaced) is left to fuzzy matching.
+      const hunkIsInside =
+        start <= hunk.oldStart &&
+        end >= hunk.oldEnd &&
+        (start < hunk.oldStart || end > hunk.oldEnd);
+      if (!hunkIsInside) {
+        // An edge of the anchor is at or inside the hunk -- go fuzzy.
+        const oldLength = hunk.oldEnd - hunk.oldStart;
+        const ratio = oldLength > 0 ? (start - hunk.oldStart) / oldLength : 0;
         const estimatedOffset = hunk.newStart + Math.round(ratio * (hunk.newEnd - hunk.newStart));
         return [false, estimatedOffset, 0];
       }
-      // Hunk is inside the mark -- offset stays, length adjusts by the net length change of the
+      // Hunk is inside the anchor -- offset stays, length adjusts by the net length change of the
       // hunk itself.
       lengthDelta += hunk.newEnd - hunk.newStart - (hunk.oldEnd - hunk.oldStart);
       continue;
     }
-    // Hunk is before the mark -- accumulate its net length change.
+    // Hunk is before the anchor -- accumulate its net length change.
     offsetDelta += hunk.newEnd - hunk.newStart - (hunk.oldEnd - hunk.oldStart);
   }
-  return [true, markStart + offsetDelta, mark.length + lengthDelta];
+  return [true, start + offsetDelta, anchor.length + lengthDelta];
 }
 
 /**
- * Resolve a mark using fuzzy matching when the diff-based offset mapping is not exact (the mark
+ * Resolves an anchor by fuzzy matching when the diff-based offset mapping is not exact (the anchor
  * overlaps a changed region).
  *
- * Strategy: 1. Search for the selected text itself near the expected offset (exact match first,
- * then fuzzy). If found, done. 2. Search for before/after context. If one exists but failed to
- * match, the neighborhood is gone -- stale. Otherwise compute the mark region [start, end) from
- * matched contexts. 3. Full-content scan for the selected text. If found at a different location,
- * the mark was moved -- resolve there. 4. If nothing found anywhere, the mark is stale. Otherwise
- * resolve to [start, end) (may be zero-length if the text was deleted).
+ * Strategy:
+ *
+ * 1. Search for the selected text itself near the expected offset. If found, done.
+ * 2. Search for before/after context. If one exists but failed to match, the neighborhood is
+ *    gone -- stale. Otherwise compute the anchor region [start, end) from matched contexts.
+ * 3. Full-content scan for the selected text. If found at a different location, the text was
+ *    moved -- resolve there.
+ * 4. If nothing found anywhere, the anchor is stale. Otherwise resolve to [start, end) (may be
+ *    zero-length if the text was deleted).
  */
-function fuzzyResolveMark<M extends Anchor>(
-  mark: M,
+function fuzzyResolve(
+  anchor: Anchor,
   tt: TokenizedText,
   expectedNewOffset: number,
   options?: ResolveOptions,
-): ResolvedMark<M> {
+): ResolvedSpan {
   const {
     contextFuzzyThreshold = DEFAULT_CONTEXT_FUZZY_THRESHOLD,
     searchRadiusMultiplier = DEFAULT_SEARCH_RADIUS_MULTIPLIER,
     minSearchRadius = DEFAULT_MIN_SEARCH_RADIUS,
   } = options ?? {};
 
-  // Search radius is in word units, scaled by the word count of the mark.
-  const markWords =
-    wordTokens(mark.beforeContext).length +
-    wordTokens(mark.selectedText).length +
-    wordTokens(mark.afterContext).length;
-  const radiusTokens = Math.max(minSearchRadius, searchRadiusMultiplier * markWords);
+  // Search radius is in word units, scaled by the word count of the anchor.
+  const anchorWords =
+    wordTokens(anchor.beforeContext).length +
+    wordTokens(anchor.selectedText).length +
+    wordTokens(anchor.afterContext).length;
+  const radiusTokens = Math.max(minSearchRadius, searchRadiusMultiplier * anchorWords);
 
   // Phase 1: find the selected text exactly near the expected offset.
-  const selectedOffset = tt.findExactInTokenWindow(mark.selectedText, {
+  const selectedOffset = tt.findExactInTokenWindow(anchor.selectedText, {
     near: expectedNewOffset,
     withinTokens: radiusTokens,
   });
   if (selectedOffset !== null) {
-    return {
-      ...mark,
-      offset: selectedOffset,
-      length: mark.selectedText.length,
-      selectedText: mark.selectedText,
-      status: "resolved",
-    };
+    return { offset: selectedOffset, length: anchor.selectedText.length, status: "resolved" };
   }
 
   // Phase 2: anchor via before/after context (token multiset fuzzy).
@@ -173,9 +159,9 @@ function fuzzyResolveMark<M extends Anchor>(
     return { startOffset: match.startOffset, nextOffset: match.nextOffset };
   }
 
-  const beforeResult = matchContext(mark.beforeContext, expectedNewOffset, "before");
+  const beforeResult = matchContext(anchor.beforeContext, expectedNewOffset, "before");
   const afterResult = matchContext(
-    mark.afterContext,
+    anchor.afterContext,
     // Anchor the after-context search at the end of the before match, else at the original
     // estimate.
     beforeResult?.nextOffset ?? expectedNewOffset,
@@ -184,49 +170,38 @@ function fuzzyResolveMark<M extends Anchor>(
 
   // A single context exists but failed -- neighborhood is gone, go stale.
   if (
-    (mark.beforeContext.length > 0 && !beforeResult) ||
-    (mark.afterContext.length > 0 && !afterResult)
+    (anchor.beforeContext.length > 0 && !beforeResult) ||
+    (anchor.afterContext.length > 0 && !afterResult)
   ) {
     return {
-      ...mark,
-      status: "stale",
       offset: beforeResult?.nextOffset ?? afterResult?.startOffset ?? expectedNewOffset,
       length: 0,
+      status: "stale",
     };
   }
 
   // Both contexts matched but in reversed order (afterContext sits before beforeContext): the
   // neighborhood structure is gone, go stale. Abutting contexts (afterStart == beforeEnd) are still
-  // valid (zero-length resolved mark) and stay resolved.
+  // valid (zero-length resolved span) and stay resolved.
   const beforeEnd = beforeResult?.nextOffset;
   const afterStart = afterResult?.startOffset;
   if (beforeEnd != null && afterStart != null && afterStart < beforeEnd) {
-    return {
-      ...mark,
-      status: "stale",
-      offset: beforeEnd,
-      length: 0,
-    };
+    return { offset: beforeEnd, length: 0, status: "stale" };
   }
 
   const start = beforeEnd ?? 0;
   const end = afterStart ?? tt.length;
 
   // Phase 3: full-content scan for the selected text (it may have moved).
-  const nearestOffset = tt.findExactNear(mark.selectedText, expectedNewOffset);
+  const nearestOffset = tt.findExactNear(anchor.selectedText, expectedNewOffset);
   // Nothing found anywhere -- stale.
   if (!beforeResult && !afterResult && nearestOffset === null) {
-    return { ...mark, status: "stale", length: 0 };
+    return { offset: anchor.offset, length: 0, status: "stale" };
   }
 
   // Full-content scan found the text elsewhere -- resolve at nearest occurrence.
   if (nearestOffset !== null) {
-    return {
-      ...mark,
-      offset: nearestOffset,
-      length: mark.selectedText.length,
-      status: "resolved",
-    };
+    return { offset: nearestOffset, length: anchor.selectedText.length, status: "resolved" };
   }
 
   // Resolve to [start, end), trimming surrounding separators that belong to the contexts rather
@@ -234,24 +209,13 @@ function fuzzyResolveMark<M extends Anchor>(
   // the original selectedText starts/ends with a word character (so a selection that genuinely
   // includes trailing punctuation keeps it).
   const raw = tt.text.slice(start, end);
-  const { startsWithWord, endsWithWord } = wordEdges(mark.selectedText);
+  const { startsWithWord, endsWithWord } = wordEdges(anchor.selectedText);
   const trimmed = trimContextSeparators(raw, startsWithWord, endsWithWord);
-  // If the selected text was deleted (empty gap), only treat it as a zero-length resolved mark when
+  // If the selected text was deleted (empty gap), only treat it as a zero-length resolved span when
   // BOTH contexts matched and abut -- that confidently locates where the text was. With a single
   // context (the other empty or missing), the selection is just gone: stale.
   if (trimmed.text.length === 0 && !(beforeResult && afterResult)) {
-    return {
-      ...mark,
-      status: "stale",
-      offset: start + trimmed.leading,
-      length: 0,
-    };
+    return { offset: start + trimmed.leading, length: 0, status: "stale" };
   }
-  return {
-    ...mark,
-    offset: start + trimmed.leading,
-    length: trimmed.text.length,
-    selectedText: trimmed.text,
-    status: "resolved",
-  };
+  return { offset: start + trimmed.leading, length: trimmed.text.length, status: "resolved" };
 }

@@ -39,13 +39,7 @@ export { jsonLogLayer } from "#/log.ts";
 export { layerMarksD1 } from "#/marks/marks_d1.ts";
 export { type MarkInput, Marks } from "#/marks/service.ts";
 export { Mark } from "#/marks/types.ts";
-export {
-  type MarkStatus,
-  type ResolvedMark,
-  type ResolveInput,
-  resolveMarks,
-  type ResolveOptions,
-} from "#/text/resolver.ts";
+export { resolveAnchors, type ResolvedSpan, type ResolveOptions } from "#/text/resolver.ts";
 export { type ModelCallRecord, ModelClient, StructuredParseError } from "#/model/service.ts";
 export { layerOpenRouter } from "#/model/openrouter.ts";
 export {

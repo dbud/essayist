@@ -3,34 +3,35 @@ import { assertObjectMatch } from "@std/assert/object-match";
 import { test } from "vitest";
 
 import type { Anchor } from "./anchor.ts";
-import { type ResolveOptions, resolveMarks } from "./resolver.ts";
+import { resolveAnchors, type ResolveOptions } from "./resolver.ts";
 
-type TestMark = Anchor & { id: string; comment: string };
-
-function createMark(overrides: Partial<TestMark> & { selectedText: string }): TestMark {
+function createAnchor(overrides: Partial<Anchor> & { selectedText: string }): Anchor {
   const {
-    id = `mark_${Math.random().toString(36).slice(2)}`,
     selectedText,
     beforeContext = "",
     afterContext = "",
-    comment = "test comment",
     offset = 0,
     length = selectedText.length,
   } = overrides;
-  return { id, selectedText, beforeContext, afterContext, comment, offset, length };
+  return { selectedText, beforeContext, afterContext, offset, length };
 }
 
+/** Resolves `anchors` in order, with the text of each span in `newContent`. */
 function resolve(
-  marks: TestMark[],
+  anchors: Anchor[],
   oldContent: string,
   newContent: string,
   options?: ResolveOptions,
 ) {
-  return resolveMarks({ marks, oldContent, newContent }, options);
+  const spans = resolveAnchors(new Map(anchors.entries()), oldContent, newContent, options);
+  return Array.from(spans.values(), (span) => ({
+    ...span,
+    selectedText: newContent.slice(span.offset, span.offset + span.length),
+  }));
 }
 
 // Arithmetic mapping (unchanged region)
-test("resolveMarks -- pure insertion inside mark region (no division by zero)", () => {
+test("resolveAnchors -- pure insertion inside mark region (no division by zero)", () => {
   /*
     old: "It has been used as a typing test since the late 1800s."
     new: "It has been used as a typing test since the aaaaaa late 1800s."
@@ -44,8 +45,8 @@ test("resolveMarks -- pure insertion inside mark region (no division by zero)", 
   const newContent = "It has been used as a typing test since the aaaaaa late 1800s.";
   const insertionLen = "aaaaaa ".length;
   const markStart = oldContent.indexOf("since the late");
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "since the late",
       offset: markStart,
       beforeContext: "It has been used as a typing test ",
@@ -53,7 +54,7 @@ test("resolveMarks -- pure insertion inside mark region (no division by zero)", 
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -64,7 +65,7 @@ test("resolveMarks -- pure insertion inside mark region (no division by zero)", 
   });
 });
 
-test("resolveMarks -- insertion before mark shifts offset right", () => {
+test("resolveAnchors -- insertion before mark shifts offset right", () => {
   /*
     "The fox jumps"
     "The quick fox jumps"
@@ -75,15 +76,15 @@ test("resolveMarks -- insertion before mark shifts offset right", () => {
   */
   const oldContent = "The fox jumps";
   const newContent = "The quick fox jumps";
-  const marks = [createMark({ selectedText: "fox", offset: 4 })];
+  const anchors = [createAnchor({ selectedText: "fox", offset: 4 })];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], { status: "resolved", offset: 10 });
 });
 
-test("resolveMarks -- deletion before mark shifts offset left", () => {
+test("resolveAnchors -- deletion before mark shifts offset left", () => {
   /*
     "The quick brown fox"
     "The brown fox"
@@ -94,15 +95,15 @@ test("resolveMarks -- deletion before mark shifts offset left", () => {
   */
   const oldContent = "The quick brown fox";
   const newContent = "The brown fox";
-  const marks = [createMark({ selectedText: "brown", offset: 10 })];
+  const anchors = [createAnchor({ selectedText: "brown", offset: 10 })];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], { status: "resolved", offset: 4 });
 });
 
-test("resolveMarks -- multiple edits before mark, cumulative delta", () => {
+test("resolveAnchors -- multiple edits before mark, cumulative delta", () => {
   /*
     "Alpha. Beta. Gamma. Delta."
     "One. Two. Gamma. Delta."
@@ -112,9 +113,9 @@ test("resolveMarks -- multiple edits before mark, cumulative delta", () => {
   */
   const oldContent = "Alpha. Beta. Gamma. Delta.";
   const newContent = "One. Two. Gamma. Delta.";
-  const marks = [createMark({ selectedText: "Gamma", offset: 13 })];
+  const anchors = [createAnchor({ selectedText: "Gamma", offset: 13 })];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -123,7 +124,7 @@ test("resolveMarks -- multiple edits before mark, cumulative delta", () => {
   });
 });
 
-test("resolveMarks -- edit after mark, offset unchanged", () => {
+test("resolveAnchors -- edit after mark, offset unchanged", () => {
   /*
     "The fox jumps over"
     "The fox leaps over"
@@ -134,26 +135,26 @@ test("resolveMarks -- edit after mark, offset unchanged", () => {
   */
   const oldContent = "The fox jumps over";
   const newContent = "The fox leaps over";
-  const marks = [createMark({ selectedText: "The ", offset: 0 })];
+  const anchors = [createAnchor({ selectedText: "The ", offset: 0 })];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], { status: "resolved", offset: 0 });
 });
 
-test("resolveMarks -- identical content, offset unchanged", () => {
+test("resolveAnchors -- identical content, offset unchanged", () => {
   const content = "The quick brown fox";
-  const marks = [createMark({ selectedText: "quick", offset: 4 })];
+  const anchors = [createAnchor({ selectedText: "quick", offset: 4 })];
 
-  const result = resolve(marks, content, content);
+  const result = resolve(anchors, content, content);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], { status: "resolved", offset: 4 });
 });
 
 // Phase 1: selected text found (exact or fuzzy)
-test("resolveMarks -- minor typo fix inside marked text (fuzzy)", () => {
+test("resolveAnchors -- minor typo fix inside marked text (fuzzy)", () => {
   /*
     "The quick brown fox"
     "The quik brown fox"
@@ -165,8 +166,8 @@ test("resolveMarks -- minor typo fix inside marked text (fuzzy)", () => {
   */
   const oldContent = "The quick brown fox";
   const newContent = "The quik brown fox";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "quick",
       offset: 4,
       beforeContext: "The ",
@@ -174,7 +175,7 @@ test("resolveMarks -- minor typo fix inside marked text (fuzzy)", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -185,7 +186,7 @@ test("resolveMarks -- minor typo fix inside marked text (fuzzy)", () => {
 });
 
 // Phase 2: context-driven resolution
-test("resolveMarks -- single word substituted (Phase 1 fails, Phase 2 resolves)", () => {
+test("resolveAnchors -- single word substituted (Phase 1 fails, Phase 2 resolves)", () => {
   /*
     "The quick brown fox"
     "The slow brown fox"
@@ -198,8 +199,8 @@ test("resolveMarks -- single word substituted (Phase 1 fails, Phase 2 resolves)"
   */
   const oldContent = "The quick brown fox";
   const newContent = "The slow brown fox";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "quick",
       offset: 4,
       beforeContext: "The ",
@@ -207,13 +208,13 @@ test("resolveMarks -- single word substituted (Phase 1 fails, Phase 2 resolves)"
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], { status: "resolved", selectedText: "slow" });
 });
 
-test("resolveMarks -- sentence completely rewritten, both contexts intact", () => {
+test("resolveAnchors -- sentence completely rewritten, both contexts intact", () => {
   /*
     old: "Writing is a craft that requires patience and dedication."
     new: "Writing is an art that demands patience and dedication."
@@ -229,8 +230,8 @@ test("resolveMarks -- sentence completely rewritten, both contexts intact", () =
   */
   const oldContent = "Writing is a craft that requires patience and dedication.";
   const newContent = "Writing is an art that demands patience and dedication.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "a craft that requires",
       offset: 11,
       beforeContext: "Writing is ",
@@ -238,7 +239,7 @@ test("resolveMarks -- sentence completely rewritten, both contexts intact", () =
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -248,7 +249,7 @@ test("resolveMarks -- sentence completely rewritten, both contexts intact", () =
   });
 });
 
-test("resolveMarks -- paragraph rewritten, context fuzzy-matches at boundary", () => {
+test("resolveAnchors -- paragraph rewritten, context fuzzy-matches at boundary", () => {
   /*
     old: "The conclusion of the previous section was clear and well supported. The entire paragraph needs complete revision. The next section begins with an introduction."
     new: "The conclusion of the previous section was clear and somewhat supported. The entire paragraph was completely rewritten from scratch. The next section begins with an introduction."
@@ -268,8 +269,8 @@ test("resolveMarks -- paragraph rewritten, context fuzzy-matches at boundary", (
     "The conclusion of the previous section was clear and well supported. The entire paragraph needs complete revision. The next section begins with an introduction.";
   const newContent =
     "The conclusion of the previous section was clear and somewhat supported. The entire paragraph was completely rewritten from scratch. The next section begins with an introduction.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "The entire paragraph needs complete revision.",
       offset: oldContent.indexOf("The entire paragraph needs complete revision."),
       beforeContext: "The conclusion of the previous section was clear and well supported. ",
@@ -277,7 +278,7 @@ test("resolveMarks -- paragraph rewritten, context fuzzy-matches at boundary", (
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -288,7 +289,7 @@ test("resolveMarks -- paragraph rewritten, context fuzzy-matches at boundary", (
   });
 });
 
-test("resolveMarks -- sentence deleted, contexts abut, zero-length resolved mark", () => {
+test("resolveAnchors -- sentence deleted, contexts abut, zero-length resolved mark", () => {
   /*
     old: "Keep this.Delete this.Keep that."
     new: "Keep this.Keep that."
@@ -305,8 +306,8 @@ test("resolveMarks -- sentence deleted, contexts abut, zero-length resolved mark
   */
   const oldContent = "Keep this.Delete this.Keep that.";
   const newContent = "Keep this.Keep that.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "Delete this.",
       offset: oldContent.indexOf("Delete this."),
       beforeContext: "Keep this.",
@@ -314,7 +315,7 @@ test("resolveMarks -- sentence deleted, contexts abut, zero-length resolved mark
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -324,7 +325,7 @@ test("resolveMarks -- sentence deleted, contexts abut, zero-length resolved mark
   });
 });
 
-test("resolveMarks -- long context with small edit near boundary", () => {
+test("resolveAnchors -- long context with small edit near boundary", () => {
   /*
     Context is long (~200 chars) and covers the edited region.
     Fuzzy matching should still find it because most of the context is unchanged.
@@ -339,8 +340,8 @@ test("resolveMarks -- long context with small edit near boundary", () => {
   const oldContent = `${preamble}The marked text.${postamble}`;
   const newContent = `${preamble}Completely rewritten.${postamble}`;
 
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "The marked text.",
       offset: preamble.length,
       beforeContext: preamble,
@@ -348,7 +349,7 @@ test("resolveMarks -- long context with small edit near boundary", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -358,7 +359,7 @@ test("resolveMarks -- long context with small edit near boundary", () => {
   });
 });
 
-test("resolveMarks -- only beforeContext matches, stale zero-length at end of match", () => {
+test("resolveAnchors -- only beforeContext matches, stale zero-length at end of match", () => {
   /*
     old: "The quick brown fox jumps over the lazy dog."
     new: "The quick brown cat leaps over something entirely different."
@@ -375,8 +376,8 @@ test("resolveMarks -- only beforeContext matches, stale zero-length at end of ma
   */
   const oldContent = "The quick brown fox jumps over the lazy dog.";
   const newContent = "The quick brown cat leaps over something entirely different.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "fox",
       offset: oldContent.indexOf("fox"),
       beforeContext: "The quick brown ",
@@ -384,7 +385,7 @@ test("resolveMarks -- only beforeContext matches, stale zero-length at end of ma
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -394,7 +395,7 @@ test("resolveMarks -- only beforeContext matches, stale zero-length at end of ma
   });
 });
 
-test("resolveMarks -- only afterContext matches, stale zero-length at start of match", () => {
+test("resolveAnchors -- only afterContext matches, stale zero-length at start of match", () => {
   /*
     old: "The opening sentence was changed completely. The quick brown fox jumps over the lazy dog."
     new: "Totally new opening here. A fast gray cat leaps over the lazy dog."
@@ -412,8 +413,8 @@ test("resolveMarks -- only afterContext matches, stale zero-length at start of m
   const oldContent =
     "The opening sentence was changed completely. The quick brown fox jumps over the lazy dog.";
   const newContent = "Totally new opening here. A fast gray cat leaps over the lazy dog.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "The quick brown fox",
       offset: oldContent.indexOf("The quick brown fox"),
       beforeContext: "The opening sentence was changed completely. ",
@@ -421,7 +422,7 @@ test("resolveMarks -- only afterContext matches, stale zero-length at start of m
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -431,7 +432,7 @@ test("resolveMarks -- only afterContext matches, stale zero-length at start of m
   });
 });
 
-test("resolveMarks -- empty beforeContext (mark at content start)", () => {
+test("resolveAnchors -- empty beforeContext (mark at content start)", () => {
   /*
     old: "Hello world today"
     new: "Goodbye world today"
@@ -448,8 +449,8 @@ test("resolveMarks -- empty beforeContext (mark at content start)", () => {
   */
   const oldContent = "Hello world today";
   const newContent = "Goodbye world today";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "Hello",
       offset: 0,
       beforeContext: "",
@@ -457,7 +458,7 @@ test("resolveMarks -- empty beforeContext (mark at content start)", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -468,7 +469,7 @@ test("resolveMarks -- empty beforeContext (mark at content start)", () => {
   });
 });
 
-test("resolveMarks -- empty afterContext (mark at content end)", () => {
+test("resolveAnchors -- empty afterContext (mark at content end)", () => {
   /*
     old: "Hello world today"
     new: "Hello world yesterday"
@@ -485,8 +486,8 @@ test("resolveMarks -- empty afterContext (mark at content end)", () => {
            */
   const oldContent = "Hello world today";
   const newContent = "Hello world yesterday";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "today",
       offset: oldContent.indexOf("today"),
       beforeContext: "Hello world ",
@@ -494,7 +495,7 @@ test("resolveMarks -- empty afterContext (mark at content end)", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   const offset = "Hello world ".length;
@@ -506,7 +507,7 @@ test("resolveMarks -- empty afterContext (mark at content end)", () => {
   });
 });
 
-test("resolveMarks -- both contexts empty (selectedText is entire content)", () => {
+test("resolveAnchors -- both contexts empty (selectedText is entire content)", () => {
   /*
     old: "Hello world"
     new: "Goodbye world"
@@ -523,8 +524,8 @@ test("resolveMarks -- both contexts empty (selectedText is entire content)", () 
   */
   const oldContent = "Hello world";
   const newContent = "Goodbye world";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "Hello world",
       offset: 0,
       beforeContext: "",
@@ -532,7 +533,7 @@ test("resolveMarks -- both contexts empty (selectedText is entire content)", () 
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -544,7 +545,7 @@ test("resolveMarks -- both contexts empty (selectedText is entire content)", () 
 });
 
 // Phase 3: full-content exact match (moved text)
-test("resolveMarks -- selected text cut and pasted elsewhere", () => {
+test("resolveAnchors -- selected text cut and pasted elsewhere", () => {
   /*
     old: "First part. Middle part. Last part."
     new: "First part. Last part. Middle part."
@@ -562,8 +563,8 @@ test("resolveMarks -- selected text cut and pasted elsewhere", () => {
   */
   const oldContent = "First part. Middle part. Last part.";
   const newContent = "First part. Last part. Middle part.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "Middle part",
       offset: oldContent.indexOf("Middle part"),
       beforeContext: "First part. ",
@@ -571,7 +572,7 @@ test("resolveMarks -- selected text cut and pasted elsewhere", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -580,7 +581,7 @@ test("resolveMarks -- selected text cut and pasted elsewhere", () => {
   });
 });
 
-test("resolveMarks -- Phase 3 finds moved text when contexts become adjacent", () => {
+test("resolveAnchors -- Phase 3 finds moved text when contexts become adjacent", () => {
   /*
     The selected text appears in the new content but far from the
     expected offset. Phase 1's search radius is too small to reach it.
@@ -595,8 +596,8 @@ test("resolveMarks -- Phase 3 finds moved text when contexts become adjacent", (
   const oldContent = filler + filler + before + selected + after + filler + filler;
   const newContent = selected + filler + filler + filler + before + after + filler;
 
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: selected,
       offset: oldContent.indexOf(selected),
       beforeContext: before,
@@ -606,7 +607,7 @@ test("resolveMarks -- Phase 3 finds moved text when contexts become adjacent", (
 
   // With a small search radius, Phase 1 can't reach selectedText at offset 0. Phase 2 finds
   // before/after adjacent -> empty gap -> fall through. Phase 3 finds selectedText at offset 0.
-  const result = resolve(marks, oldContent, newContent, {
+  const result = resolve(anchors, oldContent, newContent, {
     minSearchRadius: 2,
     searchRadiusMultiplier: 1,
   });
@@ -621,7 +622,7 @@ test("resolveMarks -- Phase 3 finds moved text when contexts become adjacent", (
 });
 
 // Stale
-test("resolveMarks -- marked region and all context deleted entirely", () => {
+test("resolveAnchors -- marked region and all context deleted entirely", () => {
   /*
     old: "Unique preamble. Marked text. Unique postamble."
     new: "Completely different content with no overlap."
@@ -633,8 +634,8 @@ test("resolveMarks -- marked region and all context deleted entirely", () => {
   */
   const oldContent = "Unique preamble. Marked text. Unique postamble.";
   const newContent = "Completely different content with no overlap.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "Marked text",
       offset: oldContent.indexOf("Marked text"),
       beforeContext: "Unique preamble. ",
@@ -642,14 +643,14 @@ test("resolveMarks -- marked region and all context deleted entirely", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], { status: "stale", length: 0 });
 });
 
 // Options/parameters
-test("resolveMarks -- selected text with 1-char edit resolves via context", () => {
+test("resolveAnchors -- selected text with 1-char edit resolves via context", () => {
   /*
     old: "The quick brown fox jumps over the lazy dog."
     new: "The quik brown fox leaps over the lazy dog."
@@ -662,8 +663,8 @@ test("resolveMarks -- selected text with 1-char edit resolves via context", () =
   */
   const oldContent = "The quick brown fox jumps over the lazy dog.";
   const newContent = "The quik brown fox leaps over the lazy dog.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "quick",
       offset: 4,
       beforeContext: "The ",
@@ -671,7 +672,7 @@ test("resolveMarks -- selected text with 1-char edit resolves via context", () =
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent, {
+  const result = resolve(anchors, oldContent, newContent, {
     contextFuzzyThreshold: 0.7,
   });
 
@@ -679,7 +680,7 @@ test("resolveMarks -- selected text with 1-char edit resolves via context", () =
   assertObjectMatch(result[0], { status: "resolved", selectedText: "quik" });
 });
 
-test("resolveMarks -- insertion inside a mark spanning multiple lines", () => {
+test("resolveAnchors -- insertion inside a mark spanning multiple lines", () => {
   /*
     Mark spans the entire content. A insertion (".     ") is made inside
     the mark (after "fox"). The mark should expand to include the
@@ -696,8 +697,8 @@ test("resolveMarks -- insertion inside a mark spanning multiple lines", () => {
     "This sentence contains every letter of the alphabet." +
     "\n" +
     "It has been used as a typing test since the late 1800s.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: oldContent,
       offset: 0,
       length: oldContent.length,
@@ -706,7 +707,7 @@ test("resolveMarks -- insertion inside a mark spanning multiple lines", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -717,7 +718,7 @@ test("resolveMarks -- insertion inside a mark spanning multiple lines", () => {
   });
 });
 
-test("resolveMarks -- deletion and insertion inside full-content mark", () => {
+test("resolveAnchors -- deletion and insertion inside full-content mark", () => {
   /*
     old: "The quick brown fox jumps over a lazy dog"
     new: "The quick fox jumps over a very lazy dog"
@@ -730,8 +731,8 @@ test("resolveMarks -- deletion and insertion inside full-content mark", () => {
   const oldContent = "The quick brown fox jumps over a lazy dog";
   const newContent = "The quick fox jumps over a very lazy dog";
 
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: oldContent,
       offset: 0,
       length: oldContent.length,
@@ -740,7 +741,7 @@ test("resolveMarks -- deletion and insertion inside full-content mark", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -758,7 +759,7 @@ test("resolveMarks -- deletion and insertion inside full-content mark", () => {
 // mark. `offsetDelta += hunk.newEnd - hunk.oldEnd` re-adds the prior hunks' shift that is already
 // baked into `hunk.newEnd`. The correct delta is the net length change of the hunk itself: `(newEnd
 // - newStart) - (oldEnd - oldStart)`.
-test("resolveMarks -- multiple separated hunks before mark apply only their own net delta", () => {
+test("resolveAnchors -- multiple separated hunks before mark apply only their own net delta", () => {
   /*
       old: "A B C MARK"
       new: "AAAA B Y MARK"
@@ -770,9 +771,9 @@ test("resolveMarks -- multiple separated hunks before mark apply only their own 
     */
   const oldContent = "A B C MARK";
   const newContent = "AAAA B Y MARK";
-  const marks = [createMark({ selectedText: "MARK", offset: 6 })];
+  const anchors = [createAnchor({ selectedText: "MARK", offset: 6 })];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -786,7 +787,7 @@ test("resolveMarks -- multiple separated hunks before mark apply only their own 
 // Bug 2: a mark whose start coincides with the start of a hunk (e.g. a whole-document mark with an
 // edit at offset 0) is NOT treated as "strictly inside" -- `markStart < hunk.oldStart` is strict --
 // so it falls through to fuzzy matching, which shrinks and shifts the mark.
-test("resolveMarks -- whole-content mark with edit at start boundary stays resolved", () => {
+test("resolveAnchors -- whole-content mark with edit at start boundary stays resolved", () => {
   /*
       old: "Hello world."
       new: "Jello world."
@@ -796,15 +797,15 @@ test("resolveMarks -- whole-content mark with edit at start boundary stays resol
     */
   const oldContent = "Hello world.";
   const newContent = "Jello world.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: oldContent,
       offset: 0,
       length: oldContent.length,
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -817,7 +818,7 @@ test("resolveMarks -- whole-content mark with edit at start boundary stays resol
 
 // Bug 3: same boundary issue at the END of a whole-content mark. `markEnd > hunk.oldEnd` is strict,
 // so an edit whose hunk ends exactly at markEnd goes fuzzy and the mark shrinks.
-test("resolveMarks -- whole-content mark with edit at end boundary stays resolved", () => {
+test("resolveAnchors -- whole-content mark with edit at end boundary stays resolved", () => {
   /*
       old: "Hello world foo"
       new: "Hello world FOO"
@@ -827,15 +828,15 @@ test("resolveMarks -- whole-content mark with edit at end boundary stays resolve
     */
   const oldContent = "Hello world foo";
   const newContent = "Hello world FOO";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: oldContent,
       offset: 0,
       length: oldContent.length,
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -849,7 +850,7 @@ test("resolveMarks -- whole-content mark with edit at end boundary stays resolve
 // Bug 4: the word-token diff drops leading whitespace (the tokenizer `\S+\s*` only captures
 // trailing whitespace per token). Inserting whitespace at the very start of the document produces
 // NO hunks, so marks keep their old offsets and selectedText drifts.
-test("resolveMarks -- leading-whitespace insertion migrates mark offsets", () => {
+test("resolveAnchors -- leading-whitespace insertion migrates mark offsets", () => {
   /*
       old: "Hello world"
       new: "  Hello world"
@@ -858,9 +859,9 @@ test("resolveMarks -- leading-whitespace insertion migrates mark offsets", () =>
     */
   const oldContent = "Hello world";
   const newContent = "  Hello world";
-  const marks = [createMark({ selectedText: "Hello", offset: 0 })];
+  const anchors = [createAnchor({ selectedText: "Hello", offset: 0 })];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -874,7 +875,7 @@ test("resolveMarks -- leading-whitespace insertion migrates mark offsets", () =>
 // Bug 5: in fuzzyResolveMark, Phase 1's exact-match step used `text.indexOf(pattern, start)`,
 // which returns the LEFTMOST occurrence in the search window -- not the occurrence nearest
 // `expectedNewOffset`. With repeated text the mark could latch onto the wrong copy.
-test("resolveMarks -- Phase 1 exact match picks nearest occurrence among duplicates", () => {
+test("resolveAnchors -- Phase 1 exact match picks nearest occurrence among duplicates", () => {
   /*
       old: "word   word"
       new: "word word"
@@ -886,9 +887,9 @@ test("resolveMarks -- Phase 1 exact match picks nearest occurrence among duplica
     */
   const oldContent = "word   word";
   const newContent = "word word";
-  const marks = [createMark({ selectedText: "word", offset: 6 })];
+  const anchors = [createAnchor({ selectedText: "word", offset: 6 })];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -903,7 +904,7 @@ test("resolveMarks -- Phase 1 exact match picks nearest occurrence among duplica
 // order (afterContext appears BEFORE beforeContext in the new text), `beforeEnd =
 // beforeResult.nextOffset` ends up GREATER than `afterStart = afterResult.startOffset`. The code
 // still resolves (to a zero-length, out-of-bounds mark) instead of going stale.
-test("resolveMarks -- reversed contexts produce a stale mark", () => {
+test("resolveAnchors -- reversed contexts produce a stale mark", () => {
   /*
       old: "BEFORE XXX AFTER"
       new: "AFTER YYY BEFORE"
@@ -913,8 +914,8 @@ test("resolveMarks -- reversed contexts produce a stale mark", () => {
     */
   const oldContent = "BEFORE XXX AFTER";
   const newContent = "AFTER YYY BEFORE";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "XXX",
       offset: oldContent.indexOf("XXX"),
       beforeContext: "BEFORE ",
@@ -922,14 +923,14 @@ test("resolveMarks -- reversed contexts produce a stale mark", () => {
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], { status: "stale", length: 0 });
 });
 
 // Token-based context matching (Phase 2 robustness)
-test("resolveMarks -- clause reorder within afterContext stays resolved", () => {
+test("resolveAnchors -- clause reorder within afterContext stays resolved", () => {
   /*
     beforeContext is intact, the marked word is rewritten, and the
     afterContext has its clauses reordered ("she needed milk and eggs"
@@ -940,8 +941,8 @@ test("resolveMarks -- clause reorder within afterContext stays resolved", () => 
     "She quickly ran to the store MARKED because she needed milk and eggs for the cake recipe.";
   const newContent =
     "She quickly ran to the store CHANGED because milk and eggs were needed for the cake recipe.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "MARKED",
       offset: oldContent.indexOf("MARKED"),
       beforeContext: "She quickly ran to the store ",
@@ -949,7 +950,7 @@ test("resolveMarks -- clause reorder within afterContext stays resolved", () => 
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -959,7 +960,7 @@ test("resolveMarks -- clause reorder within afterContext stays resolved", () => 
   });
 });
 
-test("resolveMarks -- punctuation tweak in context does not break Phase 2", () => {
+test("resolveAnchors -- punctuation tweak in context does not break Phase 2", () => {
   /*
     The marked word is rewritten (Phase 2 invoked) and a comma in the
     beforeContext is removed. Token matching ignores punctuation, so
@@ -967,8 +968,8 @@ test("resolveMarks -- punctuation tweak in context does not break Phase 2", () =
   */
   const oldContent = "She said, hello there friend.";
   const newContent = "She said hi there friend.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "hello",
       offset: oldContent.indexOf("hello"),
       beforeContext: "She said, ",
@@ -976,7 +977,7 @@ test("resolveMarks -- punctuation tweak in context does not break Phase 2", () =
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -985,7 +986,7 @@ test("resolveMarks -- punctuation tweak in context does not break Phase 2", () =
   });
 });
 
-test("resolveMarks -- paragraph reflow (newline to space) in context stays resolved", () => {
+test("resolveAnchors -- paragraph reflow (newline to space) in context stays resolved", () => {
   /*
     The marked word is rewritten and the paragraph break before it is
     joined into a space. Token matching is blind to whitespace shape,
@@ -993,8 +994,8 @@ test("resolveMarks -- paragraph reflow (newline to space) in context stays resol
   */
   const oldContent = "First paragraph ends here.\n\nSecond paragraph has the MARKED word in it.";
   const newContent = "First paragraph ends here. Second paragraph has the REWRITTEN word in it.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "MARKED",
       offset: oldContent.indexOf("MARKED"),
       beforeContext: "First paragraph ends here.\n\nSecond paragraph has the ",
@@ -1002,7 +1003,7 @@ test("resolveMarks -- paragraph reflow (newline to space) in context stays resol
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -1011,15 +1012,15 @@ test("resolveMarks -- paragraph reflow (newline to space) in context stays resol
   });
 });
 
-test("resolveMarks -- resolved selectedText excludes surrounding whitespace", () => {
+test("resolveAnchors -- resolved selectedText excludes surrounding whitespace", () => {
   /*
     A word mark resolved via context matching should not pick up the
     spaces around the selected word (the contexts own those separators).
   */
   const oldContent = "The quick brown fox jumps.";
   const newContent = "The slow brown fox jumps.";
-  const marks = [
-    createMark({
+  const anchors = [
+    createAnchor({
       selectedText: "quick",
       offset: oldContent.indexOf("quick"),
       beforeContext: "The ",
@@ -1027,7 +1028,7 @@ test("resolveMarks -- resolved selectedText excludes surrounding whitespace", ()
     }),
   ];
 
-  const result = resolve(marks, oldContent, newContent);
+  const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
@@ -1038,19 +1039,17 @@ test("resolveMarks -- resolved selectedText excludes surrounding whitespace", ()
   });
 });
 
-test("resolveMarks -- every mark keeps its id and other fields, resolved or stale", () => {
+test("resolveAnchors -- keeps the key of each anchor, resolved or stale", () => {
   const oldContent = "The quick brown fox";
-  const mark = createMark({
-    id: "m1",
-    comment: "a note",
+  const anchor = createAnchor({
     selectedText: "quick",
     offset: 4,
     beforeContext: "The ",
     afterContext: " brown",
   });
   for (const newContent of [oldContent, `${oldContent} jumps`, "The qwick brown fox", "gone"]) {
-    const [result] = resolve([mark], oldContent, newContent);
-    assertObjectMatch(result, { id: "m1", comment: "a note" });
+    const spans = resolveAnchors(new Map([["m1", anchor]]), oldContent, newContent);
+    assertEquals([...spans.keys()], ["m1"]);
   }
-  assertEquals(resolve([mark], oldContent, "gone")[0].status, "stale");
+  assertEquals(resolve([anchor], oldContent, "gone")[0].status, "stale");
 });
