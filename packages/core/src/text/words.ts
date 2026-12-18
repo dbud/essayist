@@ -38,8 +38,8 @@ export interface TokenFuzzyMatch {
   score: number;
 }
 
-/** A text plus its word-tokenization, with search and context-capture methods in word units. */
-export class TokenizedText {
+/** The words of a text, with search and context capture in word units. */
+export class Words {
   readonly #text: string;
   readonly #tokens: Token[];
 

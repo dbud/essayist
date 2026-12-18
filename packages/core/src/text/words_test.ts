@@ -3,80 +3,80 @@ import { assertExists } from "@std/assert/exists";
 import { assertObjectMatch } from "@std/assert/object-match";
 import { test } from "vitest";
 
-import { TokenizedText, tokenDiceSimilarity, wordTokens } from "./tokenized.ts";
+import { Words, tokenDiceSimilarity, wordTokens } from "./words.ts";
 
-// TokenizedText.findExactNear -- exact match nearest to a point
+// Words.findExactNear -- exact match nearest to a point
 
-test("TokenizedText.findExactNear -- match nearest to a point", () => {
-  const tt = new TokenizedText("hello world");
+test("Words.findExactNear -- match nearest to a point", () => {
+  const tt = new Words("hello world");
   assertEquals(tt.findExactNear("world", 6), 6);
 });
 
-test("TokenizedText.findExactNear -- offset is relative to full text", () => {
-  const tt = new TokenizedText("xxx hello world");
+test("Words.findExactNear -- offset is relative to full text", () => {
+  const tt = new Words("xxx hello world");
   assertEquals(tt.findExactNear("hello", 8), 4);
 });
 
-test("TokenizedText.findExactNear -- near start clamps to 0", () => {
-  const tt = new TokenizedText("hello world");
+test("Words.findExactNear -- near start clamps to 0", () => {
+  const tt = new Words("hello world");
   assertEquals(tt.findExactNear("hello", 0), 0);
 });
 
-test("TokenizedText.findExactNear -- near end clamps to text length", () => {
-  const tt = new TokenizedText("hello world");
+test("Words.findExactNear -- near end clamps to text length", () => {
+  const tt = new Words("hello world");
   assertEquals(tt.findExactNear("world", 11), 6);
 });
 
-test("TokenizedText.findExactNear -- pattern longer than text returns null", () => {
-  const tt = new TokenizedText("hello world");
+test("Words.findExactNear -- pattern longer than text returns null", () => {
+  const tt = new Words("hello world");
   assertEquals(tt.findExactNear("hello world!", 0), null);
 });
 
-test("TokenizedText.findExactNear -- empty text returns null", () => {
-  const tt = new TokenizedText("");
+test("Words.findExactNear -- empty text returns null", () => {
+  const tt = new Words("");
   assertEquals(tt.findExactNear("hello", 0), null);
 });
 
-test("TokenizedText.findExactNear -- no exact occurrence returns null", () => {
+test("Words.findExactNear -- no exact occurrence returns null", () => {
   // "hallo" is not in the text; with exact-only matching this returns null (a near-match is
   // resolved later via context anchoring, not here).
-  const tt = new TokenizedText("hello world goodbye");
+  const tt = new Words("hello world goodbye");
   assertEquals(tt.findExactNear("hallo", 3), null);
 });
 
-test("TokenizedText.findExactNear -- finds near known position after edit", () => {
-  const tt = new TokenizedText("The quick brown fox jumps over the lazy cat.");
+test("Words.findExactNear -- finds near known position after edit", () => {
+  const tt = new Words("The quick brown fox jumps over the lazy cat.");
   assertEquals(tt.findExactNear("lazy", 35), 35);
 });
 
-test("TokenizedText.findExactNear -- nearest occurrence wins over leftmost", () => {
+test("Words.findExactNear -- nearest occurrence wins over leftmost", () => {
   // Repeated text: nearest occurrence to the center wins, not the leftmost.
-  const tt = new TokenizedText("foo bar foo bar");
+  const tt = new Words("foo bar foo bar");
   assertEquals(tt.findExactNear("foo", 10), 8);
   // No occurrence anywhere.
-  const tt2 = new TokenizedText("hello world");
+  const tt2 = new Words("hello world");
   assertEquals(tt2.findExactNear("missing", 0), null);
 });
 
-test("TokenizedText.findExactNear -- charRadius bounds the search", () => {
-  const tt = new TokenizedText("hello world");
+test("Words.findExactNear -- charRadius bounds the search", () => {
+  const tt = new Words("hello world");
   // "world" (5 chars) at offset 6 ends at 11, beyond [6 - 3, 6 + 3) = [3, 9).
   assertEquals(tt.findExactNear("world", 6, 3), null);
   // With a larger radius it's found.
   assertEquals(tt.findExactNear("world", 6, 5), 6);
 });
 
-// TokenizedText.findExactInTokenWindow -- exact match within a token window
+// Words.findExactInTokenWindow -- exact match within a token window
 
-test("TokenizedText.findExactInTokenWindow -- match within the window", () => {
-  const tt = new TokenizedText("alpha beta gamma delta");
+test("Words.findExactInTokenWindow -- match within the window", () => {
+  const tt = new Words("alpha beta gamma delta");
   assertEquals(tt.findExactInTokenWindow("beta", { near: 6, withinTokens: 1 }), 6);
 });
 
-test("TokenizedText.findExactInTokenWindow -- outside the window returns null", () => {
+test("Words.findExactInTokenWindow -- outside the window returns null", () => {
   // "hello" sits at offset 0, but the window around near=10 (in "world") covers only the "world"
   // token, so "hello" is out of range.
-  const tt = new TokenizedText("hello world");
+  const tt = new Words("hello world");
   assertEquals(tt.findExactInTokenWindow("hello", { near: 10, withinTokens: 0 }), null);
 });
 
@@ -130,10 +130,10 @@ test("tokenDiceSimilarity -- disjoint words score 0", () => {
   assertEquals(tokenDiceSimilarity(["a", "b"], ["c", "d"]), 0);
 });
 
-// TokenizedText.findFuzzyInTokenWindow -- word-multiset matching
+// Words.findFuzzyInTokenWindow -- word-multiset matching
 
-test("TokenizedText.findFuzzyInTokenWindow -- exact token sequence matches", () => {
-  const tt = new TokenizedText("alpha beta gamma delta");
+test("Words.findFuzzyInTokenWindow -- exact token sequence matches", () => {
+  const tt = new Words("alpha beta gamma delta");
   const result = tt.findFuzzyInTokenWindow("beta gamma", {
     near: 8,
     withinTokens: 20,
@@ -144,8 +144,8 @@ test("TokenizedText.findFuzzyInTokenWindow -- exact token sequence matches", () 
   assertObjectMatch(result, { startOffset: 6, nextOffset: 17, score: 1 });
 });
 
-test("TokenizedText.findFuzzyInTokenWindow -- reorder still matches", () => {
-  const tt = new TokenizedText("the quick brown fox");
+test("Words.findFuzzyInTokenWindow -- reorder still matches", () => {
+  const tt = new Words("the quick brown fox");
   const result = tt.findFuzzyInTokenWindow("brown quick the", {
     near: 0,
     withinTokens: 50,
@@ -157,8 +157,8 @@ test("TokenizedText.findFuzzyInTokenWindow -- reorder still matches", () => {
   assertEquals(result?.score, 1);
 });
 
-test("TokenizedText.findFuzzyInTokenWindow -- punctuation differences ignored", () => {
-  const tt = new TokenizedText("She said hello there.");
+test("Words.findFuzzyInTokenWindow -- punctuation differences ignored", () => {
+  const tt = new Words("She said hello there.");
   const result = tt.findFuzzyInTokenWindow("She said, hello there.", {
     near: 0,
     withinTokens: 50,
@@ -169,10 +169,10 @@ test("TokenizedText.findFuzzyInTokenWindow -- punctuation differences ignored", 
   assertEquals(result?.score, 1);
 });
 
-test("TokenizedText.findFuzzyInTokenWindow -- nextOffset points at the next word", () => {
+test("Words.findFuzzyInTokenWindow -- nextOffset points at the next word", () => {
   // beforeContext "alpha beta " -> nextOffset should be start of "gamma"
   const text = "alpha beta gamma delta";
-  const tt = new TokenizedText(text);
+  const tt = new Words(text);
   const result = tt.findFuzzyInTokenWindow("alpha beta", {
     near: 0,
     withinTokens: 50,
@@ -183,8 +183,8 @@ test("TokenizedText.findFuzzyInTokenWindow -- nextOffset points at the next word
   assertEquals(result?.nextOffset, text.indexOf("gamma"));
 });
 
-test("TokenizedText.findFuzzyInTokenWindow -- below threshold returns null", () => {
-  const tt = new TokenizedText("hello world");
+test("Words.findFuzzyInTokenWindow -- below threshold returns null", () => {
+  const tt = new Words("hello world");
   const result = tt.findFuzzyInTokenWindow("xyz abc", {
     near: 0,
     withinTokens: 50,
@@ -194,69 +194,69 @@ test("TokenizedText.findFuzzyInTokenWindow -- below threshold returns null", () 
   assertEquals(result, null);
 });
 
-// TokenizedText.captureBeforeContext -- whole-word context before a selection
+// Words.captureBeforeContext -- whole-word context before a selection
 
-test("TokenizedText.captureBeforeContext -- empty at start of document", () => {
-  const tt = new TokenizedText("Hello world");
+test("Words.captureBeforeContext -- empty at start of document", () => {
+  const tt = new Words("Hello world");
   assertEquals(tt.captureBeforeContext(0, 60), "");
 });
 
-test("TokenizedText.captureBeforeContext -- snaps to the word start at or before offset - span", () => {
+test("Words.captureBeforeContext -- snaps to the word start at or before offset - span", () => {
   const content = "alpha beta gamma delta MARK";
-  const tt = new TokenizedText(content);
+  const tt = new Words(content);
   const offset = content.indexOf("MARK");
   assertEquals(tt.captureBeforeContext(offset, 5), "delta ");
 });
 
-test("TokenizedText.captureBeforeContext -- larger span reaches further back", () => {
+test("Words.captureBeforeContext -- larger span reaches further back", () => {
   const content = "alpha beta gamma delta MARK";
-  const tt = new TokenizedText(content);
+  const tt = new Words(content);
   const offset = content.indexOf("MARK");
   assertEquals(tt.captureBeforeContext(offset, 7), "gamma delta ");
 });
 
-test("TokenizedText.captureBeforeContext -- includes a long preceding word in full (no cap)", () => {
+test("Words.captureBeforeContext -- includes a long preceding word in full (no cap)", () => {
   const content = `${"A".repeat(100)}MARK`;
-  const tt = new TokenizedText(content);
+  const tt = new Words(content);
   assertEquals(tt.captureBeforeContext(100, 10), "A".repeat(100));
 });
 
-test("TokenizedText.captureBeforeContext -- near document start captures from the beginning", () => {
+test("Words.captureBeforeContext -- near document start captures from the beginning", () => {
   const content = "hi MARK";
-  const tt = new TokenizedText(content);
+  const tt = new Words(content);
   const offset = content.indexOf("MARK");
   assertEquals(tt.captureBeforeContext(offset, 60), "hi ");
 });
 
-// TokenizedText.captureAfterContext -- whole-word context after a selection
+// Words.captureAfterContext -- whole-word context after a selection
 
-test("TokenizedText.captureAfterContext -- empty at end of document", () => {
-  const tt = new TokenizedText("Hello world");
+test("Words.captureAfterContext -- empty at end of document", () => {
+  const tt = new Words("Hello world");
   assertEquals(tt.captureAfterContext(11, 60), "");
 });
 
-test("TokenizedText.captureAfterContext -- snaps to the word end at or after start + span", () => {
+test("Words.captureAfterContext -- snaps to the word end at or after start + span", () => {
   const content = "MARK alpha beta";
-  const tt = new TokenizedText(content);
+  const tt = new Words(content);
   const start = content.indexOf("MARK") + 4;
   assertEquals(tt.captureAfterContext(start, 5), " alpha");
 });
 
-test("TokenizedText.captureAfterContext -- ends at word boundary, excludes trailing punct", () => {
+test("Words.captureAfterContext -- ends at word boundary, excludes trailing punct", () => {
   const content = "MARK First. Second.";
-  const tt = new TokenizedText(content);
+  const tt = new Words(content);
   const start = content.indexOf("MARK") + 4;
   assertEquals(tt.captureAfterContext(start, 5), " First");
 });
 
-test("TokenizedText.captureAfterContext -- includes a long following word in full (no cap)", () => {
+test("Words.captureAfterContext -- includes a long following word in full (no cap)", () => {
   const content = `MARK${"B".repeat(100)}`;
-  const tt = new TokenizedText(content);
+  const tt = new Words(content);
   assertEquals(tt.captureAfterContext(4, 10), "B".repeat(100));
 });
 
-test("TokenizedText.captureAfterContext -- near document end captures to the end of text", () => {
+test("Words.captureAfterContext -- near document end captures to the end of text", () => {
   const content = "MARK end";
-  const tt = new TokenizedText(content);
+  const tt = new Words(content);
   assertEquals(tt.captureAfterContext(4, 60), " end");
 });

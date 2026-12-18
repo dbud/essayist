@@ -13,7 +13,7 @@ import { ReviewPin } from "#/reviews/drive/pin.ts";
 import { constant } from "#/reviews/pass/bindings.ts";
 import { anchorText } from "#/text/anchor.ts";
 import { numberLines, offsetToLine } from "#/text/lines.ts";
-import { TokenizedText } from "#/text/tokenized.ts";
+import { Words } from "#/text/words.ts";
 
 import { commit } from "./commit.ts";
 import { outputType } from "./types.ts";
@@ -113,7 +113,7 @@ export const placeMarks = Effect.fn("placeMarks")(function* (
   const marks = yield* Marks;
   const { runId, fileId, versionId } = yield* ReviewPin;
   const { content } = yield* Files.use((files) => files.read(fileId, versionId));
-  const text = new TokenizedText(content);
+  const text = new Words(content);
 
   const place = (proposal: MarkProposal): Effect.Effect<Outcome> =>
     Effect.gen(function* () {

@@ -2,7 +2,7 @@ import type { Anchor } from "./anchor.ts";
 import { trimContextSeparators, wordEdges } from "./context.ts";
 import { computeDiff, type DiffHunk } from "./diff.ts";
 import type { Span } from "./span.ts";
-import { TokenizedText, wordTokens } from "./tokenized.ts";
+import { Words, wordTokens } from "./words.ts";
 
 /** Default fuzzy threshold for matching context (Phase 2). */
 export const DEFAULT_CONTEXT_FUZZY_THRESHOLD = 0.8;
@@ -42,12 +42,12 @@ export function resolveAnchors<K>(
   if (anchors.size === 0) return new Map();
 
   const hunks = computeDiff(oldContent, newContent);
-  const tokenizedText = new TokenizedText(newContent);
+  const words = new Words(newContent);
   return mapValues(anchors, (anchor) => {
     const [exact, offset, length] = mapOffset(anchor, hunks);
     return exact
       ? { offset, length, status: "resolved" }
-      : fuzzyResolve(anchor, tokenizedText, offset, options);
+      : fuzzyResolve(anchor, words, offset, options);
   });
 }
 
@@ -109,7 +109,7 @@ function mapOffset(anchor: Anchor, hunks: DiffHunk[]): [boolean, number, number]
  */
 function fuzzyResolve(
   anchor: Anchor,
-  tt: TokenizedText,
+  tt: Words,
   expectedNewOffset: number,
   options?: ResolveOptions,
 ): ResolvedSpan {

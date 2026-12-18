@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 
-import { TokenizedText, tokenDiceSimilarity, wordTokens } from "./tokenized.ts";
+import { Words, tokenDiceSimilarity, wordTokens } from "./words.ts";
 
-// Benchmarks the wTexts allocation inside the window pass of TokenizedText.findFuzzyInTokenWindow.
-// Run with: vitest bench src/text/tokenized.bench.ts (ignored by the regular test run).
+// Benchmarks the wTexts allocation inside the window pass of Words.findFuzzyInTokenWindow. Run
+// with: vitest bench src/text/words.bench.ts (ignored by the regular test run).
 
 const WORDS = [
   "the",
@@ -25,7 +25,7 @@ const WORDS = [
 ];
 
 const text = Array.from({ length: 2000 }, (_, i) => WORDS[i % WORDS.length]).join(" ");
-const tt = new TokenizedText(text);
+const tt = new Words(text);
 const pattern = "quick brown essay marks";
 const pTexts = wordTokens(pattern).map((t) => t.text);
 const tokens = Array.from({ length: 2000 }, (_, i) => ({ text: WORDS[i % WORDS.length] }));

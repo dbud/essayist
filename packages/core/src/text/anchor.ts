@@ -2,7 +2,7 @@ import { Option, Schema } from "effect";
 
 import { lineToOffset } from "./lines.ts";
 import { Span } from "./span.ts";
-import type { TokenizedText } from "./tokenized.ts";
+import type { Words } from "./words.ts";
 
 /** A span with its text and the words around it, for finding the span again in an edited text. */
 export const Anchor = Schema.Struct({
@@ -21,7 +21,7 @@ const CONTEXT_LENGTH = 60;
  * around it.
  */
 export function anchorText(
-  text: TokenizedText,
+  text: Words,
   { selectedText, line }: { readonly selectedText: string; readonly line?: number },
 ): Option.Option<Anchor> {
   const near = line === undefined ? 0 : lineToOffset(text.text, line);

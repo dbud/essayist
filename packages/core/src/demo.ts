@@ -8,7 +8,7 @@ import { Marks } from "./marks/service.ts";
 import { ReviewRuns } from "./reviews/service.ts";
 import { NOTHING_TO_RUN } from "./reviews/types.ts";
 import { anchorText } from "./text/anchor.ts";
-import { TokenizedText } from "./text/tokenized.ts";
+import { Words } from "./text/words.ts";
 
 /** The demo essay content, keyed by workspace path. Paragraphs are
  * single lines so mark selections can match exact substrings without whitespace ambiguity. */
@@ -105,7 +105,7 @@ export const seedDemoFiles = Effect.fn("seedDemoFiles")(function* () {
     }),
   );
   const marks = yield* Marks;
-  const text = new TokenizedText(demoFiles["essay.md"]);
+  const text = new Words(demoFiles["essay.md"]);
   for (const { label, comment, selectedText } of demoMarks) {
     const anchor = Option.getOrThrowWith(
       anchorText(text, { selectedText }),
