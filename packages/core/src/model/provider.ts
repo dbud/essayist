@@ -11,27 +11,31 @@ export const ModelCallUsage = Schema.Struct({
 });
 export type ModelCallUsage = typeof ModelCallUsage.Type;
 
-export interface Prompt {
-  readonly system: string;
-  readonly prompt: string;
-}
+export const Prompt = Schema.Struct({
+  system: Schema.String,
+  prompt: Schema.String,
+});
+export type Prompt = typeof Prompt.Type;
 
 export const Effort = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
 export type Effort = typeof Effort.Type;
 
-export interface ModelRequest extends Prompt {
+export const ModelRequest = Schema.Struct({
+  ...Prompt.fields,
   /** In order of preference. */
-  readonly models: readonly string[];
-  readonly effort?: Effort;
-}
+  models: Schema.Array(Schema.String),
+  effort: Schema.optional(Effort),
+});
+export type ModelRequest = typeof ModelRequest.Type;
 
-export interface ModelReply {
-  readonly text: string;
+export const ModelReply = Schema.Struct({
+  text: Schema.String,
   /** The model that answered. */
-  readonly model: string;
-  readonly reasoning?: string;
-  readonly usage?: ModelCallUsage;
-}
+  model: Schema.String,
+  reasoning: Schema.optional(Schema.String),
+  usage: Schema.optional(ModelCallUsage),
+});
+export type ModelReply = typeof ModelReply.Type;
 
 export class ModelProviderError extends Schema.TaggedError<ModelProviderError>()(
   "ModelProviderError",

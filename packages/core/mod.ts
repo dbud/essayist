@@ -55,6 +55,7 @@ export {
   type ModelRequest,
   type Prompt,
 } from "#/model/provider.ts";
+export { layerRemoteProvider, serveRemoteProvider } from "#/model/remote.ts";
 export { createStubModelClient, type StubModelOptions } from "#/model/stub.ts";
 export { type CheckedPass, readPass, withModel } from "#/reviews/pass/check.ts";
 export { RunDrivers, wakeStaleRuns } from "#/reviews/drive/drivers.ts";
