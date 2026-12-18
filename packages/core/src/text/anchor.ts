@@ -1,9 +1,9 @@
 import { Option } from "effect";
 
-import { lineToOffset } from "#/text/lines.ts";
-import type { TokenizedText } from "#/text/tokenized.ts";
+import type { MarkAnchor } from "#/marks/types.ts";
 
-import type { MarkAnchor } from "./types.ts";
+import { lineToOffset } from "./lines.ts";
+import type { TokenizedText } from "./tokenized.ts";
 
 /** Characters of context captured on each side of a mark, snapped to whole words. */
 const CONTEXT_SPAN = 60;

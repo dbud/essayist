@@ -2,8 +2,9 @@ import { assertEquals } from "@std/assert";
 import { assertObjectMatch } from "@std/assert/object-match";
 import { test } from "vitest";
 
+import type { MarkAnchor } from "#/marks/types.ts";
+
 import { type ResolveOptions, resolveMarks } from "./resolver.ts";
-import type { MarkAnchor } from "./types.ts";
 
 type TestMark = MarkAnchor & { id: string; comment: string };
 

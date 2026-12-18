@@ -4,10 +4,10 @@ import { Effect, Option } from "effect";
 
 import { DEFAULT_REVIEW_PASS_ID } from "./config/defaults.ts";
 import { Files } from "./files/service.ts";
-import { anchorText } from "./marks/anchor.ts";
 import { Marks } from "./marks/service.ts";
 import { ReviewRuns } from "./reviews/service.ts";
 import { NOTHING_TO_RUN } from "./reviews/types.ts";
+import { anchorText } from "./text/anchor.ts";
 import { TokenizedText } from "./text/tokenized.ts";
 
 /** The demo essay content, keyed by workspace path. Paragraphs are

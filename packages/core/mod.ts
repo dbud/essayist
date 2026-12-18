@@ -43,7 +43,7 @@ export {
   type ResolveInput,
   resolveMarks,
   type ResolveOptions,
-} from "#/marks/resolver.ts";
+} from "#/text/resolver.ts";
 export { type ModelCallRecord, ModelClient, StructuredParseError } from "#/model/service.ts";
 export { layerOpenRouter } from "#/model/openrouter.ts";
 export {

@@ -2,9 +2,8 @@ import { assertEquals } from "@std/assert";
 import { Option } from "effect";
 import { test } from "vitest";
 
-import { TokenizedText } from "#/text/tokenized.ts";
-
 import { anchorText } from "./anchor.ts";
+import { TokenizedText } from "./tokenized.ts";
 
 const offsetOf = (content: string, find: { selectedText: string; line?: number }) =>
   Option.map(anchorText(new TokenizedText(content), find), ({ offset }) => offset);

@@ -7,11 +7,11 @@ import {
   type ArtifactDecodeError,
   artifactsOf,
 } from "#/flow/artifacts.ts";
-import { anchorText } from "#/marks/anchor.ts";
 import { Marks } from "#/marks/service.ts";
 import type { Mark } from "#/marks/types.ts";
 import { ReviewPin } from "#/reviews/drive/pin.ts";
 import { constant } from "#/reviews/pass/bindings.ts";
+import { anchorText } from "#/text/anchor.ts";
 import { numberLines, offsetToLine } from "#/text/lines.ts";
 import { TokenizedText } from "#/text/tokenized.ts";
 
