@@ -117,6 +117,9 @@ export const placeMarks = Effect.fn("placeMarks")(function* (
   const place = (proposal: MarkProposal): Effect.Effect<Outcome> =>
     Effect.gen(function* () {
       if (!labels.includes(proposal.label)) return Result.fail(labelNotAllowed(proposal, labels));
+      if (proposal.selectedText.trim() === "") {
+        return Result.fail({ ...proposal, reason: "selected text is empty" });
+      }
       const anchor = anchorText(text, proposal);
       if (Option.isNone(anchor)) return Result.fail(textNotFound(proposal, text));
       const { label, comment } = proposal;

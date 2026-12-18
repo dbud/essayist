@@ -97,6 +97,21 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     }),
   );
 
+  it.effect("placeMarks -- rejects an empty selection", () =>
+    Effect.gen(function* () {
+      const pin = yield* pinOn("hello world");
+      const { rejected } = yield* place(pin, [
+        { selectedText: "", comment: "nothing", label: "grammar" },
+        { selectedText: "  ", comment: "spaces", label: "grammar" },
+      ]);
+      assertEquals(
+        rejected.map(({ reason }) => reason),
+        ["selected text is empty", "selected text is empty"],
+      );
+      assertEquals(yield* Marks.use((marks) => marks.listMarks(pin.runId)), []);
+    }),
+  );
+
   it.effect("placeMarks -- rejects labels outside those of the step", () =>
     Effect.gen(function* () {
       const pin = yield* pinOn("hello world");
