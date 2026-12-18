@@ -154,6 +154,8 @@ module in the folder of the importer or below it is imported with `./…`, and a
 - A comment covers only facts beyond the code and its types: a contract (order, failure modes, the
   checks and their timing), a non-obvious behaviour, or the reason for something surprising. Most
   declarations need none, and a comment never restates a name or a type.
+- A comment on a declaration, exported or not, is a doc comment (`/** */`), which editors show
+  on hover. `//` is for notes inside a body.
 - Plain technical English with standard terms, and parameters in backticks. Describe the behaviour
   of the code, never behaviour it lacks. No figurative verbs and no examples for illustration.
 - A comment opens with a noun phrase ("Schema of the model output."), never with a "What …" or
