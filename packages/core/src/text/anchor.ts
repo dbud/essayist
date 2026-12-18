@@ -24,14 +24,31 @@ export function anchorText(
   { selectedText, line }: { readonly selectedText: string; readonly line?: number },
 ): Option.Option<Anchor> {
   const near = line === undefined ? 0 : text.lines.start(line);
-  return Option.map(
-    Option.fromNullishOr(text.words.findExactNear(selectedText, near)),
-    (offset) => ({
-      selectedText,
-      offset,
-      length: selectedText.length,
-      beforeContext: text.words.captureBeforeContext(offset, CONTEXT_LENGTH),
-      afterContext: text.words.captureAfterContext(offset + selectedText.length, CONTEXT_LENGTH),
-    }),
+  return Option.map(Option.fromNullishOr(text.words.findExactNear(selectedText, near)), (offset) =>
+    anchorAt(text, offset, selectedText),
   );
+}
+
+/**
+ * Anchors each of `lines`, counted from 1, on the whole line. Blank lines and lines past the end
+ * get no anchor.
+ */
+export function anchorLines(text: IndexedText, lines: Iterable<number>): Map<number, Anchor> {
+  const anchors = new Map<number, Anchor>();
+  for (const line of lines) {
+    const selectedText = text.lines.text(line);
+    if (selectedText.trim() === "") continue;
+    anchors.set(line, anchorAt(text, text.lines.start(line), selectedText));
+  }
+  return anchors;
+}
+
+function anchorAt(text: IndexedText, offset: number, selectedText: string): Anchor {
+  return {
+    selectedText,
+    offset,
+    length: selectedText.length,
+    beforeContext: text.words.captureBeforeContext(offset, CONTEXT_LENGTH),
+    afterContext: text.words.captureAfterContext(offset + selectedText.length, CONTEXT_LENGTH),
+  };
 }
