@@ -2,11 +2,10 @@ import { assertEquals } from "@std/assert";
 import { assertObjectMatch } from "@std/assert/object-match";
 import { test } from "vitest";
 
-import type { MarkAnchor } from "#/marks/types.ts";
-
+import type { Anchor } from "./anchor.ts";
 import { type ResolveOptions, resolveMarks } from "./resolver.ts";
 
-type TestMark = MarkAnchor & { id: string; comment: string };
+type TestMark = Anchor & { id: string; comment: string };
 
 function createMark(overrides: Partial<TestMark> & { selectedText: string }): TestMark {
   const {

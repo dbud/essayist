@@ -2,11 +2,12 @@
 
 import { Context, type Effect } from "effect";
 
+import type { Anchor } from "#/text/anchor.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
-import type { Mark, MarkAnchor } from "./types.ts";
+import type { Mark } from "./types.ts";
 
-export interface MarkInput extends MarkAnchor {
+export interface MarkInput extends Anchor {
   readonly runId: string;
   readonly label: string;
   readonly comment: string;

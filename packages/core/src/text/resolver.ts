@@ -1,5 +1,4 @@
-import type { MarkAnchor } from "#/marks/types.ts";
-
+import type { Anchor } from "./anchor.ts";
 import { trimContextSeparators, wordEdges } from "./context.ts";
 import { computeDiff, type DiffHunk } from "./diff.ts";
 import { TokenizedText, wordTokens } from "./tokenized.ts";
@@ -16,9 +15,9 @@ export const DEFAULT_MIN_SEARCH_RADIUS = 60;
 /** A resolved mark sits on its text in the new content; a stale one lost its text. */
 export type MarkStatus = "resolved" | "stale";
 
-export type ResolvedMark<M extends MarkAnchor> = M & { status: MarkStatus };
+export type ResolvedMark<M extends Anchor> = M & { status: MarkStatus };
 
-export interface ResolveInput<M extends MarkAnchor = MarkAnchor> {
+export interface ResolveInput<M extends Anchor = Anchor> {
   marks: readonly M[];
   oldContent: string;
   newContent: string;
@@ -39,7 +38,7 @@ export interface ResolveOptions {
  *
  * The results are plain copies of the input marks, not instances of their class.
  */
-export function resolveMarks<M extends MarkAnchor>(
+export function resolveMarks<M extends Anchor>(
   { marks, newContent, oldContent }: ResolveInput<M>,
   options?: ResolveOptions,
 ): ResolvedMark<M>[] {
@@ -67,7 +66,7 @@ export function resolveMarks<M extends MarkAnchor>(
   });
 }
 
-function mapOffset(mark: MarkAnchor, hunks: DiffHunk[]): [boolean, number, number] {
+function mapOffset(mark: Anchor, hunks: DiffHunk[]): [boolean, number, number] {
   const markStart = mark.offset;
   const markEnd = mark.offset + mark.length;
   let offsetDelta = 0;
@@ -116,7 +115,7 @@ function mapOffset(mark: MarkAnchor, hunks: DiffHunk[]): [boolean, number, numbe
  * the mark was moved -- resolve there. 4. If nothing found anywhere, the mark is stale. Otherwise
  * resolve to [start, end) (may be zero-length if the text was deleted).
  */
-function fuzzyResolveMark<M extends MarkAnchor>(
+function fuzzyResolveMark<M extends Anchor>(
   mark: M,
   tt: TokenizedText,
   expectedNewOffset: number,
