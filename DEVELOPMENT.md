@@ -214,7 +214,9 @@ pnpm -C packages/worker typegen   # regenerate Workers types from wrangler
 pnpm -C packages/worker deploy    # live environment; CI deploys on main pushes
 ```
 
-Typegen writes an env-only `worker-configuration.d.ts` (committed); rerun it after changing
+Typegen writes `worker-configuration.d.ts` (committed): the env and the runtime types of
+the installed workerd. The Durable Object needs the runtime types (`cloudflare:workers`,
+`DurableObjectState`), and a workerd update rewrites much of the file. Rerun typegen after changing
 `wrangler.jsonc` or the `.dev.vars` key set. `.dev.vars` must define `SENTRY_DSN`: the worker
 refuses to serve without it, and CI's deploy job fails the same way before deploying.
 
