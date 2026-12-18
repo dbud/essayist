@@ -128,7 +128,7 @@ function fuzzyResolve(
   const radiusTokens = Math.max(minSearchRadius, searchRadiusMultiplier * anchorWords);
 
   // Phase 1: find the selected text exactly near the expected offset.
-  const selectedOffset = text.words.findExactInTokenWindow(anchor.selectedText, {
+  const selectedOffset = text.findExactInTokenWindow(anchor.selectedText, {
     near: expectedNewOffset,
     withinTokens: radiusTokens,
   });
@@ -194,7 +194,7 @@ function fuzzyResolve(
   const end = afterStart ?? text.text.length;
 
   // Phase 3: full-content scan for the selected text (it may have moved).
-  const nearestOffset = text.words.findExactNear(anchor.selectedText, expectedNewOffset);
+  const nearestOffset = text.findExactNear(anchor.selectedText, expectedNewOffset);
   // Nothing found anywhere -- stale.
   if (!beforeResult && !afterResult && nearestOffset === null) {
     return { offset: anchor.offset, length: 0, status: "stale" };

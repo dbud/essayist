@@ -5,90 +5,16 @@ import { test } from "vitest";
 
 import { Words, tokenDiceSimilarity, wordTokens } from "./words.ts";
 
-// Words.findExactNear -- exact match nearest to a point
+// Words.windowAround -- the span of the words around a point
 
-test("Words.findExactNear -- match nearest to a point", () => {
-  const tt = new Words("hello world");
-  assertEquals(tt.findExactNear("world", 6), 6);
+test("Words.windowAround -- spans the words on each side of the nearest word", () => {
+  const words = new Words("alpha beta gamma delta");
+  assertEquals(words.windowAround(12, 1), [6, 22]);
+  assertEquals(words.windowAround(12, 0), [11, 16]);
 });
 
-test("Words.findExactNear -- offset is relative to full text", () => {
-  const tt = new Words("xxx hello world");
-  assertEquals(tt.findExactNear("hello", 8), 4);
-});
-
-test("Words.findExactNear -- near start clamps to 0", () => {
-  const tt = new Words("hello world");
-  assertEquals(tt.findExactNear("hello", 0), 0);
-});
-
-test("Words.findExactNear -- near end clamps to text length", () => {
-  const tt = new Words("hello world");
-  assertEquals(tt.findExactNear("world", 11), 6);
-});
-
-test("Words.findExactNear -- pattern longer than text returns null", () => {
-  const tt = new Words("hello world");
-  assertEquals(tt.findExactNear("hello world!", 0), null);
-});
-
-test("Words.findExactNear -- empty text returns null", () => {
-  const tt = new Words("");
-  assertEquals(tt.findExactNear("hello", 0), null);
-});
-
-test("Words.findExactNear -- no exact occurrence returns null", () => {
-  // "hallo" is not in the text; with exact-only matching this returns null (a near-match is
-  // resolved later via context anchoring, not here).
-  const tt = new Words("hello world goodbye");
-  assertEquals(tt.findExactNear("hallo", 3), null);
-});
-
-test("Words.findExactNear -- finds near known position after edit", () => {
-  const tt = new Words("The quick brown fox jumps over the lazy cat.");
-  assertEquals(tt.findExactNear("lazy", 35), 35);
-});
-
-test("Words.findExactNear -- nearest occurrence wins over leftmost", () => {
-  // Repeated text: nearest occurrence to the center wins, not the leftmost.
-  const tt = new Words("foo bar foo bar");
-  assertEquals(tt.findExactNear("foo", 10), 8);
-  // No occurrence anywhere.
-  const tt2 = new Words("hello world");
-  assertEquals(tt2.findExactNear("missing", 0), null);
-});
-
-test("Words.findExactNear -- the earlier copy wins a tie", () => {
-  const tt = new Words("ab--ab");
-  assertEquals(tt.findExactNear("ab", 2), 0);
-  assertEquals(tt.findExactNear("ab", 3), 4);
-});
-
-test("Words.findExactNear -- an empty pattern is found at near", () => {
-  assertEquals(new Words("hello").findExactNear("", 2), 2);
-  assertEquals(new Words("hello").findExactNear("", 9), 5);
-});
-
-test("Words.findExactNear -- withinChars bounds the search", () => {
-  const tt = new Words("hello world");
-  // "world" (5 chars) at offset 6 ends at 11, beyond [6 - 3, 6 + 3) = [3, 9).
-  assertEquals(tt.findExactNear("world", 6, 3), null);
-  // With a larger radius it's found.
-  assertEquals(tt.findExactNear("world", 6, 5), 6);
-});
-
-// Words.findExactInTokenWindow -- exact match within a token window
-
-test("Words.findExactInTokenWindow -- match within the window", () => {
-  const tt = new Words("alpha beta gamma delta");
-  assertEquals(tt.findExactInTokenWindow("beta", { near: 6, withinTokens: 1 }), 6);
-});
-
-test("Words.findExactInTokenWindow -- outside the window returns null", () => {
-  // "hello" sits at offset 0, but the window around near=10 (in "world") covers only the "world"
-  // token, so "hello" is out of range.
-  const tt = new Words("hello world");
-  assertEquals(tt.findExactInTokenWindow("hello", { near: 10, withinTokens: 0 }), null);
+test("Words.windowAround -- spans the whole text when there are no words", () => {
+  assertEquals(new Words(" -- ").windowAround(1, 2), [0, 4]);
 });
 
 // wordTokens -- splits on non-alphanumeric, keeps offsets

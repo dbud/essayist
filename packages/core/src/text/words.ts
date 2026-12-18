@@ -49,36 +49,15 @@ export class Words {
   }
 
   /**
-   * Find an exact occurrence of `pattern` within the character span of the token window around
-   * `near`. The window is aligned to word edges, so a match never straddles a word boundary at the
-   * edge. Returns the match offset, or null if none is in range.
+   * The span of the `withinTokens` words on each side of the word nearest `near`, or the whole text
+   * when there are no words.
    */
-  findExactInTokenWindow(
-    pattern: string,
-    { near, withinTokens }: { near: number; withinTokens: number },
-  ): number | null {
-    const centerIdx = this.#nearestTokenIndex(near);
-    const [charStart, charEnd] = this.#windowCharSpan(centerIdx, withinTokens);
-    const withinChars = Math.max(near - charStart, charEnd - near);
-    return this.findExactNear(pattern, near, withinChars);
-  }
-
-  /**
-   * The offset of the copy of `pattern` nearest to `near`, the earlier one on a tie, or null when
-   * no copy fits in `[near - withinChars, near + withinChars)`. Taking the nearest copy keeps marks
-   * on repeated text from moving to another copy.
-   */
-  findExactNear(pattern: string, near: number, withinChars: number = Infinity): number | null {
-    const start = Math.max(0, near - withinChars);
-    const end = Math.min(this.#text.length, near + withinChars);
-    if (end - start < pattern.length) return null;
-    const window = this.#text.slice(start, end);
-    const at = near - start;
-    const before = window.lastIndexOf(pattern, at);
-    const after = window.indexOf(pattern, at + 1);
-    if (after === -1) return before === -1 ? null : start + before;
-    if (before === -1) return start + after;
-    return start + (at - before <= after - at ? before : after);
+  windowAround(near: number, withinTokens: number): [start: number, end: number] {
+    const center = this.#nearestTokenIndex(near);
+    const windowStart = Math.max(0, center - withinTokens);
+    const windowEnd = Math.min(this.#tokens.length, center + withinTokens + 1);
+    if (windowEnd <= windowStart) return [0, this.#text.length];
+    return [this.#tokens[windowStart].offset, this.#tokens[windowEnd - 1].endOffset];
   }
 
   /**
@@ -228,12 +207,5 @@ export class Words {
       else low = middle + 1;
     }
     return low;
-  }
-
-  #windowCharSpan(idx: number, radiusTokens: number): [number, number] {
-    const windowStart = Math.max(0, idx - radiusTokens);
-    const windowEnd = Math.min(this.#tokens.length, idx + radiusTokens + 1);
-    if (windowEnd <= windowStart) return [0, this.#text.length];
-    return [this.#tokens[windowStart].offset, this.#tokens[windowEnd - 1].endOffset];
   }
 }

@@ -24,7 +24,7 @@ export function anchorText(
   { selectedText, line }: { readonly selectedText: string; readonly line?: number },
 ): Option.Option<Anchor> {
   const near = line === undefined ? 0 : text.lines.start(line);
-  return Option.map(Option.fromNullishOr(text.words.findExactNear(selectedText, near)), (offset) =>
+  return Option.map(Option.fromNullishOr(text.findExactNear(selectedText, near)), (offset) =>
     anchorAt(text, offset, selectedText),
   );
 }

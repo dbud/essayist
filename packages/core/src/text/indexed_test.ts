@@ -1,4 +1,4 @@
-import { assertStrictEquals } from "@std/assert";
+import { assertEquals, assertStrictEquals } from "@std/assert";
 import { test } from "vitest";
 
 import { IndexedText } from "./indexed.ts";
@@ -7,4 +7,90 @@ test("IndexedText -- builds each index once", () => {
   const text = new IndexedText("The quick brown fox.");
   assertStrictEquals(text.lines, text.lines);
   assertStrictEquals(text.words, text.words);
+});
+
+// IndexedText.findExactNear -- exact match nearest to a point
+
+test("IndexedText.findExactNear -- match nearest to a point", () => {
+  const text = new IndexedText("hello world");
+  assertEquals(text.findExactNear("world", 6), 6);
+});
+
+test("IndexedText.findExactNear -- offset is relative to full text", () => {
+  const text = new IndexedText("xxx hello world");
+  assertEquals(text.findExactNear("hello", 8), 4);
+});
+
+test("IndexedText.findExactNear -- near start clamps to 0", () => {
+  const text = new IndexedText("hello world");
+  assertEquals(text.findExactNear("hello", 0), 0);
+});
+
+test("IndexedText.findExactNear -- near end clamps to text length", () => {
+  const text = new IndexedText("hello world");
+  assertEquals(text.findExactNear("world", 11), 6);
+});
+
+test("IndexedText.findExactNear -- pattern longer than text returns null", () => {
+  const text = new IndexedText("hello world");
+  assertEquals(text.findExactNear("hello world!", 0), null);
+});
+
+test("IndexedText.findExactNear -- empty text returns null", () => {
+  const text = new IndexedText("");
+  assertEquals(text.findExactNear("hello", 0), null);
+});
+
+test("IndexedText.findExactNear -- no exact occurrence returns null", () => {
+  // "hallo" is not in the text; with exact-only matching this returns null (a near-match is
+  // resolved later via context anchoring, not here).
+  const text = new IndexedText("hello world goodbye");
+  assertEquals(text.findExactNear("hallo", 3), null);
+});
+
+test("IndexedText.findExactNear -- finds near known position after edit", () => {
+  const text = new IndexedText("The quick brown fox jumps over the lazy cat.");
+  assertEquals(text.findExactNear("lazy", 35), 35);
+});
+
+test("IndexedText.findExactNear -- nearest occurrence wins over leftmost", () => {
+  // Repeated text: nearest occurrence to the center wins, not the leftmost.
+  const text = new IndexedText("foo bar foo bar");
+  assertEquals(text.findExactNear("foo", 10), 8);
+  // No occurrence anywhere.
+  const other = new IndexedText("hello world");
+  assertEquals(other.findExactNear("missing", 0), null);
+});
+
+test("IndexedText.findExactNear -- the earlier copy wins a tie", () => {
+  const text = new IndexedText("ab--ab");
+  assertEquals(text.findExactNear("ab", 2), 0);
+  assertEquals(text.findExactNear("ab", 3), 4);
+});
+
+test("IndexedText.findExactNear -- an empty pattern is found at near", () => {
+  assertEquals(new IndexedText("hello").findExactNear("", 2), 2);
+  assertEquals(new IndexedText("hello").findExactNear("", 9), 5);
+});
+
+test("IndexedText.findExactNear -- withinChars bounds the search", () => {
+  const text = new IndexedText("hello world");
+  // "world" (5 chars) at offset 6 ends at 11, beyond [6 - 3, 6 + 3) = [3, 9).
+  assertEquals(text.findExactNear("world", 6, 3), null);
+  // With a larger radius it's found.
+  assertEquals(text.findExactNear("world", 6, 5), 6);
+});
+
+// IndexedText.findExactInTokenWindow -- exact match within a token window
+
+test("IndexedText.findExactInTokenWindow -- match within the window", () => {
+  const text = new IndexedText("alpha beta gamma delta");
+  assertEquals(text.findExactInTokenWindow("beta", { near: 6, withinTokens: 1 }), 6);
+});
+
+test("IndexedText.findExactInTokenWindow -- outside the window returns null", () => {
+  // "hello" sits at offset 0, but the window around near=10 (in "world") covers only the "world"
+  // token, so "hello" is out of range.
+  const text = new IndexedText("hello world");
+  assertEquals(text.findExactInTokenWindow("hello", { near: 10, withinTokens: 0 }), null);
 });
