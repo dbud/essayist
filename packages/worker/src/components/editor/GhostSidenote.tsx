@@ -7,6 +7,8 @@ import { useMediaQuery } from "#/hooks/useMediaQuery.ts";
 import type { ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
 import type { GhostSidenoteView } from "#/models/sidenotes.ts";
 
+import { MarkComment } from "./MarkComment.tsx";
+
 interface GhostSidenoteProps {
   view: GhostSidenoteView;
   editor: LexicalEditor | null;
@@ -60,7 +62,9 @@ export default function GhostSidenote({
           <div class="min-w-0 flex flex-col gap-1">
             <div class="text-ink">
               <span class="badge">{mark.label}</span>
-              <span class="min-w-0 flex-1">{mark.comment}</span>
+              <span class="min-w-0 flex-1">
+                <MarkComment comment={mark.comment} />
+              </span>
             </div>
           </div>
         </div>

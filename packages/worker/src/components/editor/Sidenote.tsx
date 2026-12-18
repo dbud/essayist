@@ -3,6 +3,8 @@ import type { LexicalEditor } from "lexical";
 import { SELECT_MARK_COMMAND } from "#/editor/markExtension.ts";
 import type { SidenoteView } from "#/models/sidenotes.ts";
 
+import { MarkComment } from "./MarkComment.tsx";
+
 interface SidenoteProps {
   view: SidenoteView;
   editor: LexicalEditor | null;
@@ -27,7 +29,9 @@ export default function Sidenote({ view, editor, hidden, color }: SidenoteProps)
         <div class="min-w-0 flex flex-col gap-1">
           <div class="text-ink">
             <span class="badge">{mark.label}</span>
-            <span class="min-w-0 flex-1">{mark.comment}</span>
+            <span class="min-w-0 flex-1">
+              <MarkComment comment={mark.comment} />
+            </span>
           </div>
           {mark.status === "stale" && mark.selectedText && (
             <div class="font-serif italic text-ink line-clamp-2 line-through">
