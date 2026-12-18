@@ -5,6 +5,7 @@ import { Marks } from "#/marks/service.ts";
 import { PlacedMark, placedMark } from "#/reviews/outputs/marks.ts";
 import { ReviewRuns } from "#/reviews/service.ts";
 import { ReviewRunStatus } from "#/reviews/types.ts";
+import { IndexedText } from "#/text/indexed.ts";
 
 import { refInput } from "./input.ts";
 
@@ -36,12 +37,13 @@ export const reviewsInput = refInput({
     }
     const { content } = yield* Files.use((files) => files.read(run.fileId, run.versionId));
     const marks = yield* Marks.use((store) => store.listMarks(runId));
+    const text = new IndexedText(content);
     return {
       result: run.result.pipe(
         Option.map(({ data }) => data),
         Option.getOrNull,
       ),
-      marks: marks.map((mark) => placedMark(mark, content)),
+      marks: marks.map((mark) => placedMark(mark, text)),
     };
   }),
 });

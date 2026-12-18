@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { numberLines } from "#/text/lines.ts";
+import { IndexedText } from "#/text/indexed.ts";
 
 import { subjectInput } from "./input.ts";
 
@@ -8,5 +8,5 @@ import { subjectInput } from "./input.ts";
 export const essayInput = subjectInput({
   kind: "essay",
   schema: Schema.String,
-  read: ({ content }) => numberLines(content),
+  read: ({ content }) => new IndexedText(content).lines.numbered(),
 });

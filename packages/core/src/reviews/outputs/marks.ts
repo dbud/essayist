@@ -13,7 +13,6 @@ import { ReviewPin } from "#/reviews/drive/pin.ts";
 import { constant } from "#/reviews/pass/bindings.ts";
 import { anchorText } from "#/text/anchor.ts";
 import { IndexedText } from "#/text/indexed.ts";
-import { numberLines, offsetToLine } from "#/text/lines.ts";
 
 import { commit } from "./commit.ts";
 import { outputType } from "./types.ts";
@@ -44,12 +43,12 @@ export type MarkProposal = typeof MarkProposal.Type;
 export const PlacedMark = Schema.Struct({ ...MarkProposal.fields, line: Schema.Int });
 export type PlacedMark = typeof PlacedMark.Type;
 
-/** A saved mark with its line in `content`, the text of its version. */
+/** A saved mark with its line in `text`, the text of its version. */
 export function placedMark(
   { selectedText, comment, label, offset }: Mark,
-  content: string,
+  text: IndexedText,
 ): PlacedMark {
-  return { selectedText, comment, label, line: offsetToLine(content, offset) };
+  return { selectedText, comment, label, line: text.lines.lineAt(offset) };
 }
 
 export const RejectedMark = Schema.Struct({
@@ -119,10 +118,10 @@ export const placeMarks = Effect.fn("placeMarks")(function* (
     Effect.gen(function* () {
       if (!labels.includes(proposal.label)) return Result.fail(labelNotAllowed(proposal, labels));
       const anchor = anchorText(text, proposal);
-      if (Option.isNone(anchor)) return Result.fail(textNotFound(proposal, content));
+      if (Option.isNone(anchor)) return Result.fail(textNotFound(proposal, text));
       const { label, comment } = proposal;
       const mark = yield* marks.save({ ...anchor.value, runId, label, comment });
-      return Result.succeed(placedMark(mark, content));
+      return Result.succeed(placedMark(mark, text));
     });
 
   const outcomes = yield* Effect.forEach(proposals, place);
@@ -135,14 +134,16 @@ function labelNotAllowed(proposal: MarkProposal, labels: readonly string[]): Rej
   return { ...proposal, reason };
 }
 
-/** The rejection of a text missing from the version, with the numbered lines around `line`, when
- * given. */
-function textNotFound(proposal: MarkProposal, content: string): RejectedMark {
+/**
+ * The rejection of a text missing from the version, with the numbered lines around `line`, when
+ * given.
+ */
+function textNotFound(proposal: MarkProposal, text: IndexedText): RejectedMark {
   const rejected = { ...proposal, reason: "selected text not found" };
   const { line } = proposal;
   if (line === undefined) return rejected;
   const range = { from: line - CONTEXT_LINES, to: line + CONTEXT_LINES };
-  return { ...rejected, context: numberLines(content, range) };
+  return { ...rejected, context: text.lines.numbered(range) };
 }
 
 /** Places the proposed marks and accepts the placed ones. */

@@ -1,7 +1,6 @@
 import { Option, Schema } from "effect";
 
 import type { IndexedText } from "./indexed.ts";
-import { lineToOffset } from "./lines.ts";
 import { Span } from "./span.ts";
 
 /** A span with its text and the words around it, for finding the span again in an edited text. */
@@ -24,13 +23,15 @@ export function anchorText(
   text: IndexedText,
   { selectedText, line }: { readonly selectedText: string; readonly line?: number },
 ): Option.Option<Anchor> {
-  const near = line === undefined ? 0 : lineToOffset(text.text, line);
-  const { words } = text;
-  return Option.map(Option.fromNullishOr(words.findExactNear(selectedText, near)), (offset) => ({
-    selectedText,
-    offset,
-    length: selectedText.length,
-    beforeContext: words.captureBeforeContext(offset, CONTEXT_LENGTH),
-    afterContext: words.captureAfterContext(offset + selectedText.length, CONTEXT_LENGTH),
-  }));
+  const near = line === undefined ? 0 : text.lines.start(line);
+  return Option.map(
+    Option.fromNullishOr(text.words.findExactNear(selectedText, near)),
+    (offset) => ({
+      selectedText,
+      offset,
+      length: selectedText.length,
+      beforeContext: text.words.captureBeforeContext(offset, CONTEXT_LENGTH),
+      afterContext: text.words.captureAfterContext(offset + selectedText.length, CONTEXT_LENGTH),
+    }),
+  );
 }

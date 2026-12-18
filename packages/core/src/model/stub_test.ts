@@ -6,7 +6,7 @@ import { TestClock } from "effect/testing";
 import { fromJsonSchema, toJsonSchema } from "#/json_schema.ts";
 import { MarkProposals } from "#/reviews/outputs/marks.ts";
 import { Summary } from "#/reviews/outputs/summary.ts";
-import { numberLines } from "#/text/lines.ts";
+import { IndexedText } from "#/text/indexed.ts";
 
 import type { ModelCallRecord } from "./service.ts";
 import { createStubModelClient, type StubModelOptions } from "./stub.ts";
@@ -19,9 +19,12 @@ const ESSAY = [
   "Read the finished piece aloud before you keep it.",
 ].join("\n");
 
+const numbered = (text: string, range?: { from: number; to: number }) =>
+  new IndexedText(text).lines.numbered(range);
+
 const LABELS = "- grammar: Grammar, mechanics, usage\n- structure: Organization and flow";
 
-const PROMPT = ["Mark it.", LABELS, numberLines(ESSAY)].join("\n\n");
+const PROMPT = ["Mark it.", LABELS, numbered(ESSAY)].join("\n\n");
 
 const essayLines = ESSAY.split("\n");
 
@@ -71,7 +74,7 @@ it.effect(
       const repair = [
         "Repair these.",
         LABELS,
-        `- selectedText: ghost span 1\n  context: |-\n${numberLines(ESSAY, { from: 4, to: 5 })}`,
+        `- selectedText: ghost span 1\n  context: |-\n${numbered(ESSAY, { from: 4, to: 5 })}`,
       ].join("\n\n");
       const repaired = yield* answer(MarkProposals, repair, { faultyProposals: 1 });
       assertEquals(repaired.marks.length, 1);
@@ -96,7 +99,7 @@ it.effect("stub -- takes labels from the first list of label entries only", () =
 
 it.effect("stub -- quotes different lines for different labels", () =>
   Effect.gen(function* () {
-    const essay = numberLines(
+    const essay = numbered(
       Array.from({ length: 30 }, (_, index) => `Line ${index + 1} of prose.`).join("\n"),
     );
     const firstLine = (labels: string) =>
@@ -182,7 +185,7 @@ it.effect("stub -- keeps its rules for a schema that went through JSON Schema, a
 it.effect("stub -- a repair answers one item per made-up quote the prompt repeats", () =>
   Effect.gen(function* () {
     const rejected = (n: number) =>
-      `- selectedText: ghost span ${n}\n  context: |-\n${numberLines(ESSAY)}`;
+      `- selectedText: ghost span ${n}\n  context: |-\n${numbered(ESSAY)}`;
 
     const one = yield* answer(MarkProposals, [LABELS, rejected(1)].join("\n\n"));
     const two = yield* answer(MarkProposals, [LABELS, rejected(1), rejected(2)].join("\n\n"));
@@ -194,7 +197,7 @@ it.effect("stub -- a repair answers one item per made-up quote the prompt repeat
 it.effect("stub -- quotes different phrases of a line for different items", () =>
   Effect.gen(function* () {
     const line = "one two three four five six seven eight nine";
-    const prompt = ["Mark it.", "- grammar: Grammar\n- tone: Tone", numberLines(line)].join("\n\n");
+    const prompt = ["Mark it.", "- grammar: Grammar\n- tone: Tone", numbered(line)].join("\n\n");
 
     const { marks } = yield* answer(MarkProposals, prompt);
 
