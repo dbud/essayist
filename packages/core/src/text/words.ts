@@ -64,30 +64,21 @@ export class Words {
   }
 
   /**
-   * Find the exact occurrence of `pattern` nearest to `near` within `[near - charRadius, near +
-   * charRadius)`, picking the one closest to `near` (not the leftmost), so marks on repeated text
-   * don't drift to the wrong copy. `charRadius` defaults to `Infinity`, scanning the whole text.
-   * Returns the match offset, or null if there is none in range.
+   * The offset of the copy of `pattern` nearest to `near`, the earlier one on a tie, or null when
+   * no copy fits in `[near - withinChars, near + withinChars)`. Taking the nearest copy keeps marks
+   * on repeated text from moving to another copy.
    */
   findExactNear(pattern: string, near: number, withinChars: number = Infinity): number | null {
     const start = Math.max(0, near - withinChars);
     const end = Math.min(this.#text.length, near + withinChars);
     if (end - start < pattern.length) return null;
-
-    let bestOffset: number | null = null;
-    let bestDist = Infinity;
-    let from = start;
-    while (true) {
-      const idx = this.#text.indexOf(pattern, from);
-      if (idx === -1 || idx + pattern.length > end) break;
-      const dist = Math.abs(idx - near);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestOffset = idx;
-      }
-      from = idx + 1;
-    }
-    return bestOffset;
+    const window = this.#text.slice(start, end);
+    const at = near - start;
+    const before = window.lastIndexOf(pattern, at);
+    const after = window.indexOf(pattern, at + 1);
+    if (after === -1) return before === -1 ? null : start + before;
+    if (before === -1) return start + after;
+    return start + (at - before <= after - at ? before : after);
   }
 
   /**

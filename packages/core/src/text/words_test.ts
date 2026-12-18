@@ -58,7 +58,18 @@ test("Words.findExactNear -- nearest occurrence wins over leftmost", () => {
   assertEquals(tt2.findExactNear("missing", 0), null);
 });
 
-test("Words.findExactNear -- charRadius bounds the search", () => {
+test("Words.findExactNear -- the earlier copy wins a tie", () => {
+  const tt = new Words("ab--ab");
+  assertEquals(tt.findExactNear("ab", 2), 0);
+  assertEquals(tt.findExactNear("ab", 3), 4);
+});
+
+test("Words.findExactNear -- an empty pattern is found at near", () => {
+  assertEquals(new Words("hello").findExactNear("", 2), 2);
+  assertEquals(new Words("hello").findExactNear("", 9), 5);
+});
+
+test("Words.findExactNear -- withinChars bounds the search", () => {
   const tt = new Words("hello world");
   // "world" (5 chars) at offset 6 ends at 11, beyond [6 - 3, 6 + 3) = [3, 9).
   assertEquals(tt.findExactNear("world", 6, 3), null);
