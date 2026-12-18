@@ -7,6 +7,9 @@
     "#/*": "./src/*",
     "#package.json": "./package.json"
   },
+  "exports": {
+    "./serve": "./src/serve.ts"
+  },
   "scripts": {
     "check": "tsc --noEmit",
     "fmt": "oxfmt . && pnpm -w fmt:comments",
