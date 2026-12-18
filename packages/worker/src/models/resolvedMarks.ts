@@ -1,4 +1,4 @@
-import { type ResolvedSpan, resolveAnchors } from "@essayist/core";
+import { IndexedText, type ResolvedSpan, resolveAnchors } from "@essayist/core";
 import { computed, type ReadonlySignal } from "@preact/signals";
 
 import type { FileContents } from "./fileContents.ts";
@@ -20,7 +20,7 @@ export type Mark = MarkData & ResolvedSpan;
  */
 type View =
   | { phase: "idle"; marks: readonly Mark[] }
-  | { phase: "drift"; baseline: string; live: string; marks: readonly MarkData[] };
+  | { phase: "drift"; baseline: IndexedText; live: string; marks: readonly MarkData[] };
 
 export interface ResolvedMarks {
   /** Marks for the open view, anchored on the live editor text. */
@@ -33,8 +33,13 @@ const asResolved = (marks: readonly MarkData[]): readonly Mark[] =>
   marks.map((mark) => ({ ...mark, status: "resolved" }));
 
 /** Resolves the anchors of `marks` from `baseline` in `live`, keyed by the marks themselves. */
-function reanchor(marks: readonly MarkData[], baseline: string, live: string): readonly Mark[] {
-  const spans = resolveAnchors(new Map(marks.map((mark) => [mark, mark])), baseline, live);
+function reanchor(
+  marks: readonly MarkData[],
+  baseline: IndexedText,
+  live: string,
+): readonly Mark[] {
+  const anchors = new Map(marks.map((mark) => [mark, mark]));
+  const spans = resolveAnchors(anchors, baseline, new IndexedText(live));
   return Array.from(spans, ([mark, span]) => ({ ...mark, ...span }));
 }
 
@@ -42,6 +47,11 @@ export function createResolvedMarks(
   fileContents: FileContents,
   reviews: FileReviewByKey,
 ): ResolvedMarks {
+  // The review text stays indexed while it is the same, so each pass reuses its diff tokens.
+  let indexed: IndexedText | undefined;
+  const baselineOf = (content: string) =>
+    indexed?.text === content ? indexed : (indexed = new IndexedText(content));
+
   const view = computed<View>((): View => {
     const file = fileContents.current.value;
     const review = reviews.current.value?.latest.value ?? null;
@@ -51,7 +61,7 @@ export function createResolvedMarks(
     const live = file.markdown.value;
     return live === review.content || review.marks.length === 0
       ? { phase: "idle", marks: asResolved(review.marks) }
-      : { phase: "drift", baseline: review.content, live, marks: review.marks };
+      : { phase: "drift", baseline: baselineOf(review.content), live, marks: review.marks };
   });
 
   const { stale: reanchoring, value: reanchored } = asyncComputed(

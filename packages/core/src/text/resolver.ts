@@ -1,7 +1,7 @@
 import type { Anchor } from "./anchor.ts";
 import { trimContextSeparators, wordEdges } from "./context.ts";
 import { computeDiff, type DiffHunk } from "./diff.ts";
-import { IndexedText } from "./indexed.ts";
+import type { IndexedText } from "./indexed.ts";
 import type { Span } from "./span.ts";
 import { wordTokens } from "./words.ts";
 
@@ -27,28 +27,28 @@ export interface ResolveOptions {
 }
 
 /**
- * Finds each anchor of `oldContent` in `newContent`, under the same key. An anchor with no edit
- * across its edges moves by the edits before it and grows or shrinks by the edits inside it. Any
- * other anchor is searched for by its text and context, and goes stale when they are gone.
+ * Finds each anchor of `before` in `after`, under the same key. An anchor with no edit across its
+ * edges moves by the edits before it and grows or shrinks by the edits inside it. Any other anchor
+ * is searched for by its text and context, and goes stale when they are gone. Passing the same
+ * `before` again reuses its diff tokens.
  */
 export function resolveAnchors<K>(
   anchors: ReadonlyMap<K, Anchor>,
-  oldContent: string,
-  newContent: string,
+  before: IndexedText,
+  after: IndexedText,
   options?: ResolveOptions,
 ): Map<K, ResolvedSpan> {
-  if (oldContent === "" || oldContent === newContent) {
+  if (before.text === "" || before.text === after.text) {
     return mapValues(anchors, ({ offset, length }) => ({ offset, length, status: "resolved" }));
   }
   if (anchors.size === 0) return new Map();
 
-  const text = new IndexedText(newContent);
-  const hunks = computeDiff(new IndexedText(oldContent), text);
+  const hunks = computeDiff(before, after);
   return mapValues(anchors, (anchor) => {
     const [exact, offset, length] = mapOffset(anchor, hunks);
     return exact
       ? { offset, length, status: "resolved" }
-      : fuzzyResolve(anchor, text, offset, options);
+      : fuzzyResolve(anchor, after, offset, options);
   });
 }
 

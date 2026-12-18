@@ -31,6 +31,7 @@ export { layerInvitesD1 } from "#/invites/invites_d1.ts";
 export { Invites } from "#/invites/service.ts";
 export { Invite } from "#/invites/types.ts";
 export { pluralize } from "#/text/format.ts";
+export { IndexedText } from "#/text/indexed.ts";
 export { type LineMention, splitLineMentions } from "#/text/mentions.ts";
 export { typeset } from "#/text/typography.ts";
 export { Ids } from "#/idsRef.ts";

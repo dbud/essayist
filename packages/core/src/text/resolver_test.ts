@@ -3,6 +3,7 @@ import { assertObjectMatch } from "@std/assert/object-match";
 import { test } from "vitest";
 
 import type { Anchor } from "./anchor.ts";
+import { IndexedText } from "./indexed.ts";
 import { resolveAnchors, type ResolveOptions } from "./resolver.ts";
 
 function createAnchor(overrides: Partial<Anchor> & { selectedText: string }): Anchor {
@@ -23,7 +24,12 @@ function resolve(
   newContent: string,
   options?: ResolveOptions,
 ) {
-  const spans = resolveAnchors(new Map(anchors.entries()), oldContent, newContent, options);
+  const spans = resolveAnchors(
+    new Map(anchors.entries()),
+    new IndexedText(oldContent),
+    new IndexedText(newContent),
+    options,
+  );
   return Array.from(spans.values(), (span) => ({
     ...span,
     selectedText: newContent.slice(span.offset, span.offset + span.length),
@@ -1051,8 +1057,47 @@ test("resolveAnchors -- keeps the key of each anchor, resolved or stale", () => 
     afterContext: " brown",
   });
   for (const newContent of [oldContent, `${oldContent} jumps`, "The qwick brown fox", "gone"]) {
-    const spans = resolveAnchors(new Map([["m1", anchor]]), oldContent, newContent);
+    const spans = resolveAnchors(
+      new Map([["m1", anchor]]),
+      new IndexedText(oldContent),
+      new IndexedText(newContent),
+    );
     assertEquals([...spans.keys()], ["m1"]);
   }
   assertEquals(resolve([anchor], oldContent, "gone")[0].status, "stale");
+});
+
+test("resolveAnchors -- a kept text resolves each edit as a fresh one does", () => {
+  const oldContent = "The quick brown fox jumps over the lazy dog.";
+  const anchors = new Map([
+    [
+      "fox",
+      createAnchor({
+        selectedText: "fox",
+        offset: 16,
+        beforeContext: "brown ",
+        afterContext: " jumps",
+      }),
+    ],
+    [
+      "lazy",
+      createAnchor({
+        selectedText: "lazy",
+        offset: 35,
+        beforeContext: "the ",
+        afterContext: " dog.",
+      }),
+    ],
+  ]);
+  const before = new IndexedText(oldContent);
+  for (const newContent of [
+    "The quick red fox jumps over the lazy dog.",
+    "A quick brown fox leaps over the very lazy dog.",
+    "The fox jumps over the dog.",
+  ]) {
+    assertEquals(
+      resolveAnchors(anchors, before, new IndexedText(newContent)),
+      resolveAnchors(anchors, new IndexedText(oldContent), new IndexedText(newContent)),
+    );
+  }
 });
