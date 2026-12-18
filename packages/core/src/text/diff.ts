@@ -1,5 +1,6 @@
 import { unreachable } from "@std/assert";
 
+import type { IndexedText } from "./indexed.ts";
 import { createTokenizer, type Token } from "./tokenizer.ts";
 
 export interface DiffHunk {
@@ -17,7 +18,7 @@ export interface DiffHunk {
 // tokens cover the text without gaps, which `buildHunks` relies on.
 const DIFF_TOKEN_REGEX = /(\s+)|(\S+\s*)/g;
 
-const tokenize = createTokenizer(DIFF_TOKEN_REGEX);
+export const diffTokens = createTokenizer(DIFF_TOKEN_REGEX);
 
 // Two interchangeable Myers implementations share the encode/decode boundary (tokens -> integer ids
 // -> flat op Int32Array -> hunks): the pure-JS `jsMyers` (default) and a faster Rust implementation
@@ -32,13 +33,15 @@ export function setMyers(fn: MyersFn): void {
   myersFn = fn;
 }
 
-/** Compute a token-level diff between two texts. */
-export function computeDiff(oldText: string, newText: string): DiffHunk[] {
-  return computeDiffWith(oldText, newText, myersFn);
+/** Compute a token-level diff from `before` to `after`. */
+export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[] {
+  return computeDiffWith(before, after, myersFn);
 }
 
 /** Compute a token-level diff with an explicit Myers fn. */
-export function computeDiffWith(oldText: string, newText: string, fn: MyersFn): DiffHunk[] {
+export function computeDiffWith(before: IndexedText, after: IndexedText, fn: MyersFn): DiffHunk[] {
+  const oldText = before.text;
+  const newText = after.text;
   if (oldText === "" && newText === "") return [];
   if (oldText === "") {
     return [
@@ -68,12 +71,8 @@ export function computeDiffWith(oldText: string, newText: string, fn: MyersFn): 
   }
   if (oldText === newText) return [];
 
-  const oldTokens = tokenize(oldText);
-  const newTokens = tokenize(newText);
-  const { oldIds, newIds } = assignTextIds(
-    oldTokens.map((token) => token.text),
-    newTokens.map((token) => token.text),
-  );
+  const oldIds = before.diffIdsOf(before);
+  const newIds = before.diffIdsOf(after);
 
   // Only the tokens between the shared start and the shared end go through Myers.
   const head = commonPrefixLen(oldIds, newIds);
@@ -82,44 +81,16 @@ export function computeDiffWith(oldText: string, newText: string, fn: MyersFn): 
     oldIds.subarray(head, oldIds.length - tail),
     newIds.subarray(head, newIds.length - tail),
   );
-  return buildHunks(ops, head, oldTokens, newTokens, oldText, newText);
+  return buildHunks(ops, head, before.diffTokens, after.diffTokens, oldText, newText);
 }
 
-// Each distinct token text maps to a single integer id shared across old/new so the core compares
-// ids with `==` (equivalent to `oldTokens[x].text === newTokens[y].text`). The core returns a flat
-// Int32Array of `[type, oldIdx, newIdx, ...]` triples where type is 0=equal, 1=insert, 2=delete
-// (matching `DiffOp.type`); the unused index is -1.
+// The cores compare token ids, which `IndexedText.diffIdsOf` gives from the vocabulary of the
+// old text, and return a flat Int32Array of `[type, oldIdx, newIdx, ...]` triples where type is
+// 0=equal, 1=insert, 2=delete; the unused index is -1.
 
 const EQ = 0;
 const INS = 1;
 const DEL = 2;
-
-/** Assign integer ids to texts, deduping identical text to the same id. */
-function assignTextIds(
-  oldTexts: readonly string[],
-  newTexts: readonly string[],
-): { oldIds: Int32Array; newIds: Int32Array } {
-  const map = new Map<string, number>();
-  let nextId = 0;
-  const oldIds = new Int32Array(oldTexts.length);
-  const newIds = new Int32Array(newTexts.length);
-
-  for (const [texts, ids] of [
-    [oldTexts, oldIds],
-    [newTexts, newIds],
-  ] as [readonly string[], Int32Array][]) {
-    for (let i = 0; i < texts.length; i++) {
-      const text = texts[i];
-      let id = map.get(text);
-      if (id === undefined) {
-        id = nextId++;
-        map.set(text, id);
-      }
-      ids[i] = id;
-    }
-  }
-  return { oldIds, newIds };
-}
 
 export function jsMyers(a: Int32Array, b: Int32Array): Int32Array {
   const ops: number[] = [];

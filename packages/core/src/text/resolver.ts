@@ -42,8 +42,8 @@ export function resolveAnchors<K>(
   }
   if (anchors.size === 0) return new Map();
 
-  const hunks = computeDiff(oldContent, newContent);
   const text = new IndexedText(newContent);
+  const hunks = computeDiff(new IndexedText(oldContent), text);
   return mapValues(anchors, (anchor) => {
     const [exact, offset, length] = mapOffset(anchor, hunks);
     return exact

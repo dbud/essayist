@@ -7,6 +7,15 @@ test("IndexedText -- builds each index once", () => {
   const text = new IndexedText("The quick brown fox.");
   assertStrictEquals(text.lines, text.lines);
   assertStrictEquals(text.words, text.words);
+  assertStrictEquals(text.diffTokens, text.diffTokens);
+});
+
+test("IndexedText.diffIdsOf -- gives a token the same id in every text diffed against it", () => {
+  const old = new IndexedText("the cat sat");
+  const edited = new IndexedText("the dog sat");
+  assertEquals(Array.from(old.diffIdsOf(old)), [0, 1, 2]);
+  assertEquals(Array.from(old.diffIdsOf(edited)), [0, 3, 2]);
+  assertStrictEquals(old.diffIdsOf(edited), old.diffIdsOf(edited));
 });
 
 // IndexedText.findExactNear -- exact match nearest to a point
