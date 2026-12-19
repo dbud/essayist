@@ -91,7 +91,7 @@ export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[]
     oldIds.subarray(head, oldIds.length - tail),
     newIds.subarray(head, newIds.length - tail),
   );
-  return buildHunks(ops, head, before.diffTokens, after.diffTokens, oldText, newText);
+  return buildHunks(ops, head, before, after);
 }
 
 // Myers compares token ids, which `IndexedText.diffIdsOf` gives from the vocabulary of the old
@@ -240,11 +240,11 @@ function commonSuffixLen(a: Int32Array, b: Int32Array): number {
 function buildHunks(
   ops: Int32Array,
   head: number,
-  oldTokens: DiffTokens,
-  newTokens: DiffTokens,
-  oldText: string,
-  newText: string,
+  before: IndexedText,
+  after: IndexedText,
 ): DiffHunk[] {
+  const oldTokens = before.diffTokens;
+  const newTokens = after.diffTokens;
   const hunks: DiffHunk[] = [];
   let oldIndex = head;
   let newIndex = head;
@@ -273,8 +273,8 @@ function buildHunks(
       oldEnd,
       newStart,
       newEnd,
-      oldText: oldText.slice(oldStart, oldEnd),
-      newText: newText.slice(newStart, newEnd),
+      oldText: before.text.slice(oldStart, oldEnd),
+      newText: after.text.slice(newStart, newEnd),
     });
   }
   return hunks;
