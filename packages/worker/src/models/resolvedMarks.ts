@@ -7,9 +7,6 @@ import type { MarkData } from "./marks.data.ts";
 import { asyncComputed } from "./utils/asyncComputed.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
-/** Quiet period after an edit before marks are re-anchored. */
-const RESOLVE_DEBOUNCE_MS = 60;
-
 /** A mark of the review as the editor shows it: on its text, or stale when the text is gone. */
 export type Mark = MarkData & ResolvedSpan;
 
@@ -70,7 +67,6 @@ export function createResolvedMarks(
       // the JS resolver of core; the wasm port is ESS-90
       input.phase === "idle" ? input.marks : reanchor(input.marks, input.baseline, input.live),
     {
-      debounce: RESOLVE_DEBOUNCE_MS,
       initial: [] as readonly Mark[],
       skip: import.meta.env.SSR,
     },
