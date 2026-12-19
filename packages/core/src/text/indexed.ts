@@ -5,6 +5,7 @@ import { Words } from "./words.ts";
 /** A text with its indexes, each built on first use. */
 export class IndexedText {
   readonly text: string;
+  #parts: readonly IndexedText[] | undefined;
   #lines: Lines | undefined;
   #words: Words | undefined;
   #diffTokens: DiffTokens | undefined;
@@ -15,16 +16,31 @@ export class IndexedText {
     this.text = text;
   }
 
+  /**
+   * Joins the texts of `parts`. Each index of the result copies the indexes of the parts instead of
+   * scanning the joined text.
+   */
+  static join(parts: readonly IndexedText[]): IndexedText {
+    const joined = new IndexedText(parts.map((part) => part.text).join(""));
+    joined.#parts = parts;
+    return joined;
+  }
+
+  /** The parts of a text from `join`. */
+  get parts(): readonly IndexedText[] | undefined {
+    return this.#parts;
+  }
+
   get lines(): Lines {
-    return (this.#lines ??= new Lines(this.text));
+    return (this.#lines ??= new Lines(this));
   }
 
   get words(): Words {
-    return (this.#words ??= new Words(this.text));
+    return (this.#words ??= new Words(this));
   }
 
   get diffTokens(): DiffTokens {
-    return (this.#diffTokens ??= new DiffTokens(this.text));
+    return (this.#diffTokens ??= new DiffTokens(this));
   }
 
   /**

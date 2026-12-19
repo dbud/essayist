@@ -1,17 +1,34 @@
+import type { IndexedText } from "./indexed.ts";
+
 /** The lines of a text, counted from 1. */
 export class Lines {
   readonly #text: string;
   readonly #starts: readonly number[];
 
-  constructor(text: string) {
+  constructor({ text, parts }: IndexedText) {
     this.#text = text;
+    this.#starts = parts ? Lines.#join(parts) : Lines.#scan(text);
+  }
+
+  static #scan(text: string): number[] {
     const starts = [0];
     let newline = text.indexOf("\n");
     while (newline !== -1) {
       starts.push(newline + 1);
       newline = text.indexOf("\n", newline + 1);
     }
-    this.#starts = starts;
+    return starts;
+  }
+
+  static #join(parts: readonly IndexedText[]): number[] {
+    const starts = [0];
+    let offset = 0;
+    for (const { lines } of parts) {
+      // The first line of a part continues the last line before it.
+      for (let i = 1; i < lines.#starts.length; i++) starts.push(offset + lines.#starts[i]);
+      offset += lines.#text.length;
+    }
+    return starts;
   }
 
   get count(): number {

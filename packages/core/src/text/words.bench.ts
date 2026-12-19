@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { Words, tokenDiceSimilarity, wordTokens } from "./words.ts";
+import { IndexedText } from "./indexed.ts";
+import { tokenDiceSimilarity, wordTokens } from "./words.ts";
 
 // Benchmarks the wTexts allocation inside the window pass of Words.findFuzzyInTokenWindow. Run
 // with: vitest bench src/text/words.bench.ts (ignored by the regular test run).
@@ -25,7 +26,7 @@ const WORDS = [
 ];
 
 const text = Array.from({ length: 2000 }, (_, i) => WORDS[i % WORDS.length]).join(" ");
-const tt = new Words(text);
+const tt = new IndexedText(text).words;
 const pattern = "quick brown essay marks";
 const pTexts = wordTokens(pattern).map((t) => t.text);
 const tokens = Array.from({ length: 2000 }, (_, i) => ({ text: WORDS[i % WORDS.length] }));

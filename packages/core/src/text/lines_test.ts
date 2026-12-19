@@ -1,15 +1,15 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import { Lines } from "./lines.ts";
+import { IndexedText } from "./indexed.ts";
 
 const TEXT = ["one", "two", "three", "four"].join("\n");
-const lines = new Lines(TEXT);
+const lines = new IndexedText(TEXT).lines;
 
 test("Lines -- counts the lines, an empty text as a single line", () => {
   assertEquals(lines.count, 4);
-  assertEquals(new Lines("").count, 1);
-  assertEquals(new Lines("one\n").count, 2);
+  assertEquals(new IndexedText("").lines.count, 1);
+  assertEquals(new IndexedText("one\n").lines.count, 2);
 });
 
 test("Lines.start -- gives the offset of a line, clamped to the first and the last line", () => {
@@ -31,7 +31,7 @@ test("Lines.text -- gives a line without its newline, or nothing past the text",
   assertEquals(lines.text(4), "four");
   assertEquals(lines.text(0), "");
   assertEquals(lines.text(5), "");
-  assertEquals(new Lines("one\n").text(2), "");
+  assertEquals(new IndexedText("one\n").lines.text(2), "");
 });
 
 test("Lines.numbered -- numbers every line from 1", () => {

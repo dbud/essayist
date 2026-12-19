@@ -15,6 +15,7 @@ export interface DiffHunk {
 // The \s+ alternative captures leading whitespace; without it \S+\s* would skip it and leading-
 // whitespace changes would be invisible to the diff. Punctuation stays attached to the word.
 const DIFF_TOKEN_REGEX = /(\s+)|(\S+\s*)/g;
+const SPACE = /\s/;
 
 /**
  * Diff tokens of a text: its leading whitespace, then each run of non-whitespace with the
@@ -26,12 +27,38 @@ export class DiffTokens {
   /** The starts of the tokens, then the length of the text. */
   readonly #starts: Int32Array;
 
-  constructor(text: string) {
+  constructor({ text, parts }: IndexedText) {
     this.#text = text;
+    this.#starts = parts ? DiffTokens.#join(text, parts) : DiffTokens.#scan(text);
+  }
+
+  static #scan(text: string): Int32Array {
     const starts: number[] = [];
     for (const match of text.matchAll(DIFF_TOKEN_REGEX)) starts.push(match.index);
     starts.push(text.length);
-    this.#starts = new Int32Array(starts);
+    return new Int32Array(starts);
+  }
+
+  static #join(text: string, parts: readonly IndexedText[]): Int32Array {
+    const partTokens = parts.map((part) => part.diffTokens);
+    let total = 1;
+    for (const tokens of partTokens) total += tokens.count;
+    const starts = new Int32Array(total);
+    let count = 0;
+    let offset = 0;
+    for (const tokens of partTokens) {
+      // Tokens start at offset 0 and at each non-whitespace character after whitespace. Anywhere
+      // else, the first token of a part merges into the last token before it.
+      const keepsFirst =
+        offset === 0 || (SPACE.test(text[offset - 1]) && !SPACE.test(text[offset]));
+      for (let i = keepsFirst ? 0 : 1; i < tokens.count; i++) {
+        starts[count] = offset + tokens.#starts[i];
+        count++;
+      }
+      offset += tokens.#text.length;
+    }
+    starts[count] = text.length;
+    return starts.subarray(0, count + 1);
   }
 
   get count(): number {

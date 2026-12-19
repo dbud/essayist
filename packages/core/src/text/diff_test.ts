@@ -1,21 +1,21 @@
 import { assertEquals, assertObjectMatch } from "@std/assert";
 import { test } from "vitest";
 
-import { computeDiff, DiffTokens } from "./diff.ts";
+import { computeDiff } from "./diff.ts";
 import { IndexedText } from "./indexed.ts";
 
 const compute = (before: string, after: string) =>
   computeDiff(new IndexedText(before), new IndexedText(after));
 
 test("DiffTokens -- leading whitespace, then each run of non-whitespace with the whitespace after it", () => {
-  const tokens = new DiffTokens("  Hello, world!\n\nBye");
+  const tokens = new IndexedText("  Hello, world!\n\nBye").diffTokens;
   const texts = Array.from({ length: tokens.count }, (_, i) => tokens.text(i));
   assertEquals(texts, ["  ", "Hello, ", "world!\n\n", "Bye"]);
   assertEquals(tokens.start(tokens.count), 20);
 });
 
 test("DiffTokens -- an empty text has no tokens", () => {
-  const tokens = new DiffTokens("");
+  const tokens = new IndexedText("").diffTokens;
   assertEquals(tokens.count, 0);
   assertEquals(tokens.start(0), 0);
 });

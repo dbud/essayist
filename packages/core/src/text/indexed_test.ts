@@ -1,6 +1,8 @@
 import { assertEquals, assertStrictEquals } from "@std/assert";
 import { test } from "vitest";
 
+import { demoFiles } from "#/demo.ts";
+
 import { IndexedText } from "./indexed.ts";
 
 test("IndexedText -- builds each index once", () => {
@@ -16,6 +18,70 @@ test("IndexedText.diffIdsOf -- gives a token the same id in every text diffed ag
   assertEquals(Array.from(old.diffIdsOf(old)), [0, 1, 2]);
   assertEquals(Array.from(old.diffIdsOf(edited)), [0, 3, 2]);
   assertStrictEquals(old.diffIdsOf(edited), old.diffIdsOf(edited));
+});
+
+// IndexedText.join -- the indexes of the parts, joined, equal the indexes of the whole
+
+/** Every index of `text`, read through its methods. */
+function indexesOf(text: IndexedText) {
+  const { lines, words, diffTokens } = text;
+  return {
+    text: text.text,
+    lines: Array.from({ length: lines.count }, (_, i) => lines.start(i + 1)),
+    // `windowAround(offset, 0)` gives the word nearest `offset`, and each word is nearest its
+    // start.
+    words: Array.from({ length: text.text.length + 1 }, (_, offset) =>
+      words.windowAround(offset, 0),
+    ),
+    diffTokens: Array.from({ length: diffTokens.count + 1 }, (_, i) => diffTokens.start(i)),
+  };
+}
+
+const join = (parts: readonly string[]) =>
+  IndexedText.join(parts.map((part) => new IndexedText(part)));
+
+const SAMPLES = [
+  "",
+  " ",
+  "a",
+  "ab cd",
+  "  lead",
+  "trail  ",
+  "a\n\nb",
+  "\n\n",
+  "x\n  indented\n",
+  "one,two",
+  "no\u00a0break",
+  "tab\there",
+  "\u00e9\u{1d538}b c",
+];
+
+test("IndexedText.join -- every split of a text into three parts gives its indexes", () => {
+  for (const sample of SAMPLES) {
+    const whole = indexesOf(new IndexedText(sample));
+    // Splits fall between code points, never inside a surrogate pair.
+    const cuts = [0];
+    for (const char of sample) cuts.push(cuts[cuts.length - 1] + char.length);
+    for (const i of cuts) {
+      for (const j of cuts.filter((cut) => cut >= i)) {
+        const parts = [sample.slice(0, i), sample.slice(i, j), sample.slice(j)];
+        assertEquals(indexesOf(join(parts)), whole, JSON.stringify(parts));
+      }
+    }
+  }
+});
+
+test("IndexedText.join -- blocks with separators give the indexes of the essay", () => {
+  const essay = demoFiles["essay.md"];
+  const separator = new IndexedText("\n\n");
+  const blocks = essay.split("\n\n").map((block) => new IndexedText(block));
+  const parts = blocks.flatMap((block, i) => (i === 0 ? [block] : [separator, block]));
+  assertEquals(indexesOf(IndexedText.join(parts)), indexesOf(new IndexedText(essay)));
+});
+
+test("IndexedText.join -- joins joined texts", () => {
+  const nested = IndexedText.join([join(["one tw", "o\n"]), join(["", "  three"]), join([])]);
+  assertEquals(indexesOf(nested), indexesOf(new IndexedText("one two\n  three")));
 });
 
 // IndexedText.findExactNear -- exact match nearest to a point

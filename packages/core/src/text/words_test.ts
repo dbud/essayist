@@ -3,18 +3,19 @@ import { assertExists } from "@std/assert/exists";
 import { assertObjectMatch } from "@std/assert/object-match";
 import { test } from "vitest";
 
-import { Words, tokenDiceSimilarity, wordTokens } from "./words.ts";
+import { IndexedText } from "./indexed.ts";
+import { tokenDiceSimilarity, wordTokens } from "./words.ts";
 
 // Words.windowAround -- the span of the words around a point
 
 test("Words.windowAround -- spans the words on each side of the nearest word", () => {
-  const words = new Words("alpha beta gamma delta");
+  const words = new IndexedText("alpha beta gamma delta").words;
   assertEquals(words.windowAround(12, 1), [6, 22]);
   assertEquals(words.windowAround(12, 0), [11, 16]);
 });
 
 test("Words.windowAround -- spans the whole text when there are no words", () => {
-  assertEquals(new Words(" -- ").windowAround(1, 2), [0, 4]);
+  assertEquals(new IndexedText(" -- ").words.windowAround(1, 2), [0, 4]);
 });
 
 // wordTokens -- splits on non-alphanumeric, keeps offsets
@@ -70,7 +71,7 @@ test("tokenDiceSimilarity -- disjoint words score 0", () => {
 // Words.findFuzzyInTokenWindow -- word-multiset matching
 
 test("Words.findFuzzyInTokenWindow -- exact token sequence matches", () => {
-  const tt = new Words("alpha beta gamma delta");
+  const tt = new IndexedText("alpha beta gamma delta").words;
   const result = tt.findFuzzyInTokenWindow("beta gamma", {
     near: 8,
     withinTokens: 20,
@@ -82,7 +83,7 @@ test("Words.findFuzzyInTokenWindow -- exact token sequence matches", () => {
 });
 
 test("Words.findFuzzyInTokenWindow -- reorder still matches", () => {
-  const tt = new Words("the quick brown fox");
+  const tt = new IndexedText("the quick brown fox").words;
   const result = tt.findFuzzyInTokenWindow("brown quick the", {
     near: 0,
     withinTokens: 50,
@@ -95,7 +96,7 @@ test("Words.findFuzzyInTokenWindow -- reorder still matches", () => {
 });
 
 test("Words.findFuzzyInTokenWindow -- punctuation differences ignored", () => {
-  const tt = new Words("She said hello there.");
+  const tt = new IndexedText("She said hello there.").words;
   const result = tt.findFuzzyInTokenWindow("She said, hello there.", {
     near: 0,
     withinTokens: 50,
@@ -109,7 +110,7 @@ test("Words.findFuzzyInTokenWindow -- punctuation differences ignored", () => {
 test("Words.findFuzzyInTokenWindow -- nextOffset points at the next word", () => {
   // beforeContext "alpha beta " -> nextOffset should be start of "gamma"
   const text = "alpha beta gamma delta";
-  const tt = new Words(text);
+  const tt = new IndexedText(text).words;
   const result = tt.findFuzzyInTokenWindow("alpha beta", {
     near: 0,
     withinTokens: 50,
@@ -121,7 +122,7 @@ test("Words.findFuzzyInTokenWindow -- nextOffset points at the next word", () =>
 });
 
 test("Words.findFuzzyInTokenWindow -- below threshold returns null", () => {
-  const tt = new Words("hello world");
+  const tt = new IndexedText("hello world").words;
   const result = tt.findFuzzyInTokenWindow("xyz abc", {
     near: 0,
     withinTokens: 50,
@@ -134,33 +135,33 @@ test("Words.findFuzzyInTokenWindow -- below threshold returns null", () => {
 // Words.captureBeforeContext -- whole-word context before a selection
 
 test("Words.captureBeforeContext -- empty at start of document", () => {
-  const tt = new Words("Hello world");
+  const tt = new IndexedText("Hello world").words;
   assertEquals(tt.captureBeforeContext(0, 60), "");
 });
 
 test("Words.captureBeforeContext -- snaps to the word start at or before offset - span", () => {
   const content = "alpha beta gamma delta MARK";
-  const tt = new Words(content);
+  const tt = new IndexedText(content).words;
   const offset = content.indexOf("MARK");
   assertEquals(tt.captureBeforeContext(offset, 5), "delta ");
 });
 
 test("Words.captureBeforeContext -- larger span reaches further back", () => {
   const content = "alpha beta gamma delta MARK";
-  const tt = new Words(content);
+  const tt = new IndexedText(content).words;
   const offset = content.indexOf("MARK");
   assertEquals(tt.captureBeforeContext(offset, 7), "gamma delta ");
 });
 
 test("Words.captureBeforeContext -- includes a long preceding word in full (no cap)", () => {
   const content = `${"A".repeat(100)}MARK`;
-  const tt = new Words(content);
+  const tt = new IndexedText(content).words;
   assertEquals(tt.captureBeforeContext(100, 10), "A".repeat(100));
 });
 
 test("Words.captureBeforeContext -- near document start captures from the beginning", () => {
   const content = "hi MARK";
-  const tt = new Words(content);
+  const tt = new IndexedText(content).words;
   const offset = content.indexOf("MARK");
   assertEquals(tt.captureBeforeContext(offset, 60), "hi ");
 });
@@ -168,32 +169,32 @@ test("Words.captureBeforeContext -- near document start captures from the beginn
 // Words.captureAfterContext -- whole-word context after a selection
 
 test("Words.captureAfterContext -- empty at end of document", () => {
-  const tt = new Words("Hello world");
+  const tt = new IndexedText("Hello world").words;
   assertEquals(tt.captureAfterContext(11, 60), "");
 });
 
 test("Words.captureAfterContext -- snaps to the word end at or after start + span", () => {
   const content = "MARK alpha beta";
-  const tt = new Words(content);
+  const tt = new IndexedText(content).words;
   const start = content.indexOf("MARK") + 4;
   assertEquals(tt.captureAfterContext(start, 5), " alpha");
 });
 
 test("Words.captureAfterContext -- ends at word boundary, excludes trailing punct", () => {
   const content = "MARK First. Second.";
-  const tt = new Words(content);
+  const tt = new IndexedText(content).words;
   const start = content.indexOf("MARK") + 4;
   assertEquals(tt.captureAfterContext(start, 5), " First");
 });
 
 test("Words.captureAfterContext -- includes a long following word in full (no cap)", () => {
   const content = `MARK${"B".repeat(100)}`;
-  const tt = new Words(content);
+  const tt = new IndexedText(content).words;
   assertEquals(tt.captureAfterContext(4, 10), "B".repeat(100));
 });
 
 test("Words.captureAfterContext -- near document end captures to the end of text", () => {
   const content = "MARK end";
-  const tt = new Words(content);
+  const tt = new IndexedText(content).words;
   assertEquals(tt.captureAfterContext(4, 60), " end");
 });

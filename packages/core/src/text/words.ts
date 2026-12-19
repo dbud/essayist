@@ -1,3 +1,4 @@
+import type { IndexedText } from "./indexed.ts";
 import { createTokenizer, tokenOffsets } from "./tokenizer.ts";
 
 const WORD_REGEX = /[\p{L}\p{N}]+/gu;
@@ -45,11 +46,37 @@ export class Words {
   readonly #starts: Int32Array;
   readonly #ends: Int32Array;
 
-  constructor(text: string) {
+  constructor({ text, parts }: IndexedText) {
     this.#text = text;
-    const { starts, ends } = tokenOffsets(WORD_REGEX, text);
+    const { starts, ends } = parts ? Words.#join(parts) : tokenOffsets(WORD_REGEX, text);
     this.#starts = starts;
     this.#ends = ends;
+  }
+
+  static #join(parts: readonly IndexedText[]): { starts: Int32Array; ends: Int32Array } {
+    const partWords = parts.map((part) => part.words);
+    let total = 0;
+    for (const words of partWords) total += words.#starts.length;
+    const starts = new Int32Array(total);
+    const ends = new Int32Array(total);
+    let count = 0;
+    let offset = 0;
+    for (const words of partWords) {
+      let i = 0;
+      // A word at the start of a part continues a word at the end of the text before it.
+      const continues = count > 0 && ends[count - 1] === offset;
+      if (continues && words.#starts.length > 0 && words.#starts[0] === 0) {
+        ends[count - 1] = offset + words.#ends[0];
+        i = 1;
+      }
+      for (; i < words.#starts.length; i++) {
+        starts[count] = offset + words.#starts[i];
+        ends[count] = offset + words.#ends[i];
+        count++;
+      }
+      offset += words.#text.length;
+    }
+    return { starts: starts.subarray(0, count), ends: ends.subarray(0, count) };
   }
 
   /**
