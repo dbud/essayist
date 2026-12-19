@@ -20,26 +20,8 @@ const DIFF_TOKEN_REGEX = /(\s+)|(\S+\s*)/g;
 
 export const diffTokens = createTokenizer(DIFF_TOKEN_REGEX);
 
-// Two interchangeable Myers implementations share the encode/decode boundary (tokens -> integer ids
-// -> flat op Int32Array -> hunks): the pure-JS `jsMyers` (default) and a faster Rust implementation
-// injected via `setMyers`. `diff.ts` never imports the Rust crate, so the browser bundle only pulls
-// in the wasm glue when it's explicitly enabled.
-export type MyersFn = (oldTokenIds: Int32Array, newTokenIds: Int32Array) => Int32Array;
-
-let myersFn: MyersFn = jsMyers;
-
-/** Install the Myers fn (defaults to `jsMyers`). */
-export function setMyers(fn: MyersFn): void {
-  myersFn = fn;
-}
-
 /** Compute a token-level diff from `before` to `after`. */
 export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[] {
-  return computeDiffWith(before, after, myersFn);
-}
-
-/** Compute a token-level diff with an explicit Myers fn. */
-export function computeDiffWith(before: IndexedText, after: IndexedText, fn: MyersFn): DiffHunk[] {
   const oldText = before.text;
   const newText = after.text;
   if (oldText === "" && newText === "") return [];
@@ -77,22 +59,22 @@ export function computeDiffWith(before: IndexedText, after: IndexedText, fn: Mye
   // Only the tokens between the shared start and the shared end go through Myers.
   const head = commonPrefixLen(oldIds, newIds);
   const tail = commonSuffixLen(oldIds.subarray(head), newIds.subarray(head));
-  const ops = fn(
+  const ops = myers(
     oldIds.subarray(head, oldIds.length - tail),
     newIds.subarray(head, newIds.length - tail),
   );
   return buildHunks(ops, head, before.diffTokens, after.diffTokens, oldText, newText);
 }
 
-// The cores compare token ids, which `IndexedText.diffIdsOf` gives from the vocabulary of the
-// old text, and return a flat Int32Array of `[type, oldIdx, newIdx, ...]` triples where type is
+// Myers compares token ids, which `IndexedText.diffIdsOf` gives from the vocabulary of the old
+// text, and returns a flat Int32Array of `[type, oldIdx, newIdx, ...]` triples where type is
 // 0=equal, 1=insert, 2=delete; the unused index is -1.
 
 const EQ = 0;
 const INS = 1;
 const DEL = 2;
 
-export function jsMyers(a: Int32Array, b: Int32Array): Int32Array {
+function myers(a: Int32Array, b: Int32Array): Int32Array {
   const ops: number[] = [];
   diffRec(a, b, 0, 0, ops);
   return Int32Array.from(ops);

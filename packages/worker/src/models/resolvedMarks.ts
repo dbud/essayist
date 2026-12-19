@@ -64,7 +64,6 @@ export function createResolvedMarks(
   const { stale: reanchoring, value: reanchored } = asyncComputed(
     () => view.value,
     async (input) =>
-      // the JS resolver of core; the wasm port is ESS-90
       input.phase === "idle" ? input.marks : reanchor(input.marks, input.baseline, input.live),
     {
       initial: [] as readonly Mark[],

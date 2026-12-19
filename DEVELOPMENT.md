@@ -51,7 +51,7 @@ blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 Type checking is `tsc --noEmit` (TypeScript 7) in each package; the workspace root's binaries are on
 PATH for member scripts. Each package extends the options in `tsconfig.base.json`. The tsconfig of
-core adds the `dom` lib for portable web APIs and excludes the two dormant wasm diff files.
+core adds the `dom` lib for portable web APIs.
 
 ## Code layout (core)
 
@@ -198,9 +198,6 @@ with the migrations applied: `testLayerD1` in `src/d1/testing.ts` builds a layer
 database, and `src/d1/sqlite.ts` is the `node:sqlite` stand-in for D1 it runs on. The review tests
 share fixtures in `src/reviews/testing.ts`.
 
-The diff wasm convergence tests (`diff_wasm_test.ts`) are dormant until the WASM worker returns
-(ESS-90).
-
 ## Workers App
 
 `packages/worker` is a pnpm workspace package depending on `@essayist/core` via
@@ -260,10 +257,9 @@ assets (commit the results); `favicon:check` verifies byte parity and runs in CI
 
 ## WASM
 
-`crates/wasm` compiles the Rust diff core to WASM with `wasm-pack`, emitting `crates/wasm/pkg/`
-(imported as `@essayist/wasm`). The pkg is force-tracked in git; the pre-commit hook rebuilds and
-re-stages it when Rust sources change. The editor currently ports to the pure-JS diff in core; the
-wasm diff worker returns with ESS-90.
+`crates/wasm` compiles the Rust diff core to WASM with `wasm-pack`, emitting `crates/wasm/pkg/`. The
+pkg is force-tracked in git; the pre-commit hook rebuilds and re-stages it when Rust sources change.
+No JS code imports it: the diff in core runs its own Myers in JS.
 
 ## Pre-commit Checklist
 
