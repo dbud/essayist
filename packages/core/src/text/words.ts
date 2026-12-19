@@ -1,4 +1,4 @@
-import { createTokenizer, type Token } from "./tokenizer.ts";
+import { createTokenizer, tokenOffsets } from "./tokenizer.ts";
 
 const WORD_REGEX = /[\p{L}\p{N}]+/gu;
 
@@ -41,11 +41,15 @@ export interface TokenFuzzyMatch {
 /** The words of a text, with search and context capture in word units. */
 export class Words {
   readonly #text: string;
-  readonly #tokens: Token[];
+  /** Word `i` spans `[#starts[i], #ends[i])`. */
+  readonly #starts: Int32Array;
+  readonly #ends: Int32Array;
 
   constructor(text: string) {
     this.#text = text;
-    this.#tokens = wordTokens(text);
+    const { starts, ends } = tokenOffsets(WORD_REGEX, text);
+    this.#starts = starts;
+    this.#ends = ends;
   }
 
   /**
@@ -55,9 +59,9 @@ export class Words {
   windowAround(near: number, withinTokens: number): [start: number, end: number] {
     const center = this.#nearestTokenIndex(near);
     const windowStart = Math.max(0, center - withinTokens);
-    const windowEnd = Math.min(this.#tokens.length, center + withinTokens + 1);
+    const windowEnd = Math.min(this.#starts.length, center + withinTokens + 1);
     if (windowEnd <= windowStart) return [0, this.#text.length];
-    return [this.#tokens[windowStart].offset, this.#tokens[windowEnd - 1].endOffset];
+    return [this.#starts[windowStart], this.#ends[windowEnd - 1]];
   }
 
   /**
@@ -88,8 +92,12 @@ export class Words {
 
     const centerTokenIndex = this.#nearestTokenIndex(near);
     const windowStart = Math.max(0, centerTokenIndex - withinTokens);
-    const windowEnd = Math.min(this.#tokens.length, centerTokenIndex + withinTokens + 1);
+    const windowEnd = Math.min(this.#starts.length, centerTokenIndex + withinTokens + 1);
     if (windowEnd - windowStart < plen) return null;
+    const texts: string[] = [];
+    for (let i = windowStart; i < windowEnd; i++) {
+      texts.push(this.#text.slice(this.#starts[i], this.#ends[i]));
+    }
 
     // Distance (in token indices) from the gap-facing edge of the window to center. The gap- facing
     // edge is the edge facing the selection: - "before" (beforeContext, sits left of the selection)
@@ -99,15 +107,15 @@ export class Words {
     // the context.
     const boundaryDist = (i: number, len: number): number => {
       const leftIdx = i;
-      const rightIdx = Math.min(i + len, this.#tokens.length);
+      const rightIdx = Math.min(i + len, this.#starts.length);
       const boundaryIdx = side === "before" ? rightIdx : leftIdx;
       return Math.abs(boundaryIdx - centerTokenIndex);
     };
 
     const buildMatch = (i: number, len: number, score: number): TokenFuzzyMatch => {
       return {
-        startOffset: this.#tokens[i].offset,
-        nextOffset: this.#tokens[i + len]?.offset ?? this.#text.length,
+        startOffset: this.#starts[i],
+        nextOffset: i + len < this.#starts.length ? this.#starts[i + len] : this.#text.length,
         score,
       };
     };
@@ -139,7 +147,7 @@ export class Words {
       // oxlint-disable-next-line unicorn/no-new-array -- preallocated, filled by index below
       const wTexts = new Array<string>(plen);
       for (let k = 0; k < plen; k++) {
-        const w = this.#tokens[i + k].text;
+        const w = texts[i - windowStart + k];
         wTexts[k] = w;
         if (w !== pTexts[k]) isExact = false;
       }
@@ -159,8 +167,8 @@ export class Words {
   captureBeforeContext(anchor: number, span: number): string {
     if (anchor <= 0) return "";
     const target = anchor - span;
-    const before = this.#firstToken((token) => token.offset > target) - 1;
-    return this.#text.slice(this.#tokens[before]?.offset ?? 0, anchor);
+    const before = firstIndex(this.#starts, (start) => start > target) - 1;
+    return this.#text.slice(before >= 0 ? this.#starts[before] : 0, anchor);
   }
 
   /**
@@ -174,38 +182,38 @@ export class Words {
     if (anchor >= n) return "";
 
     const target = anchor + span;
-    const after = this.#firstToken((token) => token.endOffset >= target);
-    return this.#text.slice(anchor, this.#tokens[after]?.endOffset ?? n);
+    const after = firstIndex(this.#ends, (end) => end >= target);
+    return this.#text.slice(anchor, after < this.#ends.length ? this.#ends[after] : n);
   }
 
   #nearestTokenIndex(charOffset: number): number {
-    const tokens = this.#tokens;
-    if (tokens.length === 0) return 0;
+    const starts = this.#starts;
+    if (starts.length === 0) return 0;
     const lo = Math.min(
-      this.#firstToken((token) => token.offset >= charOffset),
-      tokens.length - 1,
+      firstIndex(starts, (start) => start >= charOffset),
+      starts.length - 1,
     );
     let best = lo;
     if (lo > 0) {
-      const dLo = Math.abs(tokens[lo].offset - charOffset);
-      const dPrev = Math.abs(tokens[lo - 1].offset - charOffset);
+      const dLo = Math.abs(starts[lo] - charOffset);
+      const dPrev = Math.abs(starts[lo - 1] - charOffset);
       if (dPrev <= dLo) best = lo - 1;
     }
     return best;
   }
+}
 
-  /**
-   * The index of the first token that `isPast` holds for, or the token count when there is none.
-   * `isPast` must hold for every token after that one.
-   */
-  #firstToken(isPast: (token: Token) => boolean): number {
-    let low = 0;
-    let high = this.#tokens.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (isPast(this.#tokens[middle])) high = middle;
-      else low = middle + 1;
-    }
-    return low;
+/**
+ * The index of the first value of `sorted` that `isPast` holds for, or the length of `sorted` when
+ * there is none. `isPast` must hold for every value after that one.
+ */
+function firstIndex(sorted: Int32Array, isPast: (value: number) => boolean): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (isPast(sorted[middle])) high = middle;
+    else low = middle + 1;
   }
+  return low;
 }

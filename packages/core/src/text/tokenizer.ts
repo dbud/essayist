@@ -34,3 +34,24 @@ export function createTokenizer(regex: RegExp): Tokenizer {
     return tokens;
   };
 }
+
+/**
+ * The offsets of the matches of `regex` in `text`: match `i` spans `[starts[i], ends[i])`. `regex`
+ * must have the global flag.
+ */
+export function tokenOffsets(
+  regex: RegExp,
+  text: string,
+): { starts: Int32Array; ends: Int32Array } {
+  if (!regex.global) {
+    throw new TypeError("tokenOffsets: regex must have the global flag");
+  }
+  const starts: number[] = [];
+  const ends: number[] = [];
+  regex.lastIndex = 0;
+  for (let match = regex.exec(text); match !== null; match = regex.exec(text)) {
+    starts.push(match.index);
+    ends.push(match.index + match[0].length);
+  }
+  return { starts: new Int32Array(starts), ends: new Int32Array(ends) };
+}
