@@ -22,7 +22,10 @@ test("IndexedText.diffIdsOf -- gives a token the same id in every text diffed ag
 
 // IndexedText.join -- the indexes of the parts, joined, equal the indexes of the whole
 
-/** Every index of `text`, read through its methods. */
+// Equal token texts get equal ids from a single vocabulary.
+const BASELINE = new IndexedText("");
+
+/** Every index of `text`, read through its methods, and its diff ids. */
 function indexesOf(text: IndexedText) {
   const { lines, words, diffTokens } = text;
   return {
@@ -34,6 +37,7 @@ function indexesOf(text: IndexedText) {
       words.windowAround(offset, 0),
     ),
     diffTokens: Array.from({ length: diffTokens.count + 1 }, (_, i) => diffTokens.start(i)),
+    diffIds: Array.from(BASELINE.diffIdsOf(text)),
   };
 }
 

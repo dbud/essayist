@@ -53,14 +53,41 @@ export class IndexedText {
    * in every text diffed against this one.
    */
   diffIdsOf(text: IndexedText): Int32Array {
-    const vocabulary = (this.#vocabulary ??= new Map());
-    return (this.#diffIds ??= new WeakMap()).getOrInsertComputed(text, ({ diffTokens: tokens }) => {
-      const ids = new Int32Array(tokens.count);
-      for (let i = 0; i < tokens.count; i++) {
-        ids[i] = vocabulary.getOrInsert(tokens.text(i), vocabulary.size);
+    return (this.#diffIds ??= new WeakMap()).getOrInsertComputed(text, () =>
+      text.#parts ? this.#joinDiffIds(text, text.#parts) : this.#scanDiffIds(text),
+    );
+  }
+
+  #scanDiffIds({ diffTokens: tokens }: IndexedText): Int32Array {
+    const ids = new Int32Array(tokens.count);
+    for (let i = 0; i < tokens.count; i++) ids[i] = this.#idOf(tokens.text(i));
+    return ids;
+  }
+
+  #joinDiffIds({ diffTokens: tokens }: IndexedText, parts: readonly IndexedText[]): Int32Array {
+    const ids = new Int32Array(tokens.count);
+    let count = 0;
+    let offset = 0;
+    for (const part of parts) {
+      if (part.text === "") continue;
+      const partIds = this.diffIdsOf(part);
+      if (count > 0 && tokens.start(count) !== offset) {
+        // The first token of the part merged into the token before it.
+        ids[count - 1] = this.#idOf(tokens.text(count - 1));
+        ids.set(partIds.subarray(1), count);
+        count += partIds.length - 1;
+      } else {
+        ids.set(partIds, count);
+        count += partIds.length;
       }
-      return ids;
-    });
+      offset += part.text.length;
+    }
+    return ids;
+  }
+
+  #idOf(token: string): number {
+    const vocabulary = (this.#vocabulary ??= new Map());
+    return vocabulary.getOrInsert(token, vocabulary.size);
   }
 
   /**
