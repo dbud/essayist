@@ -2,6 +2,12 @@ import { DiffTokens } from "./diff.ts";
 import { Lines } from "./lines.ts";
 import { Words } from "./words.ts";
 
+export interface TextIndex<T> {
+  scan(text: string): T;
+  /** `parts` index consecutive pieces of `text`. */
+  join(text: string, parts: readonly T[]): T;
+}
+
 /** A text with its indexes, each built on first use. */
 export class IndexedText {
   readonly text: string;
@@ -26,21 +32,20 @@ export class IndexedText {
     return joined;
   }
 
-  /** The parts of a text from `join`. */
-  get parts(): readonly IndexedText[] | undefined {
-    return this.#parts;
-  }
-
   get lines(): Lines {
-    return (this.#lines ??= new Lines(this));
+    return (this.#lines ??= this.#index(Lines, (part) => part.lines));
   }
 
   get words(): Words {
-    return (this.#words ??= new Words(this));
+    return (this.#words ??= this.#index(Words, (part) => part.words));
   }
 
   get diffTokens(): DiffTokens {
-    return (this.#diffTokens ??= new DiffTokens(this));
+    return (this.#diffTokens ??= this.#index(DiffTokens, (part) => part.diffTokens));
+  }
+
+  #index<T>(index: TextIndex<T>, of: (part: IndexedText) => T): T {
+    return this.#parts ? index.join(this.text, this.#parts.map(of)) : index.scan(this.text);
   }
 
   /**

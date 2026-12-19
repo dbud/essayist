@@ -1,4 +1,4 @@
-import type { IndexedText } from "./indexed.ts";
+import type { TextIndex } from "./indexed.ts";
 import { createTokenizer, tokenOffsets } from "./tokenizer.ts";
 
 const WORD_REGEX = /[\p{L}\p{N}]+/gu;
@@ -46,37 +46,40 @@ export class Words {
   readonly #starts: Int32Array;
   readonly #ends: Int32Array;
 
-  constructor({ text, parts }: IndexedText) {
+  private constructor(text: string, starts: Int32Array, ends: Int32Array) {
     this.#text = text;
-    const { starts, ends } = parts ? Words.#join(parts) : tokenOffsets(WORD_REGEX, text);
     this.#starts = starts;
     this.#ends = ends;
   }
 
-  static #join(parts: readonly IndexedText[]): { starts: Int32Array; ends: Int32Array } {
-    const partWords = parts.map((part) => part.words);
+  static scan(text: string): Words {
+    const { starts, ends } = tokenOffsets(WORD_REGEX, text);
+    return new Words(text, starts, ends);
+  }
+
+  static join(text: string, parts: readonly Words[]): Words {
     let total = 0;
-    for (const words of partWords) total += words.#starts.length;
+    for (const part of parts) total += part.#starts.length;
     const starts = new Int32Array(total);
     const ends = new Int32Array(total);
     let count = 0;
     let offset = 0;
-    for (const words of partWords) {
+    for (const part of parts) {
       let i = 0;
       // A word at the start of a part continues a word at the end of the text before it.
       const continues = count > 0 && ends[count - 1] === offset;
-      if (continues && words.#starts.length > 0 && words.#starts[0] === 0) {
-        ends[count - 1] = offset + words.#ends[0];
+      if (continues && part.#starts.length > 0 && part.#starts[0] === 0) {
+        ends[count - 1] = offset + part.#ends[0];
         i = 1;
       }
-      for (; i < words.#starts.length; i++) {
-        starts[count] = offset + words.#starts[i];
-        ends[count] = offset + words.#ends[i];
+      for (; i < part.#starts.length; i++) {
+        starts[count] = offset + part.#starts[i];
+        ends[count] = offset + part.#ends[i];
         count++;
       }
-      offset += words.#text.length;
+      offset += part.#text.length;
     }
-    return { starts: starts.subarray(0, count), ends: ends.subarray(0, count) };
+    return new Words(text, starts.subarray(0, count), ends.subarray(0, count));
   }
 
   /**
@@ -229,6 +232,8 @@ export class Words {
     return best;
   }
 }
+
+Words satisfies TextIndex<Words>;
 
 /**
  * The first index `i` with `isPast(sorted[i])`, or the length of `sorted` when there is none.

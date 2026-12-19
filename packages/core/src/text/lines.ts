@@ -1,34 +1,34 @@
-import type { IndexedText } from "./indexed.ts";
+import type { TextIndex } from "./indexed.ts";
 
 /** The lines of a text, counted from 1. */
 export class Lines {
   readonly #text: string;
   readonly #starts: readonly number[];
 
-  constructor({ text, parts }: IndexedText) {
+  private constructor(text: string, starts: readonly number[]) {
     this.#text = text;
-    this.#starts = parts ? Lines.#join(parts) : Lines.#scan(text);
+    this.#starts = starts;
   }
 
-  static #scan(text: string): number[] {
+  static scan(text: string): Lines {
     const starts = [0];
     let newline = text.indexOf("\n");
     while (newline !== -1) {
       starts.push(newline + 1);
       newline = text.indexOf("\n", newline + 1);
     }
-    return starts;
+    return new Lines(text, starts);
   }
 
-  static #join(parts: readonly IndexedText[]): number[] {
+  static join(text: string, parts: readonly Lines[]): Lines {
     const starts = [0];
     let offset = 0;
-    for (const { lines } of parts) {
+    for (const part of parts) {
       // The first line of a part continues the last line before it.
-      for (let i = 1; i < lines.#starts.length; i++) starts.push(offset + lines.#starts[i]);
-      offset += lines.#text.length;
+      for (let i = 1; i < part.#starts.length; i++) starts.push(offset + part.#starts[i]);
+      offset += part.#text.length;
     }
-    return starts;
+    return new Lines(text, starts);
   }
 
   get count(): number {
@@ -73,3 +73,5 @@ export class Lines {
     return rows.join("\n");
   }
 }
+
+Lines satisfies TextIndex<Lines>;
