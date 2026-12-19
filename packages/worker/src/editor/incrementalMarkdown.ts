@@ -1,3 +1,4 @@
+import { IndexedText } from "@essayist/core";
 import { $convertToMarkdownString, TRANSFORMERS } from "@lexical/markdown";
 import {
   $isParagraphNode,
@@ -33,34 +34,46 @@ function $serializeBlock(block: LexicalNode): string {
 // Per-block value: the serialized markdown plus the empty-paragraph flag, so the separator logic
 // can run in combine without reading live nodes at fold time.
 interface MarkdownBlock {
-  text: string;
+  markdown: IndexedText;
   empty: boolean;
 }
 
-// Monoid concatenation with the separators of createMarkdownExport: double newline between two non-
-// empty blocks, single newline otherwise, and no separator before the first block (the identity
-// case).
+const NO_BLOCKS: MarkdownBlock = { markdown: new IndexedText(""), empty: true };
+const LINE_BREAK = new IndexedText("\n");
+const PARAGRAPH_BREAK = new IndexedText("\n\n");
+
+// Concatenation with the separators of createMarkdownExport: double newline between two non-empty
+// blocks, single newline otherwise.
+function joinBlocks(blocks: readonly MarkdownBlock[]): MarkdownBlock {
+  const parts: IndexedText[] = [];
+  let prev: MarkdownBlock | undefined;
+  for (const block of blocks) {
+    if (prev) parts.push(!prev.empty && !block.empty ? PARAGRAPH_BREAK : LINE_BREAK);
+    parts.push(block.markdown);
+    prev = block;
+  }
+  return prev ? { markdown: IndexedText.join(parts), empty: prev.empty } : NO_BLOCKS;
+}
+
 const markdownMonoid: Monoid<MarkdownBlock> = {
-  identity: { text: "", empty: true },
+  identity: NO_BLOCKS,
   combine: (a, b) => {
-    if (a === markdownMonoid.identity) return b;
-    if (b === markdownMonoid.identity) return a;
-    return {
-      text: a.text + (!a.empty && !b.empty ? "\n\n" : "\n") + b.text,
-      empty: b.empty,
-    };
+    if (a === NO_BLOCKS) return b;
+    if (b === NO_BLOCKS) return a;
+    return joinBlocks([a, b]);
   },
+  combineAll: joinBlocks,
 };
 
 export const markdownFold = new BlockFold<MarkdownBlock>({
   monoid: markdownMonoid,
   compute: (block) => ({
-    text: $serializeBlock(block),
+    markdown: new IndexedText($serializeBlock(block)),
     empty: $isEmptyParagraph(block),
   }),
 });
 
 /** Convert an EditorState to markdown, using the incremental cache when warm. */
 export function editorStateToMarkdown(state: EditorState): string {
-  return markdownFold.read(state).text;
+  return markdownFold.read(state).markdown.text;
 }

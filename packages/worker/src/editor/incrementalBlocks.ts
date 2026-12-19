@@ -7,6 +7,8 @@ import { $getNodeByKey, $getRoot, type EditorState, type LexicalNode, type NodeK
 export interface Monoid<T> {
   readonly identity: T;
   readonly combine: (a: T, b: T) => T;
+  /** Equal to folding `values` with `combine` from `identity`, in a single call. */
+  readonly combineAll?: (values: readonly T[]) => T;
 }
 
 interface CachedFold<T> {
@@ -122,13 +124,13 @@ export class BlockFold<T> {
   // (the homomorphism law). Blocks without a part are skipped, mirroring the removed-key handling
   // in update.
   #fold(children: LexicalNode[], parts: Map<NodeKey, T>): T {
-    let acc = this.#monoid.identity;
+    const values: T[] = [];
     for (const child of children) {
       const part = parts.get(child.getKey());
-      if (part === undefined) continue;
-      acc = this.#monoid.combine(acc, part);
+      if (part !== undefined) values.push(part);
     }
-    return acc;
+    const { identity, combine, combineAll } = this.#monoid;
+    return combineAll ? combineAll(values) : values.reduce(combine, identity);
   }
 }
 
