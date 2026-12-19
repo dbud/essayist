@@ -1,7 +1,6 @@
 import { unreachable } from "@std/assert";
 
 import type { IndexedText } from "./indexed.ts";
-import { createTokenizer, type Token } from "./tokenizer.ts";
 
 export interface DiffHunk {
   type: "insert" | "delete" | "replace";
@@ -14,11 +13,40 @@ export interface DiffHunk {
 }
 
 // The \s+ alternative captures leading whitespace; without it \S+\s* would skip it and leading-
-// whitespace changes would be invisible to the diff. Punctuation stays attached to the word. The
-// tokens cover the text without gaps, which `buildHunks` relies on.
+// whitespace changes would be invisible to the diff. Punctuation stays attached to the word.
 const DIFF_TOKEN_REGEX = /(\s+)|(\S+\s*)/g;
 
-export const diffTokens = createTokenizer(DIFF_TOKEN_REGEX);
+/**
+ * Diff tokens of a text: its leading whitespace, then each run of non-whitespace with the
+ * whitespace after it. They cover the text without gaps, so token `i` is the text from `start(i)`
+ * to `start(i + 1)`.
+ */
+export class DiffTokens {
+  readonly #text: string;
+  /** The starts of the tokens, then the length of the text. */
+  readonly #starts: Int32Array;
+
+  constructor(text: string) {
+    this.#text = text;
+    const starts: number[] = [];
+    for (const match of text.matchAll(DIFF_TOKEN_REGEX)) starts.push(match.index);
+    starts.push(text.length);
+    this.#starts = new Int32Array(starts);
+  }
+
+  get count(): number {
+    return this.#starts.length - 1;
+  }
+
+  /** The offset of token `i`, or the length of the text when `i` is the count. */
+  start(i: number): number {
+    return this.#starts[i];
+  }
+
+  text(i: number): string {
+    return this.#text.slice(this.#starts[i], this.#starts[i + 1]);
+  }
+}
 
 /** Compute a token-level diff from `before` to `after`. */
 export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[] {
@@ -208,15 +236,12 @@ function commonSuffixLen(a: Int32Array, b: Int32Array): number {
   return s;
 }
 
-/**
- * The hunks of the runs of edits in `ops`, which start at token `head` of both texts. A token index
- * also gives a position in the text, since the tokens cover it without gaps.
- */
+/** Hunks of the runs of edits in `ops`. The first op is at token `head` of both texts. */
 function buildHunks(
   ops: Int32Array,
   head: number,
-  oldTokens: readonly Token[],
-  newTokens: readonly Token[],
+  oldTokens: DiffTokens,
+  newTokens: DiffTokens,
   oldText: string,
   newText: string,
 ): DiffHunk[] {
@@ -238,10 +263,10 @@ function buildHunks(
       else if (ops[i] === INS) newIndex++;
       else unreachable(`buildHunks: unknown op type ${ops[i]}`);
     }
-    const oldStart = oldTokens[oldFrom]?.offset ?? oldText.length;
-    const oldEnd = oldTokens[oldIndex]?.offset ?? oldText.length;
-    const newStart = newTokens[newFrom]?.offset ?? newText.length;
-    const newEnd = newTokens[newIndex]?.offset ?? newText.length;
+    const oldStart = oldTokens.start(oldFrom);
+    const oldEnd = oldTokens.start(oldIndex);
+    const newStart = newTokens.start(newFrom);
+    const newEnd = newTokens.start(newIndex);
     hunks.push({
       type: oldStart === oldEnd ? "insert" : newStart === newEnd ? "delete" : "replace",
       oldStart,

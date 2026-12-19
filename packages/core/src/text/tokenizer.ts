@@ -36,20 +36,18 @@ export function createTokenizer(regex: RegExp): Tokenizer {
 }
 
 /**
- * The offsets of the matches of `regex` in `text`: match `i` spans `[starts[i], ends[i])`. `regex`
- * must have the global flag.
+ * The offsets of the matches of `regex` in `text`: match `i` spans `[starts[i], ends[i])`. Throws
+ * when `regex` lacks the global flag.
  */
 export function tokenOffsets(
   regex: RegExp,
   text: string,
 ): { starts: Int32Array; ends: Int32Array } {
-  if (!regex.global) {
-    throw new TypeError("tokenOffsets: regex must have the global flag");
-  }
   const starts: number[] = [];
   const ends: number[] = [];
+  // `matchAll` starts at `regex.lastIndex`; earlier calls to `exec` or `test` can leave it past 0.
   regex.lastIndex = 0;
-  for (let match = regex.exec(text); match !== null; match = regex.exec(text)) {
+  for (const match of text.matchAll(regex)) {
     starts.push(match.index);
     ends.push(match.index + match[0].length);
   }

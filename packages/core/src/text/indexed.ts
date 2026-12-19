@@ -1,6 +1,5 @@
-import { diffTokens } from "./diff.ts";
+import { DiffTokens } from "./diff.ts";
 import { Lines } from "./lines.ts";
-import type { Token } from "./tokenizer.ts";
 import { Words } from "./words.ts";
 
 /** A text with its indexes, each built on first use. */
@@ -8,7 +7,7 @@ export class IndexedText {
   readonly text: string;
   #lines: Lines | undefined;
   #words: Words | undefined;
-  #diffTokens: readonly Token[] | undefined;
+  #diffTokens: DiffTokens | undefined;
   #vocabulary: Map<string, number> | undefined;
   #diffIds: WeakMap<IndexedText, Int32Array> | undefined;
 
@@ -24,8 +23,8 @@ export class IndexedText {
     return (this.#words ??= new Words(this.text));
   }
 
-  get diffTokens(): readonly Token[] {
-    return (this.#diffTokens ??= diffTokens(this.text));
+  get diffTokens(): DiffTokens {
+    return (this.#diffTokens ??= new DiffTokens(this.text));
   }
 
   /**
@@ -35,9 +34,9 @@ export class IndexedText {
   diffIdsOf(text: IndexedText): Int32Array {
     const vocabulary = (this.#vocabulary ??= new Map());
     return (this.#diffIds ??= new WeakMap()).getOrInsertComputed(text, ({ diffTokens: tokens }) => {
-      const ids = new Int32Array(tokens.length);
-      for (let i = 0; i < tokens.length; i++) {
-        ids[i] = vocabulary.getOrInsert(tokens[i].text, vocabulary.size);
+      const ids = new Int32Array(tokens.count);
+      for (let i = 0; i < tokens.count; i++) {
+        ids[i] = vocabulary.getOrInsert(tokens.text(i), vocabulary.size);
       }
       return ids;
     });
