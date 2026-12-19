@@ -94,9 +94,9 @@ export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[]
   return buildHunks(ops, head, before, after);
 }
 
-// Myers compares token ids, which `IndexedText.diffIdsOf` gives from the vocabulary of the old
-// text, and returns a flat Int32Array of `[type, oldIdx, newIdx, ...]` triples where type is
-// 0=equal, 1=insert, 2=delete; the unused index is -1.
+// Myers compares token ids from the vocabulary of the old text (`IndexedText.diffIdsOf`). It
+// returns a flat Int32Array of `[type, oldIdx, newIdx]` triples, with type 0 for equal, 1 for
+// insert and 2 for delete, and -1 for the unused index.
 
 const EQ = 0;
 const INS = 1;

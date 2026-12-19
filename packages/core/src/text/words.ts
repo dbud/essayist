@@ -204,8 +204,8 @@ export class Words {
 }
 
 /**
- * The index of the first value of `sorted` that `isPast` holds for, or the length of `sorted` when
- * there is none. `isPast` must hold for every value after that one.
+ * The first index `i` with `isPast(sorted[i])`, or the length of `sorted` when there is none.
+ * `isPast` must hold for every value after that one.
  */
 function firstIndex(sorted: Int32Array, isPast: (value: number) => boolean): number {
   let low = 0;

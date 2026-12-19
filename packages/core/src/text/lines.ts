@@ -23,7 +23,7 @@ export class Lines {
     return this.#starts[Math.min(Math.max(line, 1), this.count) - 1];
   }
 
-  /** The line that `offset` falls on. */
+  /** The line containing `offset`. */
   lineAt(offset: number): number {
     let low = 1;
     let high = this.#starts.length;
