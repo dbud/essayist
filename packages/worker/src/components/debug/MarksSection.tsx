@@ -1,6 +1,6 @@
 import type { LexicalEditor } from "lexical";
 
-import { SELECT_MARK_COMMAND } from "#/editor/markExtension.ts";
+import { SELECT_SPAN_COMMAND } from "#/editor/spanExtension.ts";
 import type { CategoryData } from "#/models/categories.data.ts";
 import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { Mark } from "#/models/spans.ts";
@@ -27,7 +27,7 @@ function MarkDetail({
         class={`menu-btn ${active ? "is-selected" : ""}`}
         title="Go to mark in editor"
         disabled={editor === null}
-        onClick={() => editor?.dispatchCommand(SELECT_MARK_COMMAND, mark.id)}
+        onClick={() => editor?.dispatchCommand(SELECT_SPAN_COMMAND, mark.id)}
       >
         <span class="flex flex-col items-start gap-1 min-w-0 whitespace-normal text-start">
           <span class="flex items-center gap-2">

@@ -9,7 +9,7 @@ import type { EditorState } from "lexical";
 import { useEffect, useMemo } from "preact/hooks";
 
 import { createEditorExtension } from "#/editor/extension.ts";
-import { MARK_RANGE_TAG } from "#/editor/markExtension.ts";
+import { WRAP_SPANS_TAG } from "#/editor/spanExtension.ts";
 import { withDOM } from "#/editor/withDOM.ts";
 import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
@@ -118,7 +118,7 @@ export default function Editor({
           <OnChangePlugin
             ignoreSelectionChange
             onChange={(state, _, tags) => {
-              if (!tags.has(MARK_RANGE_TAG)) onChange(state);
+              if (!tags.has(WRAP_SPANS_TAG)) onChange(state);
             }}
           />
         )}

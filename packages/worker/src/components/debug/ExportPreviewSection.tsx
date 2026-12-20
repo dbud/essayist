@@ -1,7 +1,7 @@
 import { assertExists } from "@std/assert";
 import { mapNotNullish } from "@std/collections";
 
-import { segmentMarks } from "#/editor/markSegments.ts";
+import { segmentSpans } from "#/editor/spanSegments.ts";
 import type { Mark } from "#/models/spans.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
@@ -87,9 +87,9 @@ function MarkdownPreview() {
 }
 
 /**
- * Splits the markdown into a gap/marked segment list, using `segmentMarks` so overlapping/nested
+ * Splits the markdown into a gap/marked segment list, using `segmentSpans` so overlapping/nested
  * marks produce one segment carrying every covering mark (mirroring the editor's multi-id
- * MarkNodes). Zero-length marks (which `segmentMarks` drops) are kept as point segments rendered as
+ * MarkNodes). Zero-length marks (which `segmentSpans` drops) are kept as point segments rendered as
  * a marker glyph.
  */
 function buildSegments(markdown: string, marks: Mark[]): TextSegment[] {
@@ -98,10 +98,10 @@ function buildSegments(markdown: string, marks: Mark[]): TextSegment[] {
   const byMark = new Map(marks.map((m) => [m.id, m]));
   const resolve = (ids: readonly string[]): Mark[] => mapNotNullish(ids, (id) => byMark.get(id));
 
-  // Non-zero marks -> non-overlapping intervals via segmentMarks; zero-length marks -> point
+  // Non-zero marks -> non-overlapping intervals via segmentSpans; zero-length marks -> point
   // intervals at their offset. Merge by offset and walk with a cursor, emitting gap segments
   // between.
-  const intervals = segmentMarks(marks.filter((m) => m.length > 0)).map(
+  const intervals = segmentSpans(marks.filter((m) => m.length > 0)).map(
     ({ offset, length, ids }) => ({ offset, length, marks: resolve(ids) }),
   );
   const points = marks

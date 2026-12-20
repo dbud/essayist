@@ -2,7 +2,7 @@ import type { LexicalEditor } from "lexical";
 import { MoveDown, MoveUp } from "lucide-preact";
 
 import { scrollGapTop } from "#/editor/domMeasure.ts";
-import { SELECT_MARK_COMMAND } from "#/editor/markExtension.ts";
+import { SELECT_SPAN_COMMAND } from "#/editor/spanExtension.ts";
 import { useMediaQuery } from "#/hooks/useMediaQuery.ts";
 import type { ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
 import type { GhostSidenoteView } from "#/models/sidenotes.ts";
@@ -43,7 +43,7 @@ export default function GhostSidenote({
         }}
         title="Offscreen; jump to mark"
         onClick={() => {
-          editor?.dispatchCommand(SELECT_MARK_COMMAND, mark.id);
+          editor?.dispatchCommand(SELECT_SPAN_COMMAND, mark.id);
           // The scroll-into-view of the selection fires inside the dispatch; defer ours by a frame
           // so the jump target is the final position.
           requestAnimationFrame(() => {

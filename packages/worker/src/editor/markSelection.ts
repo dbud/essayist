@@ -57,7 +57,7 @@ export function $markIdsAtAnchor(): Set<string> {
 
 /**
  * The innermost mark id at the anchor, or null when none. Segments store ids outer-first / inner-
- * last (see `segmentMarks`), so the innermost mark is the last id on the innermost segment at the
+ * last (see `segmentSpans`), so the innermost mark is the last id on the innermost segment at the
  * anchor.
  */
 export function $innerMarkIdAtAnchor(): string | null {

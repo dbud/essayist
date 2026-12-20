@@ -31,6 +31,7 @@ export { layerInvitesD1 } from "#/invites/invites_d1.ts";
 export { Invites } from "#/invites/service.ts";
 export { Invite } from "#/invites/types.ts";
 export { Anchor, anchorLines } from "#/text/anchor.ts";
+export type { Span } from "#/text/span.ts";
 export { pluralize } from "#/text/format.ts";
 export { IndexedText } from "#/text/indexed.ts";
 export { type LineMention, splitLineMentions } from "#/text/mentions.ts";

@@ -18,20 +18,21 @@ import {
 } from "lexical";
 import { test } from "vitest";
 
-import { $applyMarks } from "./markExtension.ts";
 import { $restoreSelection, $saveSelection } from "./selection.ts";
+import { $applySpans } from "./spanExtension.ts";
+import type { IdSpan } from "./spanSegments.ts";
 import { $collectTextNodeSpans, type TextNodeSpan } from "./textNodeSpans.ts";
 
 // Minimal extension that just contributes MarkNode.
 const MarkNodeOnly = defineExtension({
-  name: "mark-node-only",
+  name: "span-node-only",
   nodes: () => [MarkNode],
 });
 
-// Registers MarkNode + RichText without the apply effect, so the test can drive $applyMarks
+// Registers MarkNode + RichText without the apply effect, so the test can drive $applySpans
 // directly with controlled spans.
 const testExtension = defineExtension({
-  name: "mark-apply-test",
+  name: "span-apply-test",
   dependencies: [RichTextExtension, configExtension(MarkNodeOnly)],
 });
 
@@ -39,7 +40,7 @@ function createEditor(): LexicalEditor {
   return buildEditorFromExtensions({
     ...testExtension,
     $initialEditorState: undefined,
-    namespace: "mark-apply-test",
+    namespace: "span-apply-test",
   });
 }
 
@@ -98,12 +99,12 @@ function exportMarkdown(editor: LexicalEditor): string {
   return md;
 }
 
-function collectSpans(editor: LexicalEditor, content: string): TextNodeSpan[] {
-  let spans: TextNodeSpan[] = [];
+function collectNodeSpans(editor: LexicalEditor, content: string): TextNodeSpan[] {
+  let nodeSpans: TextNodeSpan[] = [];
   editor.getEditorState().read(() => {
-    spans = $collectTextNodeSpans(content);
+    nodeSpans = $collectTextNodeSpans(content);
   });
-  return spans;
+  return nodeSpans;
 }
 
 /** Collects the keys of every MarkNode currently in the tree. */
@@ -122,27 +123,24 @@ function collectMarkKeys(editor: LexicalEditor): Set<string> {
 }
 
 /**
- * Runs $applyMarks inside an editor update with a fresh span collection (the same shape the real
- * effect uses), tracking existing MarkNode keys so a re-apply unwraps the previous fragments.
- * Returns the resulting fragments.
+ * Runs $applySpans inside an editor update with a fresh collection of text node spans (the same
+ * shape the real effect uses), tracking existing MarkNode keys so a re-apply unwraps the previous
+ * fragments. Returns the resulting fragments.
  */
-function applyAndCollect(
-  editor: LexicalEditor,
-  marks: ReadonlyArray<{ offset: number; length: number; id: string }>,
-): MarkFragment[] {
+function applyAndCollect(editor: LexicalEditor, spans: ReadonlyArray<IdSpan>): MarkFragment[] {
   const content = exportMarkdown(editor);
-  const spans = collectSpans(editor, content);
+  const nodeSpans = collectNodeSpans(editor, content);
   const nodeKeys = collectMarkKeys(editor);
   editor.update(
     () => {
-      $applyMarks(marks, nodeKeys, spans);
+      $applySpans(spans, nodeKeys, nodeSpans);
     },
     { discrete: true },
   );
   return collectMarkFragments(editor);
 }
 
-test("$applyMarks -- non-overlapping marks wrap separately", () => {
+test("$applySpans -- non-overlapping spans wrap separately", () => {
   const editor = createEditor();
   setParagraph(editor, "AAAAABBBBBCCCCC");
   // "AAAAA" and "CCCCC", gap in the middle.
@@ -156,7 +154,7 @@ test("$applyMarks -- non-overlapping marks wrap separately", () => {
   ]);
 });
 
-test("$applyMarks -- partial overlap produces a shared multi-id fragment", () => {
+test("$applySpans -- partial overlap produces a shared multi-id fragment", () => {
   const editor = createEditor();
   setParagraph(editor, "AAAAABBBBBCCCCC");
   // a: [0,8) "AAAAABBB", b: [5,10) "BBBBB" -> overlap on "BBB" [5,8).
@@ -171,7 +169,7 @@ test("$applyMarks -- partial overlap produces a shared multi-id fragment", () =>
   ]);
 });
 
-test("$applyMarks -- fully nested mark splits the outer into three fragments", () => {
+test("$applySpans -- a fully nested span splits the outer into three fragments", () => {
   const editor = createEditor();
   setParagraph(editor, "AAAAABBBBBCCCCC");
   // outer: [0,10) "AAAAABBBBB", inner: [5,10) "BBBBB" (fully inside outer).
@@ -183,11 +181,11 @@ test("$applyMarks -- fully nested mark splits the outer into three fragments", (
     { ids: ["outer"], text: "AAAAA" },
     { ids: ["outer", "inner"], text: "BBBBB" },
   ]);
-  // "CCCCC" is outside both marks and stays unwrapped.
+  // "CCCCC" is outside both spans and stays unwrapped.
   assertEquals(fragments.map((f) => f.text).join(""), "AAAAABBBBB");
 });
 
-test("$applyMarks -- identical spans share one fragment with both ids", () => {
+test("$applySpans -- identical spans share one fragment with both ids", () => {
   const editor = createEditor();
   setParagraph(editor, "AAAAABBBBBCCCCC");
   const fragments = applyAndCollect(editor, [
@@ -197,11 +195,11 @@ test("$applyMarks -- identical spans share one fragment with both ids", () => {
   assertEquals(fragments, [{ ids: ["a", "b"], text: "AAAAA" }]);
 });
 
-test("$applyMarks -- multi-paragraph mark yields one fragment per paragraph", () => {
+test("$applySpans -- a multi-paragraph span yields one fragment per paragraph", () => {
   const editor = createEditor();
   setParagraphs(editor, "Para one.", "Para two.");
   // exported markdown: "Para one.\n\nPara two." -> "Para one." at 0 (len 9), "Para two." at 11 (len
-  // 9). Mark covers [0,20): both paragraphs.
+  // 9). The span covers [0,20): both paragraphs.
   const fragments = applyAndCollect(editor, [{ offset: 0, length: 20, id: "m" }]);
   assertEquals(fragments, [
     { ids: ["m"], text: "Para one." },
@@ -209,7 +207,7 @@ test("$applyMarks -- multi-paragraph mark yields one fragment per paragraph", ()
   ]);
 });
 
-test("$applyMarks -- overlap across a paragraph boundary", () => {
+test("$applySpans -- overlap across a paragraph boundary", () => {
   const editor = createEditor();
   setParagraphs(editor, "Para one.", "Para two.");
   // m1 spans both paragraphs [0,20); m2 sits in the first paragraph [0,5). Segments: [0,5){m1,m2},
@@ -225,16 +223,16 @@ test("$applyMarks -- overlap across a paragraph boundary", () => {
   ]);
 });
 
-test("$applyMarks -- re-applying unwraps previous marks before wrapping", () => {
+test("$applySpans -- re-applying unwraps previous spans before wrapping", () => {
   const editor = createEditor();
   setParagraph(editor, "AAAAABBBBBCCCCC");
   applyAndCollect(editor, [{ offset: 0, length: 5, id: "a" }]);
-  // Apply again with a different mark set; the old "a" fragment must be gone.
+  // Apply again with a different set of spans; the old "a" fragment must be gone.
   const fragments = applyAndCollect(editor, [{ offset: 10, length: 5, id: "c" }]);
   assertEquals(fragments, [{ ids: ["c"], text: "CCCCC" }]);
 });
 
-test("$restoreSelection -- collapsed caret keeps its toggled format across a re-mark", () => {
+test("$restoreSelection -- collapsed caret keeps its toggled format across a re-wrap", () => {
   const editor = createEditor();
   setParagraph(editor, "AAAAABBBBBCCCCC");
 
@@ -250,14 +248,14 @@ test("$restoreSelection -- collapsed caret keeps its toggled format across a re-
     { discrete: true },
   );
 
-  // The re-mark update: save, re-wrap "CCCCC", restore (the real effect).
+  // The re-wrap update: save, re-wrap "CCCCC", restore (the real effect).
   const content = exportMarkdown(editor);
-  const spans = collectSpans(editor, content);
+  const nodeSpans = collectNodeSpans(editor, content);
   const nodeKeys = collectMarkKeys(editor);
   editor.update(
     () => {
-      const saved = $saveSelection(spans);
-      $applyMarks([{ offset: 10, length: 5, id: "c" }], nodeKeys, spans);
+      const saved = $saveSelection(nodeSpans);
+      $applySpans([{ offset: 10, length: 5, id: "c" }], nodeKeys, nodeSpans);
       $restoreSelection(saved, content);
     },
     { discrete: true },

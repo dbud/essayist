@@ -23,28 +23,28 @@ import {
 
 import type { Mark } from "#/models/spans.ts";
 
-import { type MarkSpan, segmentMarks } from "./markSegments.ts";
 import { $createSelection, $restoreSelection, $saveSelection } from "./selection.ts";
+import { type IdSpan, segmentSpans } from "./spanSegments.ts";
 import { $collectTextNodeSpans, findRange, type TextNodeSpan } from "./textNodeSpans.ts";
 import { trackNodeKeys } from "./trackNodeKeys.ts";
 
-export const MARK_RANGE_TAG = "mark-range";
+export const WRAP_SPANS_TAG = "wrap-spans";
 
-/** Dispatch with the mark id to place the caret at that mark. */
-export const SELECT_MARK_COMMAND: LexicalCommand<string> = createCommand();
+/** Dispatch with a span id to place the caret at that span. */
+export const SELECT_SPAN_COMMAND: LexicalCommand<string> = createCommand();
 
-export interface MarksExtensionConfig {
+export interface SpansExtensionConfig {
   fileId: string;
   marks: ReadonlySignal<readonly Mark[]>;
   markdown: ReadonlySignal<IndexedText>;
 }
 
-export const MarksExtension = defineExtension({
-  name: "mark",
+export const SpansExtension = defineExtension({
+  name: "span",
   nodes: () => [MarkNode],
   // afterRegistration runs after $initialEditorState is committed; the first run of the effect is
   // synchronous, so register() would run it against an empty tree.
-  afterRegistration: (editor: LexicalEditor, { fileId, marks, markdown }: MarksExtensionConfig) => {
+  afterRegistration: (editor: LexicalEditor, { fileId, marks, markdown }: SpansExtensionConfig) => {
     const [nodeKeys, disposeTrackNodeKeys] = trackNodeKeys(editor, MarkNode);
 
     // The editor starts from a state that may still hold MarkNodes
@@ -52,22 +52,22 @@ export const MarksExtension = defineExtension({
       () => {
         for (const node of $nodesOfType(MarkNode)) $unwrapMarkNode(node);
       },
-      { discrete: true, tag: [MARK_RANGE_TAG, HISTORIC_TAG] },
+      { discrete: true, tag: [WRAP_SPANS_TAG, HISTORIC_TAG] },
     );
 
     return mergeRegister(
       disposeTrackNodeKeys,
 
-      // Jump-to-mark: find the MarkNode by mark id among the tracked keys and place the caret at
-      // its start.
+      // Find the MarkNode carrying the span id among the tracked keys and place the caret at its
+      // start.
       editor.registerCommand(
-        SELECT_MARK_COMMAND,
-        (markId: string) => {
+        SELECT_SPAN_COMMAND,
+        (spanId: string) => {
           editor.focus();
           editor.update(() => {
             for (const key of nodeKeys) {
               const node = $getNodeByKey(key);
-              if (node !== null && $isMarkNode(node) && node.getIDs().includes(markId)) {
+              if (node !== null && $isMarkNode(node) && node.getIDs().includes(spanId)) {
                 node.selectStart();
                 break;
               }
@@ -92,14 +92,14 @@ export const MarksExtension = defineExtension({
 
         editor.update(
           () => {
-            // A fresh span collection from the in-flight tree, shared with $applyMarks (unwrap
-            // preserves keys/text/order, so it stays valid post-unwrap).
-            const spans = $collectTextNodeSpans(content);
-            const saved = $saveSelection(spans);
-            $applyMarks(current, nodeKeys, spans);
+            // A fresh collection of text node spans from the in-flight tree, shared with
+            // $applySpans (unwrap preserves keys/text/order, so it stays valid post-unwrap).
+            const nodeSpans = $collectTextNodeSpans(content);
+            const saved = $saveSelection(nodeSpans);
+            $applySpans(current, nodeKeys, nodeSpans);
             $restoreSelection(saved, content);
           },
-          { tag: [MARK_RANGE_TAG, HISTORIC_TAG] },
+          { tag: [WRAP_SPANS_TAG, HISTORIC_TAG] },
         );
       }),
     );
@@ -107,18 +107,18 @@ export const MarksExtension = defineExtension({
 });
 
 /**
- * Unwraps existing MarkNodes and wraps the given mark spans as non-overlapping multi-id segments.
- * `spans` is collected once by the caller from the in-flight tree before unwrapping (unwrap
+ * Unwraps existing MarkNodes and wraps the given spans as non-overlapping multi-id segments.
+ * `nodeSpans` is collected once by the caller from the in-flight tree before unwrapping (unwrap
  * preserves keys/text/order, so the same span list is valid post-unwrap). Segments are wrapped
  * right-to-left: each wrap splits text nodes but keeps the original key on the left portion, so
- * leftward (not-yet-processed) segments' pre-resolved (key, offset) references stay valid -- no
- * re- collection per wrap. Runs in a $-context; no selection handling (the caller saves/restores
- * around it).
+ * leftward (not-yet-processed) segments' pre-resolved (key, offset) references stay valid and
+ * nothing is collected again per wrap. Runs in a $-context; no selection handling (the caller
+ * saves/restores around it).
  */
-export function $applyMarks(
-  marks: ReadonlyArray<MarkSpan>,
+export function $applySpans(
+  spans: ReadonlyArray<IdSpan>,
   nodeKeys: ReadonlySet<NodeKey>,
-  spans: TextNodeSpan[],
+  nodeSpans: TextNodeSpan[],
 ): void {
   for (const key of nodeKeys) {
     const node = $getNodeByKey(key);
@@ -127,9 +127,9 @@ export function $applyMarks(
   }
 
   // No text nodes -> nothing to wrap (e.g. empty document).
-  if (spans.length === 0) return;
+  if (nodeSpans.length === 0) return;
 
-  const segments = segmentMarks(marks);
+  const segments = segmentSpans(spans);
   if (segments.length === 0) return;
 
   // Resolve every segment against the single span list up front. Right-to-left wrapping (below)
@@ -137,15 +137,15 @@ export function $applyMarks(
   const resolved = segments
     .map((seg) => ({
       seg,
-      range: findRange(spans, { offset: seg.offset, length: seg.length }),
+      range: findRange(nodeSpans, { offset: seg.offset, length: seg.length }),
     }))
     .toReversed();
 
   for (const { seg, range } of resolved) {
     const selection = $createSelection(range);
     // $wrapSelectionInMarkNode always invokes createNode with [id] (the single id argument); ignore
-    // that and close over the full id-set of the segment so a shared interval becomes a single
-    // MarkNode carrying the id of every covering mark.
+    // that and close over the full id set of the segment so a shared interval becomes a single
+    // MarkNode carrying the id of every covering span.
     $wrapSelectionInMarkNode(selection, false, seg.ids[0], () => $createMarkNode(seg.ids));
   }
 }

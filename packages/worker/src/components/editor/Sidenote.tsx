@@ -1,6 +1,6 @@
 import type { LexicalEditor } from "lexical";
 
-import { SELECT_MARK_COMMAND } from "#/editor/markExtension.ts";
+import { SELECT_SPAN_COMMAND } from "#/editor/spanExtension.ts";
 import type { SidenoteView } from "#/models/sidenotes.ts";
 
 import { MarkComment } from "./MarkComment.tsx";
@@ -22,7 +22,7 @@ export default function Sidenote({ view, editor, hidden, color }: SidenoteProps)
       class={`sidenote ${active ? "is-active" : ""} ${hidden ? "invisible" : ""}`}
       style={{ "--mark-color": color, top }}
       title="Jump to mark in editor"
-      onClick={() => editor?.dispatchCommand(SELECT_MARK_COMMAND, mark.id)}
+      onClick={() => editor?.dispatchCommand(SELECT_SPAN_COMMAND, mark.id)}
     >
       <div class="flex items-start gap-2">
         <span class="sidenote-ordinal">{ordinal}</span>
