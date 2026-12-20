@@ -7,7 +7,7 @@ import { FileVersionsByKeyModel } from "#/models/fileVersionsByKey.ts";
 import { createFileWritability } from "#/models/fileWritability.ts";
 import { ReviewRunsByKeyModel } from "#/models/reviewRunsByKey.ts";
 import { SidenotesModel } from "#/models/sidenotes.ts";
-import { createSpans } from "#/models/spans.ts";
+import { SpansModel } from "#/models/spans.ts";
 import { createModelContext } from "#/models/utils/context.ts";
 import { WorkspacesModel } from "#/models/workspaces.ts";
 
@@ -23,7 +23,7 @@ export default function createModels(data: EditorData) {
   const reviews = new FileReviewByKeyModel(selected, reviewRuns.current, data.fileView?.review);
   const categories = new CategoriesModel(data.categories);
   const writable = createFileWritability(selected, fileVersions);
-  const spans = createSpans(fileContents, reviews);
+  const spans = new SpansModel(fileContents, reviews);
   const sidenotes = new SidenotesModel(selected, spans, categories);
   return {
     workspaces,
