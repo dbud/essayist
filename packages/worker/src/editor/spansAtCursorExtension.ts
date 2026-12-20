@@ -9,7 +9,7 @@ import {
 
 import { defaultEditorSelection } from "#/models/editorSelection.ts";
 
-import { $innerMarkIdAtAnchor, $markIdsAtAnchor } from "./markSelection.ts";
+import { $innerMarkIdAtAnchor, $markIdsAtAnchor } from "./spanSelection.ts";
 import type { SelectionExtensionConfig } from "./toolbarStateExtension.ts";
 
 export const MarksAtCursorExtension = defineExtension({

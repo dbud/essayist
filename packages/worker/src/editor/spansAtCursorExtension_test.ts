@@ -16,7 +16,7 @@ import { test } from "vitest";
 
 import { type EditorSelection, EditorSelectionModel } from "#/models/editorSelection.ts";
 
-import { MarksAtCursorExtension } from "./marksAtCursorExtension.ts";
+import { MarksAtCursorExtension } from "./spansAtCursorExtension.ts";
 
 const selection: EditorSelection = new EditorSelectionModel({
   wsId: "",

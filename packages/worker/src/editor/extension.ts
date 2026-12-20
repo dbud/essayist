@@ -16,11 +16,11 @@ import type { Mark } from "#/models/spans.ts";
 
 import { ApplyBlockMarginExtension } from "./applyBlockMarginExtension.ts";
 import { CaretExtension } from "./caretExtension.ts";
-import { MarksAtCursorExtension } from "./marksAtCursorExtension.ts";
 import { PartialUpdateExtension } from "./partialUpdateExtension.ts";
 import { PastePolicyExtension } from "./paste/pastePolicyExtension.ts";
 import { SidenoteExtension } from "./sidenoteExtension.ts";
 import { SpansExtension } from "./spanExtension.ts";
+import { MarksAtCursorExtension } from "./spansAtCursorExtension.ts";
 import { ToolbarStateExtension } from "./toolbarStateExtension.ts";
 
 interface EditorDeps {
