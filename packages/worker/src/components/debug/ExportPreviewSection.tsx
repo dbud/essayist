@@ -47,9 +47,9 @@ function MarkdownPreview() {
   const marks = spans.marks.value;
   const md = file.markdown.value.text;
 
-  const active = marks.filter((m) => m.status !== "stale");
-  const stale = marks.filter((m) => m.status === "stale");
-  const segments = buildSegments(md, active);
+  const found = marks.filter((m) => m.status === "found");
+  const lost = marks.filter((m) => m.status === "lost");
+  const segments = buildSegments(md, found);
 
   return (
     <>
@@ -67,11 +67,11 @@ function MarkdownPreview() {
           );
         })}
       </pre>
-      {stale.length > 0 && (
+      {lost.length > 0 && (
         <div class="mt-2 text-xs">
-          <div class="font-semibold text-current/70 mb-1">Stale Marks</div>
+          <div class="font-semibold text-current/70 mb-1">Lost Marks</div>
           <ul class="flex flex-col gap-1">
-            {stale.map((mark) => (
+            {lost.map((mark) => (
               <li key={mark.id} class="text-current/60">
                 <span class="font-medium">{mark.label}</span>
                 <span class="ml-2">offset: {mark.offset}</span>

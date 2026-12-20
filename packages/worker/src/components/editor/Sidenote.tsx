@@ -33,7 +33,7 @@ export default function Sidenote({ view, editor, hidden, color }: SidenoteProps)
               <MarkComment comment={mark.comment} />
             </span>
           </div>
-          {mark.status === "stale" && mark.selectedText && (
+          {mark.status === "lost" && mark.selectedText && (
             <div class="font-serif italic text-ink line-clamp-2 line-through">
               &ldquo;{mark.selectedText}&rdquo;
             </div>

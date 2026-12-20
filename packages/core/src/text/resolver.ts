@@ -14,11 +14,17 @@ export const DEFAULT_SEARCH_RADIUS_MULTIPLIER = 2;
 /** Minimum search radius, in tokens (words). */
 export const DEFAULT_MIN_SEARCH_RADIUS = 60;
 
-/**
- * A span in the new content. A resolved span sits on the text of its anchor. A stale span lost that
- * text and is zero-length, at the best guess of where the text was.
- */
-export type ResolvedSpan = Span & { readonly status: "resolved" | "stale" };
+/** A span on the text of its anchor in the new content. */
+export type FoundSpan = Span & { readonly status: "found" };
+
+/** A zero-length span at the best guess of where the text of its anchor was. */
+export interface LostSpan {
+  readonly status: "lost";
+  readonly offset: number;
+  readonly length: 0;
+}
+
+export type TrackedSpan = FoundSpan | LostSpan;
 
 export interface ResolveOptions {
   contextFuzzyThreshold?: number;
@@ -27,9 +33,9 @@ export interface ResolveOptions {
 }
 
 /**
- * Finds each anchor of `before` in `after`, under the same key. An anchor with no edit across its
- * edges moves by the edits before it and grows or shrinks by the edits inside it. Any other anchor
- * is searched for by its text and context, and goes stale when they are gone. Passing the same
+ * Finds each anchor of `before` in `after`, under the same key. An anchor with no edit across
+ * its edges moves by the edits before it and grows or shrinks by the edits inside it. Any other
+ * anchor is searched for by its text and context, and is lost when they are gone. Passing the same
  * `before` again reuses its diff tokens.
  */
 export function resolveAnchors<K>(
@@ -37,9 +43,9 @@ export function resolveAnchors<K>(
   before: IndexedText,
   after: IndexedText,
   options?: ResolveOptions,
-): Map<K, ResolvedSpan> {
+): Map<K, TrackedSpan> {
   if (before.text === "" || before.text === after.text) {
-    return mapValues(anchors, ({ offset, length }) => ({ offset, length, status: "resolved" }));
+    return mapValues(anchors, ({ offset, length }) => ({ offset, length, status: "found" }));
   }
   if (anchors.size === 0) return new Map();
 
@@ -47,7 +53,7 @@ export function resolveAnchors<K>(
   return mapValues(anchors, (anchor) => {
     const [exact, offset, length] = mapOffset(anchor, hunks);
     return exact
-      ? { offset, length, status: "resolved" }
+      ? { offset, length, status: "found" }
       : fuzzyResolve(anchor, after, offset, options);
   });
 }
@@ -102,10 +108,10 @@ function mapOffset(anchor: Anchor, hunks: DiffHunk[]): [boolean, number, number]
  *
  * 1. Search for the selected text itself near the expected offset. If found, done.
  * 2. Search for before/after context. If one exists but failed to match, the neighborhood is
- *    gone -- stale. Otherwise compute the anchor region [start, end) from matched contexts.
+ *    gone -- lost. Otherwise compute the anchor region [start, end) from matched contexts.
  * 3. Full-content scan for the selected text. If found at a different location, the text was
  *    moved -- resolve there.
- * 4. If nothing found anywhere, the anchor is stale. Otherwise resolve to [start, end) (may be
+ * 4. If nothing found anywhere, the anchor is lost. Otherwise resolve to [start, end) (may be
  *    zero-length if the text was deleted).
  */
 function fuzzyResolve(
@@ -113,7 +119,7 @@ function fuzzyResolve(
   text: IndexedText,
   expectedNewOffset: number,
   options?: ResolveOptions,
-): ResolvedSpan {
+): TrackedSpan {
   const {
     contextFuzzyThreshold = DEFAULT_CONTEXT_FUZZY_THRESHOLD,
     searchRadiusMultiplier = DEFAULT_SEARCH_RADIUS_MULTIPLIER,
@@ -133,7 +139,7 @@ function fuzzyResolve(
     withinTokens: radiusTokens,
   });
   if (selectedOffset !== null) {
-    return { offset: selectedOffset, length: anchor.selectedText.length, status: "resolved" };
+    return { offset: selectedOffset, length: anchor.selectedText.length, status: "found" };
   }
 
   // Phase 2: anchor via before/after context (token multiset fuzzy).
@@ -169,7 +175,7 @@ function fuzzyResolve(
     "after",
   );
 
-  // A single context exists but failed -- neighborhood is gone, go stale.
+  // A single context exists but failed -- neighborhood is gone, the anchor is lost.
   if (
     (anchor.beforeContext.length > 0 && !beforeResult) ||
     (anchor.afterContext.length > 0 && !afterResult)
@@ -177,17 +183,17 @@ function fuzzyResolve(
     return {
       offset: beforeResult?.nextOffset ?? afterResult?.startOffset ?? expectedNewOffset,
       length: 0,
-      status: "stale",
+      status: "lost",
     };
   }
 
   // Both contexts matched but in reversed order (afterContext sits before beforeContext): the
-  // neighborhood structure is gone, go stale. Abutting contexts (afterStart == beforeEnd) are still
-  // valid (zero-length resolved span) and stay resolved.
+  // neighborhood structure is gone, the anchor is lost. Abutting contexts (afterStart == beforeEnd)
+  // are still valid and give a zero-length found span.
   const beforeEnd = beforeResult?.nextOffset;
   const afterStart = afterResult?.startOffset;
   if (beforeEnd != null && afterStart != null && afterStart < beforeEnd) {
-    return { offset: beforeEnd, length: 0, status: "stale" };
+    return { offset: beforeEnd, length: 0, status: "lost" };
   }
 
   const start = beforeEnd ?? 0;
@@ -195,14 +201,14 @@ function fuzzyResolve(
 
   // Phase 3: full-content scan for the selected text (it may have moved).
   const nearestOffset = text.findExactNear(anchor.selectedText, expectedNewOffset);
-  // Nothing found anywhere -- stale.
+  // Nothing found anywhere -- lost.
   if (!beforeResult && !afterResult && nearestOffset === null) {
-    return { offset: anchor.offset, length: 0, status: "stale" };
+    return { offset: anchor.offset, length: 0, status: "lost" };
   }
 
-  // Full-content scan found the text elsewhere -- resolve at nearest occurrence.
+  // Full-content scan found the text elsewhere -- take the nearest occurrence.
   if (nearestOffset !== null) {
-    return { offset: nearestOffset, length: anchor.selectedText.length, status: "resolved" };
+    return { offset: nearestOffset, length: anchor.selectedText.length, status: "found" };
   }
 
   // Resolve to [start, end), trimming surrounding separators that belong to the contexts rather
@@ -212,11 +218,11 @@ function fuzzyResolve(
   const raw = text.text.slice(start, end);
   const { startsWithWord, endsWithWord } = wordEdges(anchor.selectedText);
   const trimmed = trimContextSeparators(raw, startsWithWord, endsWithWord);
-  // If the selected text was deleted (empty gap), only treat it as a zero-length resolved span when
+  // If the selected text was deleted (empty gap), only treat it as a zero-length found span when
   // BOTH contexts matched and abut -- that confidently locates where the text was. With a single
-  // context (the other empty or missing), the selection is just gone: stale.
+  // context (the other empty or missing), the selection is just gone: lost.
   if (trimmed.text.length === 0 && !(beforeResult && afterResult)) {
-    return { offset: start + trimmed.leading, length: 0, status: "stale" };
+    return { offset: start + trimmed.leading, length: 0, status: "lost" };
   }
-  return { offset: start + trimmed.leading, length: trimmed.text.length, status: "resolved" };
+  return { offset: start + trimmed.leading, length: trimmed.text.length, status: "found" };
 }

@@ -64,7 +64,7 @@ test("resolveAnchors -- pure insertion inside the anchor (no division by zero)",
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: anchorStart,
     length: "since the late".length + insertionLen,
     selectedText: newContent.slice(
@@ -90,7 +90,7 @@ test("resolveAnchors -- insertion before anchor shifts offset right", () => {
   const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
-  assertObjectMatch(result[0], { status: "resolved", offset: 10 });
+  assertObjectMatch(result[0], { status: "found", offset: 10 });
 });
 
 test("resolveAnchors -- deletion before anchor shifts offset left", () => {
@@ -109,7 +109,7 @@ test("resolveAnchors -- deletion before anchor shifts offset left", () => {
   const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
-  assertObjectMatch(result[0], { status: "resolved", offset: 4 });
+  assertObjectMatch(result[0], { status: "found", offset: 4 });
 });
 
 test("resolveAnchors -- multiple edits before anchor, cumulative delta", () => {
@@ -128,7 +128,7 @@ test("resolveAnchors -- multiple edits before anchor, cumulative delta", () => {
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: newContent.indexOf("Gamma"),
   });
 });
@@ -149,7 +149,7 @@ test("resolveAnchors -- edit after anchor, offset unchanged", () => {
   const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
-  assertObjectMatch(result[0], { status: "resolved", offset: 0 });
+  assertObjectMatch(result[0], { status: "found", offset: 0 });
 });
 
 test("resolveAnchors -- identical content, offset unchanged", () => {
@@ -159,7 +159,7 @@ test("resolveAnchors -- identical content, offset unchanged", () => {
   const result = resolve(anchors, content, content);
 
   assertEquals(result.length, 1);
-  assertObjectMatch(result[0], { status: "resolved", offset: 4 });
+  assertObjectMatch(result[0], { status: "found", offset: 4 });
 });
 
 // Phase 1: selected text found (exact or fuzzy)
@@ -188,7 +188,7 @@ test("resolveAnchors -- minor typo fix inside anchored text (fuzzy)", () => {
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     selectedText: "quik",
     offset: 4,
   });
@@ -220,7 +220,7 @@ test("resolveAnchors -- single word substituted (Phase 1 fails, Phase 2 resolves
   const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
-  assertObjectMatch(result[0], { status: "resolved", selectedText: "slow" });
+  assertObjectMatch(result[0], { status: "found", selectedText: "slow" });
 });
 
 test("resolveAnchors -- sentence completely rewritten, both contexts intact", () => {
@@ -252,7 +252,7 @@ test("resolveAnchors -- sentence completely rewritten, both contexts intact", ()
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 11,
     selectedText: "an art that demands",
   });
@@ -291,7 +291,7 @@ test("resolveAnchors -- paragraph rewritten, context fuzzy-matches at boundary",
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 73,
     length: 59,
     selectedText: "The entire paragraph was completely rewritten from scratch.",
@@ -328,7 +328,7 @@ test("resolveAnchors -- sentence deleted, contexts abut, zero-length resolved sp
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     length: 0,
     offset: newContent.indexOf("Keep that."),
   });
@@ -362,13 +362,13 @@ test("resolveAnchors -- long context with small edit near boundary", () => {
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: newContent.indexOf("Completely rewritten."),
     selectedText: "Completely rewritten.",
   });
 });
 
-test("resolveAnchors -- only beforeContext matches, stale zero-length at end of match", () => {
+test("resolveAnchors -- only beforeContext matches, a lost span at the end of the match", () => {
   /*
     old: "The quick brown fox jumps over the lazy dog."
     new: "The quick brown cat leaps over something entirely different."
@@ -381,7 +381,7 @@ test("resolveAnchors -- only beforeContext matches, stale zero-length at end of 
     Phase 2: beforeContext "The quick brown " matches
              afterContext " jumps over the lazy dog" vs " leaps over something..."
              fuzzy similarity too low -> fails
-    -> only one context matches -> stale, zero-length at end of beforeContext match
+    -> only one context matches -> lost, zero-length at end of beforeContext match
   */
   const oldContent = "The quick brown fox jumps over the lazy dog.";
   const newContent = "The quick brown cat leaps over something entirely different.";
@@ -398,13 +398,13 @@ test("resolveAnchors -- only beforeContext matches, stale zero-length at end of 
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "stale",
+    status: "lost",
     length: 0,
     offset: "The quick brown ".length,
   });
 });
 
-test("resolveAnchors -- only afterContext matches, stale zero-length at start of match", () => {
+test("resolveAnchors -- only afterContext matches, a lost span at the start of the match", () => {
   /*
     old: "The opening sentence was changed completely. The quick brown fox jumps over the lazy dog."
     new: "Totally new opening here. A fast gray cat leaps over the lazy dog."
@@ -417,7 +417,7 @@ test("resolveAnchors -- only afterContext matches, stale zero-length at start of
     Phase 2: beforeContext -> too different, fails
              afterContext " jumps over the lazy dog" fuzzy-matches
                " leaps over the lazy dog" (high similarity, 1 word diff)
-             -> only one context matches -> stale, zero-length at start of afterContext match
+             -> only one context matches -> lost, zero-length at start of afterContext match
   */
   const oldContent =
     "The opening sentence was changed completely. The quick brown fox jumps over the lazy dog.";
@@ -435,7 +435,7 @@ test("resolveAnchors -- only afterContext matches, stale zero-length at start of
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "stale",
+    status: "lost",
     length: 0,
     offset: newContent.indexOf("leaps"),
   });
@@ -471,7 +471,7 @@ test("resolveAnchors -- empty beforeContext (anchor at content start)", () => {
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 0,
     length: newContent.indexOf(" world"),
     selectedText: "Goodbye",
@@ -509,7 +509,7 @@ test("resolveAnchors -- empty afterContext (anchor at content end)", () => {
   assertEquals(result.length, 1);
   const offset = "Hello world ".length;
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset,
     length: newContent.length - offset,
     selectedText: "yesterday",
@@ -546,7 +546,7 @@ test("resolveAnchors -- both contexts empty (selectedText is entire content)", (
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 0,
     length: newContent.length,
     selectedText: newContent,
@@ -585,7 +585,7 @@ test("resolveAnchors -- selected text cut and pasted elsewhere", () => {
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: newContent.indexOf("Middle part"),
   });
 });
@@ -623,7 +623,7 @@ test("resolveAnchors -- Phase 3 finds moved text when contexts become adjacent",
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 0,
     length: 13,
     selectedText: "selected_text",
@@ -639,7 +639,7 @@ test("resolveAnchors -- anchored text and all context deleted entirely", () => {
     Phase 1: "Marked text" not found -> fails
     Phase 2: beforeContext "Unique preamble. " -> not found -> fails
              afterContext " Unique postamble" -> not found -> fails
-    Phase 3: "Marked text" not found -> stale
+    Phase 3: "Marked text" not found -> lost
   */
   const oldContent = "Unique preamble. Marked text. Unique postamble.";
   const newContent = "Completely different content with no overlap.";
@@ -655,7 +655,7 @@ test("resolveAnchors -- anchored text and all context deleted entirely", () => {
   const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
-  assertObjectMatch(result[0], { status: "stale", length: 0 });
+  assertObjectMatch(result[0], { status: "lost", length: 0 });
 });
 
 // Options/parameters
@@ -686,7 +686,7 @@ test("resolveAnchors -- selected text with 1-char edit resolves via context", ()
   });
 
   assertEquals(result.length, 1);
-  assertObjectMatch(result[0], { status: "resolved", selectedText: "quik" });
+  assertObjectMatch(result[0], { status: "found", selectedText: "quik" });
 });
 
 test("resolveAnchors -- insertion inside an anchor spanning multiple lines", () => {
@@ -720,7 +720,7 @@ test("resolveAnchors -- insertion inside an anchor spanning multiple lines", () 
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 0,
     length: newContent.length,
     selectedText: newContent,
@@ -754,7 +754,7 @@ test("resolveAnchors -- deletion and insertion inside full-content anchor", () =
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 0,
     length: newContent.length,
     selectedText: newContent,
@@ -786,7 +786,7 @@ test("resolveAnchors -- multiple separated hunks before anchor apply only their 
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 9,
     length: 4,
     selectedText: "MARK",
@@ -818,7 +818,7 @@ test("resolveAnchors -- whole-content anchor with edit at start boundary stays r
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 0,
     length: newContent.length,
     selectedText: newContent,
@@ -849,7 +849,7 @@ test("resolveAnchors -- whole-content anchor with edit at end boundary stays res
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 0,
     length: newContent.length,
     selectedText: newContent,
@@ -874,7 +874,7 @@ test("resolveAnchors -- leading-whitespace insertion migrates anchor offsets", (
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 2,
     length: 5,
     selectedText: "Hello",
@@ -902,24 +902,21 @@ test("resolveAnchors -- Phase 1 exact match picks nearest occurrence among dupli
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: 5,
     length: 4,
     selectedText: "word",
   });
 });
 
-// Bug 6: when Phase 1 fails and both before/after contexts match but in reversed
-// order (afterContext appears BEFORE beforeContext in the new text), `beforeEnd =
-// beforeResult.nextOffset` ends up GREATER than `afterStart = afterResult.startOffset`. The code
-// still resolves (to a zero-length, out-of-bounds span) instead of going stale.
-test("resolveAnchors -- reversed contexts produce a stale span", () => {
+// When Phase 1 fails and both contexts match in reversed order (afterContext before beforeContext
+// in the new text), `beforeEnd` is greater than `afterStart`, and the anchor is lost.
+test("resolveAnchors -- reversed contexts produce a lost span", () => {
   /*
       old: "BEFORE XXX AFTER"
       new: "AFTER YYY BEFORE"
       The selected text "XXX" is gone, and the surrounding contexts were
-      swapped. The span should be stale. Current code returns
-      status "resolved", offset 16 (== newContent.length), length 0.
+      swapped, so the span is lost.
     */
   const oldContent = "BEFORE XXX AFTER";
   const newContent = "AFTER YYY BEFORE";
@@ -935,7 +932,7 @@ test("resolveAnchors -- reversed contexts produce a stale span", () => {
   const result = resolve(anchors, oldContent, newContent);
 
   assertEquals(result.length, 1);
-  assertObjectMatch(result[0], { status: "stale", length: 0 });
+  assertObjectMatch(result[0], { status: "lost", length: 0 });
 });
 
 // Token-based context matching (Phase 2 robustness)
@@ -963,7 +960,7 @@ test("resolveAnchors -- clause reorder within afterContext stays resolved", () =
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: newContent.indexOf("CHANGED"),
     selectedText: "CHANGED",
   });
@@ -990,7 +987,7 @@ test("resolveAnchors -- punctuation tweak in context does not break Phase 2", ()
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     selectedText: "hi",
   });
 });
@@ -1016,7 +1013,7 @@ test("resolveAnchors -- paragraph reflow (newline to space) in context stays res
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     selectedText: "REWRITTEN",
   });
 });
@@ -1041,14 +1038,14 @@ test("resolveAnchors -- resolved selectedText excludes surrounding whitespace", 
 
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    status: "resolved",
+    status: "found",
     offset: newContent.indexOf("slow"),
     length: 4,
     selectedText: "slow",
   });
 });
 
-test("resolveAnchors -- keeps the key of each anchor, resolved or stale", () => {
+test("resolveAnchors -- keeps the key of each anchor, found or lost", () => {
   const oldContent = "The quick brown fox";
   const anchor = createAnchor({
     selectedText: "quick",
@@ -1064,7 +1061,7 @@ test("resolveAnchors -- keeps the key of each anchor, resolved or stale", () => 
     );
     assertEquals([...spans.keys()], ["m1"]);
   }
-  assertEquals(resolve([anchor], oldContent, "gone")[0].status, "stale");
+  assertEquals(resolve([anchor], oldContent, "gone")[0].status, "lost");
 });
 
 test("resolveAnchors -- a kept text resolves each edit as a fresh one does", () => {

@@ -38,7 +38,7 @@ function MarkDetail({
               />
             )}
             <span>{category?.label ?? "Mark"}</span>
-            <span class={mark.status === "resolved" ? "badge" : "badge badge--warning"}>
+            <span class={mark.status === "found" ? "badge" : "badge badge--warning"}>
               {mark.status}
             </span>
           </span>
