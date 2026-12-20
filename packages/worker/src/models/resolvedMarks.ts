@@ -1,4 +1,11 @@
-import { IndexedText, type ResolvedSpan, resolveAnchors } from "@essayist/core";
+import {
+  type Anchor,
+  anchorLines,
+  IndexedText,
+  type ResolvedSpan,
+  resolveAnchors,
+  splitLineMentions,
+} from "@essayist/core";
 import { computed, type ReadonlySignal } from "@preact/signals";
 
 import type { FileContents } from "./fileContents.ts";
@@ -10,78 +17,84 @@ import { deepComputed } from "./utils/deepComputed.ts";
 /** A mark of the review as the editor shows it: on its text, or stale when the text is gone. */
 export type Mark = MarkData & ResolvedSpan;
 
-/**
- * How the open view stands relative to its review: the marks are anchored to the text the review
- * read, while the editor renders a version or its draft. When the two texts match the view is idle
- * and the marks stand as they are; when they differ the view drifts and the resolver re-anchors.
- */
-type View =
-  | { phase: "idle"; marks: readonly Mark[] }
-  | { phase: "drift"; baseline: IndexedText; live: IndexedText; marks: readonly MarkData[] };
+/** The span id of `line` in the reviewed text, with lines counted from 1. */
+export const lineSpanId = (line: number): string => `L${line}`;
 
 export interface ResolvedMarks {
-  /** Marks for the open view, anchored on the live editor text. */
+  /**
+   * Spans of the review in the live editor text: its marks by id, and the line mentions in its
+   * comments by `lineSpanId`.
+   */
+  spans: ReadonlySignal<ReadonlyMap<string, ResolvedSpan>>;
+  /** The marks of the review, on their spans. */
   resolved: ReadonlySignal<readonly Mark[]>;
   /** True while an edit is pending a debounced resolution pass. */
   resolving: ReadonlySignal<boolean>;
 }
 
-const asResolved = (marks: readonly MarkData[]): readonly Mark[] =>
-  marks.map((mark) => ({ ...mark, status: "resolved" }));
-
-/** Resolves the anchors of `marks` from `baseline` in `live`, keyed by the marks themselves. */
-function reanchor(
-  marks: readonly MarkData[],
-  baseline: IndexedText,
-  live: IndexedText,
-): readonly Mark[] {
-  const anchors = new Map(marks.map((mark) => [mark, mark]));
-  const spans = resolveAnchors(anchors, baseline, live);
-  return Array.from(spans, ([mark, span]) => ({ ...mark, ...span }));
+function anchorsOf(marks: readonly MarkData[], text: IndexedText): Map<string, Anchor> {
+  const anchors = new Map<string, Anchor>(marks.map((mark) => [mark.id, mark]));
+  const lines = marks.flatMap(({ comment }) =>
+    splitLineMentions(comment).flatMap((part) => (typeof part === "string" ? [] : [part.line])),
+  );
+  for (const [line, anchor] of anchorLines(text, lines)) anchors.set(lineSpanId(line), anchor);
+  return anchors;
 }
+
+const unmoved = (anchors: ReadonlyMap<string, Anchor>): ReadonlyMap<string, ResolvedSpan> =>
+  new Map(
+    Array.from(anchors, ([id, { offset, length }]) => [id, { offset, length, status: "resolved" }]),
+  );
 
 export function createResolvedMarks(
   fileContents: FileContents,
   reviews: FileReviewByKey,
 ): ResolvedMarks {
-  // The review text stays indexed while it is the same, so each pass reuses its diff tokens.
-  let indexed: IndexedText | undefined;
-  const baselineOf = (content: string) =>
-    indexed?.text === content ? indexed : (indexed = new IndexedText(content));
-
-  const view = computed<View>((): View => {
-    const file = fileContents.current.value;
-    const review = reviews.current.value?.latest.value ?? null;
-    if (file === null || file.version.value === null || review === null) {
-      return { phase: "idle", marks: [] };
-    }
-    const live = file.indexedMarkdown.value;
-    return live.text === review.content || review.marks.length === 0
-      ? { phase: "idle", marks: asResolved(review.marks) }
-      : { phase: "drift", baseline: baselineOf(review.content), live, marks: review.marks };
-  });
-
-  const { stale: reanchoring, value: reanchored } = asyncComputed(
-    () => view.value,
-    async (input) =>
-      input.phase === "idle" ? input.marks : reanchor(input.marks, input.baseline, input.live),
-    {
-      initial: [] as readonly Mark[],
-      skip: import.meta.env.SSR,
-    },
+  const review = computed(() => reviews.current.value?.latest.value ?? null);
+  const marks = computed(() => review.value?.marks ?? []);
+  const baseline = computed(() =>
+    review.value === null ? null : new IndexedText(review.value.content),
+  );
+  const anchors = computed(() =>
+    baseline.value === null ? new Map<string, Anchor>() : anchorsOf(marks.value, baseline.value),
   );
 
-  // Drifted content keeps the last resolution while the debounced pass runs; otherwise the review
-  // marks stand as they are.
-  const resolved = deepComputed<readonly Mark[]>(() => {
-    const v = view.value;
-    return v.phase === "drift" ? reanchored.value : v.marks;
+  const live = computed(() => {
+    const file = fileContents.current.value;
+    return file === null || file.version.value === null ? null : file.indexedMarkdown.value;
+  });
+  // The inputs of a resolution pass, while the live text differs from the reviewed text.
+  const drift = computed(() =>
+    baseline.value === null ||
+    live.value === null ||
+    live.value.text === baseline.value.text ||
+    anchors.value.size === 0
+      ? null
+      : { anchors: anchors.value, baseline: baseline.value, live: live.value },
+  );
+
+  const { stale: reanchoring, value: reanchored } = asyncComputed(
+    () => drift.value,
+    async (input) =>
+      input === null ? null : resolveAnchors(input.anchors, input.baseline, input.live),
+    { initial: null, skip: import.meta.env.SSR },
+  );
+
+  // While the texts differ, the last resolution stays until the debounced pass replaces it;
+  // otherwise the anchors keep their offsets.
+  const spans = deepComputed((): ReadonlyMap<string, ResolvedSpan> => {
+    if (drift.value !== null && reanchored.value !== null) return reanchored.value;
+    return live.value === null ? new Map() : unmoved(anchors.value);
   });
 
-  const resolving = computed(() => {
-    const v = view.value;
-    return v.phase === "drift" && reanchoring.value;
-  });
+  const resolved = deepComputed(() =>
+    marks.value.flatMap((mark) => {
+      const span = spans.value.get(mark.id);
+      return span === undefined ? [] : [{ ...mark, ...span }];
+    }),
+  );
 
-  return { resolved, resolving };
+  const resolving = computed(() => drift.value !== null && reanchoring.value);
+
+  return { spans, resolved, resolving };
 }
