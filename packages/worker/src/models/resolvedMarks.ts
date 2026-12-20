@@ -61,7 +61,7 @@ export function createResolvedMarks(
 
   const live = computed(() => {
     const file = fileContents.current.value;
-    return file === null || file.version.value === null ? null : file.indexedMarkdown.value;
+    return file === null || file.version.value === null ? null : file.markdown.value;
   });
   // The inputs of a resolution pass, while the live text differs from the reviewed text.
   const drift = computed(() =>

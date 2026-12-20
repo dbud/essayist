@@ -1,3 +1,4 @@
+import type { IndexedText } from "@essayist/core";
 import { defineExtension } from "@lexical/extension";
 import {
   $createMarkNode,
@@ -35,7 +36,7 @@ export const SELECT_MARK_COMMAND: LexicalCommand<string> = createCommand();
 export interface MarksExtensionConfig {
   fileId: string;
   resolved: ReadonlySignal<readonly Mark[]>;
-  markdown: ReadonlySignal<string>;
+  markdown: ReadonlySignal<IndexedText>;
 }
 
 export const MarksExtension = defineExtension({
@@ -90,7 +91,7 @@ export const MarksExtension = defineExtension({
         // `resolved` drives the effect (it re-emits on mark resolution and on edits, debounced by
         // the worker). `markdown` is read untracked: it's the stable offset space for save/restore,
         // since marks don't change the exported markdown.
-        const content = untracked(() => markdown.value);
+        const content = untracked(() => markdown.value.text);
 
         editor.update(
           () => {

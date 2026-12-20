@@ -40,13 +40,12 @@ export const FileContentModel = createModel(
 
     const state = computed(() => modifiedState.value ?? initialState.value);
 
-    const indexedMarkdown = deepComputed(() =>
+    const markdown = deepComputed(() =>
       state.value ? editorStateToMarkdown(state.value) : new IndexedText(""),
     );
-    const markdown = computed(() => indexedMarkdown.value.text);
 
     const dirty = computed(
-      () => modifiedState.value !== null && markdown.value !== (initialContent.value ?? ""),
+      () => modifiedState.value !== null && markdown.value.text !== (initialContent.value ?? ""),
     );
 
     const [runLoad, { loading, error }] = createAsyncState();
@@ -67,7 +66,7 @@ export const FileContentModel = createModel(
     const [runSave, { loading: saving, error: saveError }] = createAsyncState();
 
     async function save(options?: { readonly keepalive?: boolean }): Promise<void> {
-      const content = markdown.value;
+      const content = markdown.value.text;
       if (!dirty.value) return;
       if (pending.value) {
         if (content === "") return;
@@ -105,7 +104,7 @@ export const FileContentModel = createModel(
         });
         // the version copies the draft just saved, or the version it was edited from
         const brief = draft.value?.brief ?? version.value?.brief ?? {};
-        version.value = { ...res, content: markdown.value, brief };
+        version.value = { ...res, content: markdown.value.text, brief };
         draft.value = null;
         return true;
       });
@@ -120,7 +119,6 @@ export const FileContentModel = createModel(
       modifiedState,
       setModifiedState,
       state,
-      indexedMarkdown,
       markdown,
       dirty,
       save,

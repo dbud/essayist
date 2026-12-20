@@ -45,9 +45,7 @@ function MarkdownPreview() {
   const file = fileContents.current.value;
   assertExists(file, "ExportPreviewSection guards the file before this renders");
   const resolved = resolvedMarks.resolved.value;
-  const md = file.markdown.value;
-
-  if (md === null) return null;
+  const md = file.markdown.value.text;
 
   const active = resolved.filter((m) => m.status !== "stale");
   const stale = resolved.filter((m) => m.status === "stale");

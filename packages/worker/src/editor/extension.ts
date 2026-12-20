@@ -1,3 +1,4 @@
+import type { IndexedText } from "@essayist/core";
 import { CodeExtension } from "@lexical/code";
 import { AutoFocusExtension, HorizontalRuleExtension } from "@lexical/extension";
 import { HistoryExtension } from "@lexical/history";
@@ -24,7 +25,7 @@ import { ToolbarStateExtension } from "./toolbarStateExtension.ts";
 
 interface EditorDeps {
   resolved: ReadonlySignal<readonly Mark[]>;
-  markdown: ReadonlySignal<string>;
+  markdown: ReadonlySignal<IndexedText>;
   selection: EditorSelection;
   measuredMarks: Signal<MeasuredMarks>;
   margins: ReadonlySignal<ReadonlyMap<NodeKey, Spacer>>;
