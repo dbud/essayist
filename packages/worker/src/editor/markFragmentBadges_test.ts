@@ -4,12 +4,12 @@ import { test } from "vitest";
 import type { MarkOrdinals } from "#/models/sidenotes.ts";
 
 import { endingIds, ordinalsFor } from "./markFragmentBadges.ts";
-import type { MarkFragment } from "./markGeometry.ts";
+import type { SpanFragment } from "./markGeometry.ts";
 
 const ordinals = (entries: [string, number][]): MarkOrdinals => new Map(entries);
 
 // endingIds reads only ids and badgeBlockKey, so fragments are stubbed without real DOM.
-const frag = (ids: string[], badgeBlockKey: string): MarkFragment => ({
+const frag = (ids: string[], badgeBlockKey: string): SpanFragment => ({
   el: {} as HTMLElement,
   ids,
   top: 0,

@@ -1,15 +1,15 @@
 import type { MarkFragmentRect } from "#/models/sidenotes.ts";
 
 import type { MeasureContext } from "./domMeasure.ts";
-import type { MarkFragment } from "./markGeometry.ts";
+import type { SpanFragment } from "./markGeometry.ts";
 
 /**
- * Highlight rects for mark fragments: every line box of a fragment gets one rect per id it carries,
+ * Highlight rects for span fragments: every line box of a fragment gets one rect per id it carries,
  * stacked by segment order, in column coordinates. Color resolution happens elsewhere, by mark id.
  * Fragments arrive in document order as the measure sweep guarantees.
  */
 export function computeMarkFragmentRects(
-  fragments: ReadonlyArray<MarkFragment>,
+  fragments: ReadonlyArray<SpanFragment>,
   ctx: MeasureContext,
 ): MarkFragmentRect[] {
   const { containerRect } = ctx;

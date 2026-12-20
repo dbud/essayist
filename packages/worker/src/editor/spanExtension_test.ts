@@ -69,14 +69,14 @@ function setParagraphs(editor: LexicalEditor, a: string, b: string): void {
   );
 }
 
-interface MarkFragment {
+interface SpanFragment {
   ids: string[];
   text: string;
 }
 
-/** Collects MarkNode fragments in tree order with their id-set and text. */
-function collectMarkFragments(editor: LexicalEditor): MarkFragment[] {
-  const out: MarkFragment[] = [];
+/** Collects MarkNode fragments in tree order with their id set and text. */
+function collectFragments(editor: LexicalEditor): SpanFragment[] {
+  const out: SpanFragment[] = [];
   editor.getEditorState().read(() => {
     function walk(node: LexicalNode): void {
       if ($isMarkNode(node)) {
@@ -108,7 +108,7 @@ function collectNodeSpans(editor: LexicalEditor, content: string): TextNodeSpan[
 }
 
 /** Collects the keys of every MarkNode currently in the tree. */
-function collectMarkKeys(editor: LexicalEditor): Set<string> {
+function collectNodeKeys(editor: LexicalEditor): Set<string> {
   const keys = new Set<string>();
   editor.getEditorState().read(() => {
     function walk(node: LexicalNode): void {
@@ -127,17 +127,17 @@ function collectMarkKeys(editor: LexicalEditor): Set<string> {
  * shape the real effect uses), tracking existing MarkNode keys so a re-apply unwraps the previous
  * fragments. Returns the resulting fragments.
  */
-function applyAndCollect(editor: LexicalEditor, spans: ReadonlyArray<IdSpan>): MarkFragment[] {
+function applyAndCollect(editor: LexicalEditor, spans: ReadonlyArray<IdSpan>): SpanFragment[] {
   const content = exportMarkdown(editor);
   const nodeSpans = collectNodeSpans(editor, content);
-  const nodeKeys = collectMarkKeys(editor);
+  const nodeKeys = collectNodeKeys(editor);
   editor.update(
     () => {
       $applySpans(spans, nodeKeys, nodeSpans);
     },
     { discrete: true },
   );
-  return collectMarkFragments(editor);
+  return collectFragments(editor);
 }
 
 test("$applySpans -- non-overlapping spans wrap separately", () => {
@@ -251,7 +251,7 @@ test("$restoreSelection -- collapsed caret keeps its toggled format across a re-
   // The re-wrap update: save, re-wrap "CCCCC", restore (the real effect).
   const content = exportMarkdown(editor);
   const nodeSpans = collectNodeSpans(editor, content);
-  const nodeKeys = collectMarkKeys(editor);
+  const nodeKeys = collectNodeKeys(editor);
   editor.update(
     () => {
       const saved = $saveSelection(nodeSpans);
@@ -261,7 +261,7 @@ test("$restoreSelection -- collapsed caret keeps its toggled format across a re-
     { discrete: true },
   );
 
-  assertEquals(collectMarkFragments(editor), [{ ids: ["c"], text: "CCCCC" }]);
+  assertEquals(collectFragments(editor), [{ ids: ["c"], text: "CCCCC" }]);
 
   let anchorOffset = -1;
   let italic = false;

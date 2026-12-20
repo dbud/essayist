@@ -1,15 +1,15 @@
 import type { MarkFragmentBadge, MarkOrdinals } from "#/models/sidenotes.ts";
 
 import { contentEndRect, hasRect, type MeasureContext } from "./domMeasure.ts";
-import type { MarkFragment } from "./markGeometry.ts";
+import type { SpanFragment } from "./markGeometry.ts";
 
 /**
- * Ordinal badges for mark fragments, applying the rightmost-per-block rule: each fragment's badge
+ * Ordinal badges on span fragments, applying the rightmost-per-block rule: each fragment's badge
  * lists the ordinals of the marks that end there, ascending. Fragments arrive in document order
  * with their badge block keys resolved, as the measure sweep guarantees.
  */
 export function computeMarkFragmentBadges(
-  fragments: MarkFragment[],
+  fragments: SpanFragment[],
   ordinals: MarkOrdinals,
   ctx: MeasureContext,
 ): MarkFragmentBadge[] {
@@ -41,7 +41,7 @@ export function computeMarkFragmentBadges(
  * it. `fragments` must be in document order; same-mark fragments of a block are contiguous in that
  * order, so one neighbor step decides.
  */
-export function endingIds(fragments: ReadonlyArray<MarkFragment>): string[][] {
+export function endingIds(fragments: ReadonlyArray<SpanFragment>): string[][] {
   const result: string[][] = [];
   for (let i = 0; i < fragments.length; i++) {
     const { ids, badgeBlockKey } = fragments[i];

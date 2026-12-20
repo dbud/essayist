@@ -9,7 +9,7 @@ import { textPointTop, type MeasureContext } from "./domMeasure.ts";
 import { editorStateToMarkdown } from "./markdown.ts";
 import { $collectTextNodeSpans, findPosition, type TextNodeSpan } from "./textNodeSpans.ts";
 
-export interface MarkFragment {
+export interface SpanFragment {
   el: HTMLElement;
   ids: string[];
   top: number;
@@ -29,7 +29,7 @@ const afterSpacer = (el: HTMLElement): number =>
   Number.parseFloat(el.style.getPropertyValue("--block-spacer-after")) || 0;
 
 // Document-order comparator for fragments, by their elements' DOM position.
-function byDocumentPosition(a: MarkFragment, b: MarkFragment): number {
+function byDocumentPosition(a: SpanFragment, b: SpanFragment): number {
   if (a.el === b.el) return 0;
   return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
@@ -66,8 +66,8 @@ export function collectPoints(
 export function collectFragments(
   editor: LexicalEditor,
   nodeKeys: ReadonlySet<NodeKey>,
-): MarkFragment[] {
-  const collected: MarkFragment[] = [];
+): SpanFragment[] {
+  const collected: SpanFragment[] = [];
   editor.getEditorState().read(() => {
     for (const key of nodeKeys) {
       const node = $getNodeByKey(key);
@@ -94,7 +94,7 @@ export function collectFragments(
  */
 export function collectBlocks(
   editor: LexicalEditor,
-  fragments: ReadonlyArray<MarkFragment>,
+  fragments: ReadonlyArray<SpanFragment>,
   points: ReadonlyArray<SpanPoint>,
   marks: ReadonlyArray<Mark>,
 ): MeasuredBlock[] {
