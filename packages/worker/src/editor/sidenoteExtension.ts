@@ -44,13 +44,17 @@ export const SidenoteExtension = defineExtension({
       fonts,
     }: SidenoteConfig,
   ) => {
+    const retract = () => {
+      setIfChanged(measuredMarks, EMPTY_MEASURED_MARKS);
+      setIfChanged(spanFragmentBadges, []);
+      setIfChanged(spanFragmentRects, []);
+    };
+
     const measure = () => {
       const ctx = getMeasureContext(editor.getRootElement());
       // A pass that cannot measure retracts every measured publication.
       if (ctx === null) {
-        setIfChanged(measuredMarks, EMPTY_MEASURED_MARKS);
-        setIfChanged(spanFragmentBadges, []);
-        setIfChanged(spanFragmentRects, []);
+        retract();
         return;
       }
 
@@ -81,6 +85,7 @@ export const SidenoteExtension = defineExtension({
       registerFontLoadObserver(schedule),
       registerSignalsObserver([marks, ...fonts], schedule),
       disposeRafScheduler,
+      retract,
     );
   },
 });

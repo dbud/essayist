@@ -122,7 +122,7 @@ function FileSurface({
   const { fileContents, spans, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
-  const { spanFragmentRects, spanFragmentBadges, colorById } = sidenotes.current.value;
+  const { spanFragmentRects, spanFragmentBadges, colorById } = sidenotes;
 
   useKeydown((e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "s") {
