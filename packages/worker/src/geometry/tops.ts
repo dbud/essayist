@@ -1,4 +1,4 @@
-import type { Box } from "./span.ts";
+import type { Box } from "./extent.ts";
 
 export function stackTops(boxes: readonly Box[], gap: number): number[] {
   // oxlint-disable-next-line unicorn/no-new-array -- preallocated, filled by index below

@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import type { Box } from "./span.ts";
+import type { Box } from "./extent.ts";
 import { stackTops } from "./tops.ts";
 
 const box = (top: number, height: number): Box => ({ top, height });

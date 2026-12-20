@@ -9,7 +9,7 @@ import {
   outsideOf,
   type Span,
   spanOf,
-} from "./span.ts";
+} from "./extent.ts";
 
 const span = (top: number, bottom: number): Span => ({ top, bottom });
 
