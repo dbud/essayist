@@ -4,7 +4,7 @@ import type { ReadonlySignal, Signal } from "@preact/signals";
 import { type LexicalEditor, mergeRegister } from "lexical";
 
 import type { MeasuredMarks } from "#/geometry/layout.ts";
-import type { MarkFragmentBadge, MarkOrdinals, MarkFragmentRect } from "#/models/sidenotes.ts";
+import type { MarkFragmentBadge, MarkOrdinals, SpanFragmentRect } from "#/models/sidenotes.ts";
 import type { Mark } from "#/models/spans.ts";
 
 import { getMeasureContext } from "./domMeasure.ts";
@@ -17,14 +17,14 @@ import {
   registerSignalsObserver,
 } from "./observers.ts";
 import { setIfChanged } from "./setIfChanged.ts";
-import { computeMarkFragmentRects } from "./spanFragmentRects.ts";
+import { computeSpanFragmentRects } from "./spanFragmentRects.ts";
 import { trackNodeKeys } from "./trackNodeKeys.ts";
 
 interface SidenoteConfig {
   measuredMarks: Signal<MeasuredMarks>;
   markOrdinals: ReadonlySignal<MarkOrdinals>;
   markFragmentBadges: Signal<MarkFragmentBadge[]>;
-  markFragmentRects: Signal<MarkFragmentRect[]>;
+  spanFragmentRects: Signal<SpanFragmentRect[]>;
   marks: ReadonlySignal<readonly Mark[]>;
   fonts: ReadonlyArray<Signal<string>>;
 }
@@ -39,7 +39,7 @@ export const SidenoteExtension = defineExtension({
       measuredMarks,
       markOrdinals,
       markFragmentBadges,
-      markFragmentRects,
+      spanFragmentRects,
       marks,
       fonts,
     }: SidenoteConfig,
@@ -50,7 +50,7 @@ export const SidenoteExtension = defineExtension({
       if (ctx === null) {
         setIfChanged(measuredMarks, EMPTY_MEASURED_MARKS);
         setIfChanged(markFragmentBadges, []);
-        setIfChanged(markFragmentRects, []);
+        setIfChanged(spanFragmentRects, []);
         return;
       }
 
@@ -67,7 +67,7 @@ export const SidenoteExtension = defineExtension({
         markFragmentBadges,
         computeMarkFragmentBadges(fragments, markOrdinals.value, ctx),
       );
-      setIfChanged(markFragmentRects, computeMarkFragmentRects(fragments, ctx));
+      setIfChanged(spanFragmentRects, computeSpanFragmentRects(fragments, ctx));
     };
 
     const [schedule, disposeRafScheduler] = createRafScheduler(measure);

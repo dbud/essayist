@@ -1,5 +1,5 @@
 import { WavyRenderer } from "#/components/editor/highlights/WavyRenderer.tsx";
-import type { MarkFragmentRect } from "#/models/sidenotes.ts";
+import type { SpanFragmentRect } from "#/models/sidenotes.ts";
 
 const EMPTY: ReadonlySet<string> = new Set();
 const SWATCH_W = 64;
@@ -10,7 +10,7 @@ const SWATCH_H = 24;
 export function ColorSwatch({ color }: { color: string }) {
   const id = "swatch";
   const colorById = new Map([[id, color]]);
-  const rect: MarkFragmentRect = {
+  const rect: SpanFragmentRect = {
     id,
     left: 0,
     top: 0,

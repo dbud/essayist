@@ -29,14 +29,15 @@ export interface MarkFragmentBadge {
   ordinals: number[]; // ordinals of the marks covering this fragment, ascending
 }
 
-// A highlight band for one mark id and line box. Overlapping ids each get their own band per line.
-export interface MarkFragmentRect {
-  id: string; // mark id this band belongs to
+// A highlight band for a single span id and line box. Overlapping ids each get their own band per
+// line.
+export interface SpanFragmentRect {
+  id: string; // span id this band belongs to
   left: number; // relative to the editor column
   top: number; // relative to the editor column
   width: number;
   height: number; // visual line box height
-  order: number; // band index within the line (0 = topmost mark)
+  order: number; // band index within the line (0 = topmost span)
   bandCount: number; // bands on this line
 }
 
@@ -83,7 +84,7 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
   const measuredMarks = signal<MeasuredMarks>({ blocks: [] });
   const heights = signal<SidenoteHeights>(new Map());
   const markFragmentBadges = signal<MarkFragmentBadge[]>([]);
-  const markFragmentRects = signal<MarkFragmentRect[]>([]);
+  const spanFragmentRects = signal<SpanFragmentRect[]>([]);
 
   const { markIds: activeMarkIds } = getEditorSelection(key);
 
@@ -183,7 +184,7 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
     topGhost,
     bottomGhost,
     markFragmentBadges,
-    markFragmentRects,
+    spanFragmentRects,
   };
 });
 
