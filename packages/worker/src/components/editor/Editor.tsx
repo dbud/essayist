@@ -34,13 +34,14 @@ export default function Editor({
   className,
 }: EditorProps) {
   const { viewerFont } = usePreferences();
-  const { writable, spans, sidenotes, fileContents } = useEditorModels();
+  const { writable, spans, layout, sidenotes, fileContents } = useEditorModels();
   const file = fileContents.current.value;
   assertExists(file, "Editor mounts only with a file");
   const markdown = file.markdown;
   const selection = getEditorSelection({ wsId, fileId, versionId });
   const marks = spans.marks;
-  const { measuredMarks, margins, markOrdinals, spanFragmentBadges, spanFragmentRects } = sidenotes;
+  const { measuredMarks, margins } = sidenotes;
+  const measuredFragments = layout.fragments;
 
   const extension = useMemo(
     () => ({
@@ -49,10 +50,8 @@ export default function Editor({
         markdown,
         selection,
         measuredMarks,
+        measuredFragments,
         margins,
-        spanFragmentBadges,
-        spanFragmentRects,
-        markOrdinals,
         fonts: [viewerFont],
         writable: writable.value,
       }),
@@ -62,10 +61,8 @@ export default function Editor({
       fileId,
       versionId,
       measuredMarks,
+      measuredFragments,
       margins,
-      markOrdinals,
-      spanFragmentBadges,
-      spanFragmentRects,
       marks,
       markdown,
       selection,

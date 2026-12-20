@@ -1,5 +1,5 @@
 import { WavyRenderer } from "#/components/editor/highlights/WavyRenderer.tsx";
-import type { SpanFragmentRect } from "#/models/sidenotes.ts";
+import type { SpanFragmentRect } from "#/models/layout.ts";
 
 const EMPTY: ReadonlySet<string> = new Set();
 const SWATCH_W = 64;

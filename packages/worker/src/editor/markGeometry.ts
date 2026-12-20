@@ -2,10 +2,11 @@ import { $isMarkNode } from "@lexical/mark";
 import { $getNodeByKey, $getRoot, type LexicalEditor, type NodeKey } from "lexical";
 
 import type { MeasuredBlock } from "#/geometry/sidenoteLayout.ts";
+import type { MeasuredFragment } from "#/models/layout.ts";
 import type { Mark } from "#/models/spans.ts";
 
 import { $badgeBlockOf, $marginBlockOf } from "./blocks.ts";
-import { textPointTop, type MeasureContext } from "./domMeasure.ts";
+import { contentEndRect, hasRect, textPointTop, type MeasureContext } from "./domMeasure.ts";
 import { editorStateToMarkdown } from "./markdown.ts";
 import { $collectTextNodeSpans, findPosition, type TextNodeSpan } from "./textNodeSpans.ts";
 
@@ -84,6 +85,30 @@ export function collectFragments(
     }
   });
   return collected.toSorted(byDocumentPosition);
+}
+
+/** The fragments as plain data in editor column coordinates: their line boxes and text ends. */
+export function measureFragments(
+  fragments: ReadonlyArray<SpanFragment>,
+  { containerRect, doc }: MeasureContext,
+): MeasuredFragment[] {
+  return fragments.map(({ el, ids, key, badgeBlockKey }) => {
+    const end = contentEndRect(el, doc);
+    return {
+      ids,
+      key,
+      badgeBlockKey,
+      lines: Array.from(el.getClientRects(), (line) => ({
+        left: line.left - containerRect.left,
+        top: line.top - containerRect.top,
+        width: line.width,
+        height: line.height,
+      })),
+      end: hasRect(end)
+        ? { left: end.right - containerRect.left, top: end.top - containerRect.top }
+        : null,
+    };
+  });
 }
 
 /**

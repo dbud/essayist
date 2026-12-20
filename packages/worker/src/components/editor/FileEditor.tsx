@@ -119,10 +119,10 @@ function FileSurface({
   versionId,
   scrollContainerRef,
 }: VersionKey & { scrollContainerRef: ScrollContainerRef }) {
-  const { fileContents, spans, marks, sidenotes, writable } = useEditorModels();
+  const { fileContents, spans, marks, layout, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
-  const { spanFragmentRects, spanFragmentBadges, colorById } = sidenotes;
+  const { spanFragmentBadges, colorById } = sidenotes;
 
   useKeydown((e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "s") {
@@ -170,7 +170,7 @@ function FileSurface({
               className="content-main pt-28 pb-32"
             />
             <MarkHighlights
-              rects={spanFragmentRects.value}
+              rects={layout.rects.value}
               colorById={colorById.value}
               activeIds={marks.activeMarkIds.value}
               innerId={marks.innerMarkId.value}

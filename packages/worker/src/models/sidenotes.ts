@@ -2,6 +2,7 @@ import { computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR, colorForMark } from "#/editor/markColors.ts";
+import { computeSpanFragmentBadges } from "#/editor/spanFragmentBadges.ts";
 import {
   SidenoteLayout,
   type SidenoteLayoutMode,
@@ -12,6 +13,7 @@ import {
 } from "#/geometry/sidenoteLayout.ts";
 
 import type { Categories } from "./categories.ts";
+import type { Layout } from "./layout.ts";
 import type { Marks } from "./marks.ts";
 import type { Mark, Spans } from "./spans.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
@@ -26,18 +28,6 @@ export interface SpanFragmentBadge {
   left: number; // end-x of the fragment text, relative to the editor column
   top: number; // line top at that end, relative to the editor column
   ordinals: number[]; // ordinals of the spans ending in this fragment, ascending
-}
-
-// A highlight band for a single span id and line box. Overlapping ids each get their own band per
-// line.
-export interface SpanFragmentRect {
-  id: string; // span id this band belongs to
-  left: number; // relative to the editor column
-  top: number; // relative to the editor column
-  width: number;
-  height: number; // visual line box height
-  order: number; // band index within the line (0 = topmost span)
-  bandCount: number; // bands on this line
 }
 
 export interface SidenoteEntry {
@@ -67,12 +57,7 @@ export interface GhostSidenoteView extends SidenoteViewBase {
 // Editor width in rem below which sidenotes are stacked.
 const STACKED_BELOW = 48;
 
-/**
- * Sidenote presentation for the open editor. The editor extension writes the measured mark data,
- * the badges, and the rects; the Sidenotes column writes the heights. The editor extension retracts
- * its data when it unmounts. Everything else derives here. `entries` only includes measured marks.
- */
-export const SidenotesModel = createModel((spans: Spans, marks: Marks, categories: Categories) => {
+function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categories) {
   const scrollTop = signal(0);
   const viewportHeight = signal(0);
   const viewportWidthRem = signal(0); // 0 until measured
@@ -82,8 +67,6 @@ export const SidenotesModel = createModel((spans: Spans, marks: Marks, categorie
   });
   const measuredMarks = signal<MeasuredMarks>({ blocks: [] });
   const heights = signal<SidenoteHeights>(new Map());
-  const spanFragmentBadges = signal<SpanFragmentBadge[]>([]);
-  const spanFragmentRects = signal<SpanFragmentRect[]>([]);
 
   // The measured marks in reading order, with their line tops.
   const markTops = computed(() => measuredMarks.value.blocks.flatMap((block) => block.marks));
@@ -96,6 +79,10 @@ export const SidenotesModel = createModel((spans: Spans, marks: Marks, categorie
     }
     return ordinals;
   });
+
+  const spanFragmentBadges = deepComputed(() =>
+    computeSpanFragmentBadges(layout.ends.value, markOrdinals.value),
+  );
 
   // mark id -> the category color of each mark, for its label and highlight bands.
   const colorById = computed(
@@ -186,12 +173,18 @@ export const SidenotesModel = createModel((spans: Spans, marks: Marks, categorie
     topGhost,
     bottomGhost,
     spanFragmentBadges,
-    spanFragmentRects,
     scrollTop,
     viewportHeight,
     viewportWidthRem,
     layoutMode,
   };
-});
+}
+
+/**
+ * Sidenote presentation for the open editor. The editor extension writes the measured mark data;
+ * the Sidenotes column writes the heights. The editor extension retracts its data when it unmounts.
+ * Everything else derives here. `entries` only includes measured marks.
+ */
+export const SidenotesModel = createModel(sidenotes);
 
 export type Sidenotes = InstanceType<typeof SidenotesModel>;

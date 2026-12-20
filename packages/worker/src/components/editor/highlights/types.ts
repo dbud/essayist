@@ -1,4 +1,4 @@
-import type { SpanFragmentRect } from "#/models/sidenotes.ts";
+import type { SpanFragmentRect } from "#/models/layout.ts";
 
 /** Shared input for a highlight renderer (band, wavy, underline, ...). */
 export interface HighlightRendererProps {

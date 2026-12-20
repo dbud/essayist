@@ -1,21 +1,23 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
+import type { MeasuredFragment } from "#/models/layout.ts";
 import type { MarkOrdinals } from "#/models/sidenotes.ts";
 
-import type { SpanFragment } from "./markGeometry.ts";
-import { endingIds, ordinalsFor } from "./spanFragmentBadges.ts";
+import {
+  computeSpanFragmentBadges,
+  endingIds,
+  ordinalsFor,
+  spanEnds,
+} from "./spanFragmentBadges.ts";
 
 const ordinals = (entries: [string, number][]): MarkOrdinals => new Map(entries);
 
-// endingIds reads only ids and badgeBlockKey, so fragments are stubbed without real DOM.
-const frag = (ids: string[], badgeBlockKey: string): SpanFragment => ({
-  el: {} as HTMLElement,
-  ids,
-  top: 0,
-  key: ids.at(0) ?? "",
-  badgeBlockKey,
-});
+const frag = (
+  ids: string[],
+  badgeBlockKey: string,
+  end: MeasuredFragment["end"] = null,
+): MeasuredFragment => ({ ids, key: ids.at(0) ?? "", badgeBlockKey, lines: [], end });
 
 test("endingIds -- a contained span keeps only the outer's end", () => {
   // "abc ^1 def ^1,2 ghi ^1" -- span 1 covers all, span 2 covers "def".
@@ -62,4 +64,28 @@ test("ordinalsFor -- drops ids without an ordinal, ascending", () => {
     ),
     [1, 2],
   );
+});
+
+test("spanEnds -- an end per fragment where ids end and the end is measured", () => {
+  const fragments = [
+    frag(["1"], "p", { left: 10, top: 0 }),
+    frag(["1", "2"], "p", { left: 20, top: 0 }),
+    frag(["3"], "r", null),
+  ];
+  assertEquals(spanEnds(fragments), [{ key: "1", left: 20, top: 0, ids: ["1", "2"] }]);
+});
+
+test("computeSpanFragmentBadges -- ordinals at each end, dropping ends without marks", () => {
+  const ends = [
+    { key: "a", left: 20, top: 0, ids: ["2", "1"] },
+    { key: "b", left: 30, top: 20, ids: ["x"] },
+  ];
+  const badges = computeSpanFragmentBadges(
+    ends,
+    ordinals([
+      ["1", 1],
+      ["2", 2],
+    ]),
+  );
+  assertEquals(badges, [{ key: "a", left: 20, top: 0, ordinals: [1, 2] }]);
 });

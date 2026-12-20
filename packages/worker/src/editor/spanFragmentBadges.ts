@@ -1,38 +1,27 @@
-import type { SpanFragmentBadge, MarkOrdinals } from "#/models/sidenotes.ts";
-
-import { contentEndRect, hasRect, type MeasureContext } from "./domMeasure.ts";
-import type { SpanFragment } from "./markGeometry.ts";
+import type { MeasuredFragment, SpanEnd } from "#/models/layout.ts";
+import type { MarkOrdinals, SpanFragmentBadge } from "#/models/sidenotes.ts";
 
 /**
- * Ordinal badges on span fragments, applying the rightmost-per-block rule: each fragment's badge
- * lists the ordinals of the spans that end there, ascending. Fragments arrive in document order
- * with their badge block keys resolved, as the measure sweep guarantees.
+ * The fragment ends where spans end, by the rightmost-per-block rule: a span ends at its last
+ * fragment in each badge block. `fragments` are in document order.
  */
-export function computeSpanFragmentBadges(
-  fragments: SpanFragment[],
-  ordinals: MarkOrdinals,
-  ctx: MeasureContext,
-): SpanFragmentBadge[] {
-  if (fragments.length === 0) return [];
-
+export function spanEnds(fragments: ReadonlyArray<MeasuredFragment>): SpanEnd[] {
   const fragmentEndingIds = endingIds(fragments);
+  return fragments.flatMap(({ key, end }, i) => {
+    const ids = fragmentEndingIds[i];
+    return end === null || ids.length === 0 ? [] : [{ key, ...end, ids }];
+  });
+}
 
-  const { containerRect, doc } = ctx;
-  const badges: SpanFragmentBadge[] = [];
-  for (let i = 0; i < fragments.length; i++) {
-    const badgeOrdinals = ordinalsFor(fragmentEndingIds[i], ordinals);
-    if (badgeOrdinals.length === 0) continue;
-    const { el, key } = fragments[i];
-    const rect = contentEndRect(el, doc);
-    if (!hasRect(rect)) continue;
-    badges.push({
-      key,
-      left: rect.right - containerRect.left,
-      top: rect.top - containerRect.top,
-      ordinals: badgeOrdinals,
-    });
-  }
-  return badges;
+/** Ordinal badges at the span ends: the ordinals of the marks that end there, ascending. */
+export function computeSpanFragmentBadges(
+  ends: ReadonlyArray<SpanEnd>,
+  ordinals: MarkOrdinals,
+): SpanFragmentBadge[] {
+  return ends.flatMap(({ key, left, top, ids }) => {
+    const badgeOrdinals = ordinalsFor(ids, ordinals);
+    return badgeOrdinals.length === 0 ? [] : [{ key, left, top, ordinals: badgeOrdinals }];
+  });
 }
 
 /**
@@ -41,7 +30,7 @@ export function computeSpanFragmentBadges(
  * `fragments` must be in document order; fragments of the same span in a block are contiguous in
  * that order, so one neighbor step decides.
  */
-export function endingIds(fragments: ReadonlyArray<SpanFragment>): string[][] {
+export function endingIds(fragments: ReadonlyArray<MeasuredFragment>): string[][] {
   const result: string[][] = [];
   for (let i = 0; i < fragments.length; i++) {
     const { ids, badgeBlockKey } = fragments[i];

@@ -1,0 +1,54 @@
+import { createModel, signal } from "@preact/signals";
+import type { NodeKey } from "lexical";
+
+import { spanEnds } from "#/editor/spanFragmentBadges.ts";
+import { computeSpanFragmentRects } from "#/editor/spanFragmentRects.ts";
+
+import { deepComputed } from "./utils/deepComputed.ts";
+
+/** A rect relative to the editor column. */
+export interface Rect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A span fragment without its DOM element, in editor column coordinates. */
+export interface MeasuredFragment {
+  readonly ids: readonly string[];
+  readonly key: NodeKey;
+  readonly badgeBlockKey: NodeKey; // the visual container of the fragment, per $badgeBlockOf
+  readonly lines: readonly Rect[]; // its line boxes, in order
+  // Right edge and top of its last line, null when it has no laid-out text.
+  readonly end: { readonly left: number; readonly top: number } | null;
+}
+
+// A highlight band for a single span id and line box. Overlapping ids each get their own band per
+// line.
+export interface SpanFragmentRect extends Rect {
+  readonly id: string;
+  readonly order: number; // band index within the line (0 = topmost span)
+  readonly bandCount: number; // bands on this line
+}
+
+/** A fragment end with the ids of the spans that end there. */
+export interface SpanEnd {
+  readonly key: NodeKey;
+  readonly left: number;
+  readonly top: number;
+  readonly ids: readonly string[];
+}
+
+/**
+ * Layout of the spans in the open editor. The measure pass writes the fragments and retracts them
+ * when it unmounts; everything else derives here.
+ */
+export const LayoutModel = createModel(() => {
+  const fragments = signal<readonly MeasuredFragment[]>([]);
+  const rects = deepComputed(() => computeSpanFragmentRects(fragments.value));
+  const ends = deepComputed(() => spanEnds(fragments.value));
+  return { fragments, rects, ends };
+});
+
+export type Layout = InstanceType<typeof LayoutModel>;
