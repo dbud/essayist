@@ -56,14 +56,14 @@ interface Block {
 // parfit-ignore
 // "aside": sidenotes are in a separate column, aligned with the lines of their marks.
 // "stacked": sidenotes are in the text column, below the block that contains their mark.
-export type LayoutMode = "aside" | "stacked";
+export type SidenoteLayoutMode = "aside" | "stacked";
 
-export class Layout {
+export class SidenoteLayout {
   readonly #blocks: readonly Block[];
   readonly #sidenotes: ReadonlyMap<string, Sidenote>;
-  readonly #mode: LayoutMode;
+  readonly #mode: SidenoteLayoutMode;
 
-  constructor(measured: Measured, mode: LayoutMode = "aside") {
+  constructor(measured: Measured, mode: SidenoteLayoutMode = "aside") {
     this.#mode = mode;
     this.#sidenotes = new Map<string, Sidenote>(
       measured.sidenotes.map(({ id, height }) => [id, { height, top: 0 }]),

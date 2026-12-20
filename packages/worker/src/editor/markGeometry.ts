@@ -1,7 +1,7 @@
 import { $isMarkNode } from "@lexical/mark";
 import { $getNodeByKey, $getRoot, type LexicalEditor, type NodeKey } from "lexical";
 
-import type { MeasuredBlock } from "#/geometry/layout.ts";
+import type { MeasuredBlock } from "#/geometry/sidenoteLayout.ts";
 import type { Mark } from "#/models/spans.ts";
 
 import { $badgeBlockOf, $marginBlockOf } from "./blocks.ts";

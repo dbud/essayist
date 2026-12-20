@@ -3,13 +3,13 @@ import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR, colorForMark } from "#/editor/markColors.ts";
 import {
-  Layout,
-  type LayoutMode,
+  SidenoteLayout,
+  type SidenoteLayoutMode,
   type Measured,
   type MeasuredMarks,
   type MeasuredSidenotes,
   type Spacer,
-} from "#/geometry/layout.ts";
+} from "#/geometry/sidenoteLayout.ts";
 
 import type { Categories } from "./categories.ts";
 import type { Marks } from "./marks.ts";
@@ -76,7 +76,7 @@ export const SidenotesModel = createModel((spans: Spans, marks: Marks, categorie
   const scrollTop = signal(0);
   const viewportHeight = signal(0);
   const viewportWidthRem = signal(0); // 0 until measured
-  const layoutMode = computed((): LayoutMode => {
+  const layoutMode = computed((): SidenoteLayoutMode => {
     const width = viewportWidthRem.value;
     return width > 0 && width < STACKED_BELOW ? "stacked" : "aside";
   });
@@ -115,9 +115,13 @@ export const SidenotesModel = createModel((spans: Spans, marks: Marks, categorie
     ...measuredSidenotes.value,
   }));
 
-  const layout = computed((): Layout => new Layout(measured.value, layoutMode.value));
-  const sidenoteTops = deepComputed((): ReadonlyMap<string, number> => layout.value.sidenoteTops);
-  const margins = deepComputed((): ReadonlyMap<NodeKey, Spacer> => layout.value.margins);
+  const sidenoteLayout = computed(
+    (): SidenoteLayout => new SidenoteLayout(measured.value, layoutMode.value),
+  );
+  const sidenoteTops = deepComputed(
+    (): ReadonlyMap<string, number> => sidenoteLayout.value.sidenoteTops,
+  );
+  const margins = deepComputed((): ReadonlyMap<NodeKey, Spacer> => sidenoteLayout.value.margins);
 
   const entries = deepComputed((): SidenoteEntry[] => {
     const byId = new Map(spans.marks.value.map((mark) => [mark.id, mark]));

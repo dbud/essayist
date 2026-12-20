@@ -3,7 +3,7 @@ import { MarkNode } from "@lexical/mark";
 import type { ReadonlySignal, Signal } from "@preact/signals";
 import { type LexicalEditor, mergeRegister } from "lexical";
 
-import type { MeasuredMarks } from "#/geometry/layout.ts";
+import type { MeasuredMarks } from "#/geometry/sidenoteLayout.ts";
 import type { SpanFragmentBadge, MarkOrdinals, SpanFragmentRect } from "#/models/sidenotes.ts";
 import type { Mark } from "#/models/spans.ts";
 

@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import { Layout, type Measured } from "./layout.ts";
+import { SidenoteLayout, type Measured } from "./sidenoteLayout.ts";
 
 const measured = (
   blocks: [string, number, number, number, number?][],
@@ -32,7 +32,7 @@ const measured = (
   };
 };
 
-const reflowed = (input: Measured): Layout => new Layout(input);
+const reflowed = (input: Measured): SidenoteLayout => new SidenoteLayout(input);
 
 test("reflow -- pushes blocks so first marks meet their stacked notes", () => {
   const out = reflowed(
@@ -291,7 +291,7 @@ test("reflow -- unpaired marks are skipped", () => {
 });
 
 test("stack -- notes go under the text of their block and push the blocks below", () => {
-  const out = new Layout(
+  const out = new SidenoteLayout(
     measured(
       [
         ["p1", 0, 40, 0],
@@ -329,7 +329,7 @@ test("stack -- notes go under the text of their block and push the blocks below"
 });
 
 test("stack -- reproduces its output from the settled state", () => {
-  const out = new Layout(
+  const out = new SidenoteLayout(
     measured(
       [
         ["p1", 0, 40, 0, 66],
@@ -367,7 +367,7 @@ test("stack -- reproduces its output from the settled state", () => {
 });
 
 test("stack -- a side layout spacer is removed and marks without notes leave no spacer", () => {
-  const out = new Layout(
+  const out = new SidenoteLayout(
     measured(
       [
         ["p1", 0, 30, 20, 10],

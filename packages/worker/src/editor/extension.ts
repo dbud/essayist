@@ -9,7 +9,7 @@ import { RichTextExtension } from "@lexical/rich-text";
 import type { ReadonlySignal, Signal } from "@preact/signals";
 import { configExtension, defineExtension, type NodeKey } from "lexical";
 
-import type { MeasuredMarks, Spacer } from "#/geometry/layout.ts";
+import type { MeasuredMarks, Spacer } from "#/geometry/sidenoteLayout.ts";
 import type { EditorSelection } from "#/models/editorSelection.ts";
 import type { SpanFragmentBadge, SpanFragmentRect, MarkOrdinals } from "#/models/sidenotes.ts";
 import type { Mark } from "#/models/spans.ts";

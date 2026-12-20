@@ -2,7 +2,7 @@ import { defineExtension } from "@lexical/extension";
 import type { ReadonlySignal } from "@preact/signals";
 import type { LexicalEditor, NodeKey } from "lexical";
 
-import type { Spacer } from "#/geometry/layout.ts";
+import type { Spacer } from "#/geometry/sidenoteLayout.ts";
 
 import { registerSignalsObserver } from "./observers.ts";
 
