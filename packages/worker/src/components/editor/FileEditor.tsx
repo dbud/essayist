@@ -18,11 +18,11 @@ import Editor from "./Editor.tsx";
 import EditorToolbar from "./EditorToolbar.tsx";
 import FileNavigation from "./FileNavigation.tsx";
 import FileStats from "./FileStats.tsx";
-import { MarkFragmentBadges } from "./MarkFragmentBadges.tsx";
 import { MarkHighlights } from "./MarkHighlights.tsx";
 import ReviewButton from "./ReviewButton.tsx";
 import SidenoteControls from "./SidenoteControls.tsx";
 import Sidenotes from "./Sidenotes.tsx";
+import { MarkFragmentBadges } from "./SpanFragmentBadges.tsx";
 import VersionPicker from "./VersionPicker.tsx";
 
 const LOGO_LOOK: InkLook = { spread: 5, swell: 12, wobble: 0 };

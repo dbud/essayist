@@ -3,8 +3,8 @@ import { test } from "vitest";
 
 import type { MarkOrdinals } from "#/models/sidenotes.ts";
 
-import { endingIds, ordinalsFor } from "./markFragmentBadges.ts";
 import type { SpanFragment } from "./markGeometry.ts";
+import { endingIds, ordinalsFor } from "./spanFragmentBadges.ts";
 
 const ordinals = (entries: [string, number][]): MarkOrdinals => new Map(entries);
 
