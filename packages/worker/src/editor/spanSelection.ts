@@ -8,25 +8,25 @@ import {
 } from "lexical";
 
 /**
- * The MarkNodes "at" the selection anchor, in priority order: the mark(s) on the anchor's ancestor
- * chain (innermost first), then any neighbouring mark Lexical normalized the caret onto at a
- * boundary (previous sibling at offset 0, next sibling at offset textLength). Empty when the caret
- * is in no mark.
+ * The MarkNodes "at" the selection anchor, in priority order: the MarkNodes on the ancestor chain
+ * of the anchor (innermost first), then any neighbouring MarkNode Lexical normalized the caret onto
+ * at a boundary (previous sibling at offset 0, next sibling at offset textLength). Empty when the
+ * caret is in no span.
  */
-function $marksAtAnchor(): MarkNode[] {
+function $markNodesAtSelectionAnchor(): MarkNode[] {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return [];
 
   const anchor = selection.anchor;
   const node: LexicalNode | null = anchor.getNode();
-  const marks: MarkNode[] = [];
+  const markNodes: MarkNode[] = [];
 
   let current: LexicalNode | null = node;
   while (current !== null) {
-    const mark: MarkNode | null = $findMatchingParent(current, $isMarkNode);
-    if (mark === null) break;
-    marks.push(mark);
-    current = mark.getParent();
+    const markNode: MarkNode | null = $findMatchingParent(current, $isMarkNode);
+    if (markNode === null) break;
+    markNodes.push(markNode);
+    current = markNode.getParent();
   }
 
   // Edges Lexical normalized to the adjacent text node.
@@ -35,37 +35,37 @@ function $marksAtAnchor(): MarkNode[] {
     const size = node.getTextContentSize();
     if (offset === 0) {
       const prev = node.getPreviousSibling();
-      if (prev !== null && $isMarkNode(prev)) marks.push(prev);
+      if (prev !== null && $isMarkNode(prev)) markNodes.push(prev);
     }
     if (offset === size) {
       const next = node.getNextSibling();
-      if (next !== null && $isMarkNode(next)) marks.push(next);
+      if (next !== null && $isMarkNode(next)) markNodes.push(next);
     }
   }
 
-  return marks;
+  return markNodes;
 }
 
-/** Mark ids active at the selection anchor (empty when unset). */
-export function $markIdsAtAnchor(): Set<string> {
+/** Span ids at the selection anchor (empty when unset). */
+export function $spanIdsAtSelectionAnchor(): Set<string> {
   const ids = new Set<string>();
-  for (const mark of $marksAtAnchor()) {
-    for (const id of mark.getIDs()) ids.add(id);
+  for (const markNode of $markNodesAtSelectionAnchor()) {
+    for (const id of markNode.getIDs()) ids.add(id);
   }
   return ids;
 }
 
 /**
- * The innermost mark id at the anchor, or null when none. Segments store ids outer-first / inner-
+ * The innermost mark id at the anchor, or null when none. Segments store ids outer first and inner
  * last (see `segmentSpans`), so the innermost mark is the last id on the innermost segment at the
  * anchor.
  */
 export function $innerMarkIdAtAnchor(): string | null {
-  const [mark, _] = $marksAtAnchor();
-  return mark === undefined ? null : lastId(mark);
+  const [markNode, _] = $markNodesAtSelectionAnchor();
+  return markNode === undefined ? null : lastId(markNode);
 }
 
-function lastId(mark: MarkNode): string | null {
-  const ids = mark.getIDs();
+function lastId(markNode: MarkNode): string | null {
+  const ids = markNode.getIDs();
   return ids.length > 0 ? ids[ids.length - 1] : null;
 }

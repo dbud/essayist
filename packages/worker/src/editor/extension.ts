@@ -20,7 +20,7 @@ import { PartialUpdateExtension } from "./partialUpdateExtension.ts";
 import { PastePolicyExtension } from "./paste/pastePolicyExtension.ts";
 import { SidenoteExtension } from "./sidenoteExtension.ts";
 import { SpansExtension } from "./spanExtension.ts";
-import { MarksAtCursorExtension } from "./spansAtCursorExtension.ts";
+import { SpansAtCursorExtension } from "./spansAtCursorExtension.ts";
 import { ToolbarStateExtension } from "./toolbarStateExtension.ts";
 
 interface EditorDeps {
@@ -86,7 +86,7 @@ export function createEditorExtension(
       }),
       configExtension(ApplyBlockMarginExtension, { margins }),
       configExtension(ToolbarStateExtension, { selection }),
-      configExtension(MarksAtCursorExtension, { selection }),
+      configExtension(SpansAtCursorExtension, { selection }),
       configExtension(CaretExtension, { selection }),
       PartialUpdateExtension,
     ],

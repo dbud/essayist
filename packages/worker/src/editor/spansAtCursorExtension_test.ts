@@ -16,7 +16,7 @@ import { test } from "vitest";
 
 import { type EditorSelection, EditorSelectionModel } from "#/models/editorSelection.ts";
 
-import { MarksAtCursorExtension } from "./spansAtCursorExtension.ts";
+import { SpansAtCursorExtension } from "./spansAtCursorExtension.ts";
 
 const selection: EditorSelection = new EditorSelectionModel({
   wsId: "",
@@ -25,20 +25,20 @@ const selection: EditorSelection = new EditorSelectionModel({
 });
 
 const testExtension = defineExtension({
-  name: "marks-at-cursor-test",
+  name: "spans-at-cursor-test",
   nodes: () => [MarkNode],
-  dependencies: [RichTextExtension, configExtension(MarksAtCursorExtension, { selection })],
+  dependencies: [RichTextExtension, configExtension(SpansAtCursorExtension, { selection })],
 });
 
 function createEditor(): LexicalEditor {
   return buildEditorFromExtensions({
     ...testExtension,
     $initialEditorState: undefined,
-    namespace: "marks-at-cursor-test",
+    namespace: "spans-at-cursor-test",
   });
 }
 
-// Build "hello world" with "hello" wrapped in mark `id`.
+// Build "hello world" with "hello" wrapped in a MarkNode with span `id`.
 function buildMarkedEditor(editor: LexicalEditor, id: string): void {
   editor.update(
     () => {
@@ -85,27 +85,27 @@ function caretIn(editor: LexicalEditor, predicate: (n: LexicalNode) => boolean):
   );
 }
 
-test("marksAtCursor -- contains the mark id when caret is inside it", () => {
-  selection.markIds.value = new Set();
+test("spansAtCursor -- contains the span id when the caret is inside it", () => {
+  selection.spanIds.value = new Set();
   const editor = createEditor();
   buildMarkedEditor(editor, "t1");
   caretIn(editor, (n) => n.getParent() !== null && $isMarkNode(n.getParent()));
 
-  assert(selection.markIds.value.has("t1"));
+  assert(selection.spanIds.value.has("t1"));
 });
 
-test("marksAtCursor -- empty when caret is outside any mark", () => {
-  selection.markIds.value = new Set();
+test("spansAtCursor -- empty when the caret is outside any span", () => {
+  selection.spanIds.value = new Set();
   selection.innerMarkId.value = null;
   const editor = createEditor();
   buildMarkedEditor(editor, "t2");
   caretIn(editor, (n) => n.getParent() !== null && !$isMarkNode(n.getParent()));
 
-  assertEquals(selection.markIds.value.size, 0);
+  assertEquals(selection.spanIds.value.size, 0);
   assertEquals(selection.innerMarkId.value, null);
 });
 
-test("marksAtCursor -- innerMarkId is the sole id for a single-id mark", () => {
+test("spansAtCursor -- innerMarkId is the sole id of a single-id segment", () => {
   selection.innerMarkId.value = null;
   const editor = createEditor();
   buildMarkedEditor(editor, "t3");
@@ -114,20 +114,20 @@ test("marksAtCursor -- innerMarkId is the sole id for a single-id mark", () => {
   assertEquals(selection.innerMarkId.value, "t3");
 });
 
-test("marksAtCursor -- innerMarkId is the last (innermost) id on the segment", () => {
+test("spansAtCursor -- innerMarkId is the last (innermost) id on the segment", () => {
   selection.innerMarkId.value = null;
   const editor = createEditor();
-  // ids are stored outer-first, so "inner" is the innermost mark.
+  // ids are stored outer-first, so "inner" is the innermost span.
   buildMultiIdMark(editor, ["outer", "inner"]);
   caretIn(editor, (n) => n.getParent() !== null && $isMarkNode(n.getParent()));
 
   assertEquals(selection.innerMarkId.value, "inner");
   // The full active set still contains both.
-  assert(selection.markIds.value.has("outer"));
-  assert(selection.markIds.value.has("inner"));
+  assert(selection.spanIds.value.has("outer"));
+  assert(selection.spanIds.value.has("inner"));
 });
 
-test("marksAtCursor -- innerMarkId is null when caret is outside any mark", () => {
+test("spansAtCursor -- innerMarkId is null when the caret is outside any span", () => {
   selection.innerMarkId.value = "stale";
   const editor = createEditor();
   buildMarkedEditor(editor, "t4");

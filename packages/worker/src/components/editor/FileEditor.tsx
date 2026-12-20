@@ -172,7 +172,7 @@ function FileSurface({
             <MarkHighlights
               rects={spanFragmentRects.value}
               colorById={colorById.value}
-              activeIds={selection.markIds.value}
+              activeIds={selection.spanIds.value}
               innerId={selection.innerMarkId.value}
             />
             <SpanFragmentBadges badges={spanFragmentBadges.value} />

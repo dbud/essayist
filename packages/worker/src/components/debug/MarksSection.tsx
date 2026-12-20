@@ -61,7 +61,7 @@ export default function MarksSection() {
   const selection = selected.value;
   const shown = spans.marks.value;
   if (selection === null || selection.fileId === null || shown.length === 0) return null;
-  const markIds = getEditorSelection(selection).markIds.value;
+  const spanIds = getEditorSelection(selection).spanIds.value;
   const editor = activeEditor.value;
 
   return (
@@ -72,7 +72,7 @@ export default function MarksSection() {
             key={mark.id}
             mark={mark}
             category={categories.categoryOf(mark)}
-            active={markIds.has(mark.id)}
+            active={spanIds.has(mark.id)}
             editor={editor}
           />
         ))}

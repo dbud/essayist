@@ -86,7 +86,7 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
   const spanFragmentBadges = signal<SpanFragmentBadge[]>([]);
   const spanFragmentRects = signal<SpanFragmentRect[]>([]);
 
-  const { markIds: activeMarkIds } = getEditorSelection(key);
+  const { spanIds: activeMarkIds } = getEditorSelection(key);
 
   const marks = computed(() => measuredMarks.value.blocks.flatMap((block) => block.marks));
 

@@ -13,7 +13,7 @@ export interface CaretRect {
 
 /**
  * Per-file editor-selection state, written by the editor extensions (`ToolbarStateExtension`
- * for block/format flags, `MarksAtCursorExtension` for mark ids) and read by toolbar/sidebar
+ * for block/format flags, `SpansAtCursorExtension` for span ids) and read by toolbar/sidebar
  * components. Cached per (workspace, file, version) so each file and view keeps separate toolbar
  * state.
  */
@@ -24,7 +24,7 @@ export const EditorSelectionModel = createModel((_key: VersionKey) => {
   const strikethrough = signal(false);
   const code = signal(false);
   const inCodeBlock = signal(false);
-  const markIds = signal<Set<string>>(new Set());
+  const spanIds = signal<Set<string>>(new Set());
   const innerMarkId = signal<string | null>(null);
   const caretRect = signal<CaretRect | null>(null);
   const selectionActive = signal(false);
@@ -36,7 +36,7 @@ export const EditorSelectionModel = createModel((_key: VersionKey) => {
     strikethrough,
     code,
     inCodeBlock,
-    markIds,
+    spanIds,
     innerMarkId,
     caretRect,
     selectionActive,
