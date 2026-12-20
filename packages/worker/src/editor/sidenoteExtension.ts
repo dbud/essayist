@@ -9,7 +9,6 @@ import type { Mark } from "#/models/spans.ts";
 
 import { getMeasureContext } from "./domMeasure.ts";
 import { computeMarkFragmentBadges } from "./markFragmentBadges.ts";
-import { computeMarkFragmentRects } from "./markFragmentRects.ts";
 import { collectBlocks, collectFragments, collectPoints } from "./markGeometry.ts";
 import {
   createRafScheduler,
@@ -18,6 +17,7 @@ import {
   registerSignalsObserver,
 } from "./observers.ts";
 import { setIfChanged } from "./setIfChanged.ts";
+import { computeMarkFragmentRects } from "./spanFragmentRects.ts";
 import { trackNodeKeys } from "./trackNodeKeys.ts";
 
 interface SidenoteConfig {
