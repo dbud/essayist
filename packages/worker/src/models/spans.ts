@@ -20,16 +20,14 @@ export type Mark = MarkData & ResolvedSpan;
 /** The span id of `line` in the reviewed text, with lines counted from 1. */
 export const lineSpanId = (line: number): string => `L${line}`;
 
-export interface ResolvedMarks {
+export interface Spans {
   /**
    * Spans of the review in the live editor text: its marks by id, and the line mentions in its
    * comments by `lineSpanId`.
    */
-  spans: ReadonlySignal<ReadonlyMap<string, ResolvedSpan>>;
+  byId: ReadonlySignal<ReadonlyMap<string, ResolvedSpan>>;
   /** The marks of the review, on their spans. */
-  resolved: ReadonlySignal<readonly Mark[]>;
-  /** True while an edit is pending a debounced resolution pass. */
-  resolving: ReadonlySignal<boolean>;
+  marks: ReadonlySignal<readonly Mark[]>;
 }
 
 function anchorsOf(marks: readonly MarkData[], text: IndexedText): Map<string, Anchor> {
@@ -46,17 +44,16 @@ const unmoved = (anchors: ReadonlyMap<string, Anchor>): ReadonlyMap<string, Reso
     Array.from(anchors, ([id, { offset, length }]) => [id, { offset, length, status: "resolved" }]),
   );
 
-export function createResolvedMarks(
-  fileContents: FileContents,
-  reviews: FileReviewByKey,
-): ResolvedMarks {
+export function createSpans(fileContents: FileContents, reviews: FileReviewByKey): Spans {
   const review = computed(() => reviews.current.value?.latest.value ?? null);
-  const marks = computed(() => review.value?.marks ?? []);
+  const reviewMarks = computed(() => review.value?.marks ?? []);
   const baseline = computed(() =>
     review.value === null ? null : new IndexedText(review.value.content),
   );
   const anchors = computed(() =>
-    baseline.value === null ? new Map<string, Anchor>() : anchorsOf(marks.value, baseline.value),
+    baseline.value === null
+      ? new Map<string, Anchor>()
+      : anchorsOf(reviewMarks.value, baseline.value),
   );
 
   const live = computed(() => {
@@ -73,7 +70,7 @@ export function createResolvedMarks(
       : { anchors: anchors.value, baseline: baseline.value, live: live.value },
   );
 
-  const { stale: reanchoring, value: reanchored } = asyncComputed(
+  const { value: reanchored } = asyncComputed(
     () => drift.value,
     async (input) =>
       input === null ? null : resolveAnchors(input.anchors, input.baseline, input.live),
@@ -82,19 +79,17 @@ export function createResolvedMarks(
 
   // While the texts differ, the last resolution stays until the debounced pass replaces it;
   // otherwise the anchors keep their offsets.
-  const spans = deepComputed((): ReadonlyMap<string, ResolvedSpan> => {
+  const byId = deepComputed((): ReadonlyMap<string, ResolvedSpan> => {
     if (drift.value !== null && reanchored.value !== null) return reanchored.value;
     return live.value === null ? new Map() : unmoved(anchors.value);
   });
 
-  const resolved = deepComputed(() =>
-    marks.value.flatMap((mark) => {
-      const span = spans.value.get(mark.id);
+  const marks = deepComputed(() =>
+    reviewMarks.value.flatMap((mark) => {
+      const span = byId.value.get(mark.id);
       return span === undefined ? [] : [{ ...mark, ...span }];
     }),
   );
 
-  const resolving = computed(() => drift.value !== null && reanchoring.value);
-
-  return { spans, resolved, resolving };
+  return { byId, marks };
 }

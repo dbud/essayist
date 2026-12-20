@@ -4,8 +4,8 @@ import type { ReadonlySignal, Signal } from "@preact/signals";
 import { type LexicalEditor, mergeRegister } from "lexical";
 
 import type { MeasuredMarks } from "#/geometry/layout.ts";
-import type { Mark } from "#/models/resolvedMarks.ts";
 import type { MarkFragmentBadge, MarkOrdinals, MarkFragmentRect } from "#/models/sidenotes.ts";
+import type { Mark } from "#/models/spans.ts";
 
 import { getMeasureContext } from "./domMeasure.ts";
 import { computeMarkFragmentBadges } from "./markFragmentBadges.ts";
@@ -25,7 +25,7 @@ interface SidenoteConfig {
   markOrdinals: ReadonlySignal<MarkOrdinals>;
   markFragmentBadges: Signal<MarkFragmentBadge[]>;
   markFragmentRects: Signal<MarkFragmentRect[]>;
-  resolved: ReadonlySignal<readonly Mark[]>;
+  marks: ReadonlySignal<readonly Mark[]>;
   fonts: ReadonlyArray<Signal<string>>;
 }
 
@@ -40,12 +40,11 @@ export const SidenoteExtension = defineExtension({
       markOrdinals,
       markFragmentBadges,
       markFragmentRects,
-      resolved,
+      marks,
       fonts,
     }: SidenoteConfig,
   ) => {
     const measure = () => {
-      const marks = resolved.value;
       const ctx = getMeasureContext(editor.getRootElement());
       // A pass that cannot measure retracts every measured publication.
       if (ctx === null) {
@@ -58,10 +57,10 @@ export const SidenoteExtension = defineExtension({
       const anchors = collectAnchors(
         editor,
         ctx,
-        marks.filter((m) => m.length === 0),
+        marks.value.filter((m) => m.length === 0),
       );
       const fragments = collectFragments(editor, nodeKeys);
-      const blocks = collectBlocks(editor, fragments, anchors, marks);
+      const blocks = collectBlocks(editor, fragments, anchors, marks.value);
       setIfChanged(measuredMarks, { blocks });
 
       setIfChanged(
@@ -80,7 +79,7 @@ export const SidenoteExtension = defineExtension({
       disposeTrackNodeKeys,
       editor.registerUpdateListener(schedule),
       registerFontLoadObserver(schedule),
-      registerSignalsObserver([resolved, ...fonts], schedule),
+      registerSignalsObserver([marks, ...fonts], schedule),
       disposeRafScheduler,
     );
   },

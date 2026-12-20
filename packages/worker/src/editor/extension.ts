@@ -11,8 +11,8 @@ import { configExtension, defineExtension, type NodeKey } from "lexical";
 
 import type { MeasuredMarks, Spacer } from "#/geometry/layout.ts";
 import type { EditorSelection } from "#/models/editorSelection.ts";
-import type { Mark } from "#/models/resolvedMarks.ts";
 import type { MarkFragmentBadge, MarkFragmentRect, MarkOrdinals } from "#/models/sidenotes.ts";
+import type { Mark } from "#/models/spans.ts";
 
 import { ApplyBlockMarginExtension } from "./applyBlockMarginExtension.ts";
 import { CaretExtension } from "./caretExtension.ts";
@@ -24,7 +24,7 @@ import { SidenoteExtension } from "./sidenoteExtension.ts";
 import { ToolbarStateExtension } from "./toolbarStateExtension.ts";
 
 interface EditorDeps {
-  resolved: ReadonlySignal<readonly Mark[]>;
+  marks: ReadonlySignal<readonly Mark[]>;
   markdown: ReadonlySignal<IndexedText>;
   selection: EditorSelection;
   measuredMarks: Signal<MeasuredMarks>;
@@ -39,7 +39,7 @@ interface EditorDeps {
 export function createEditorExtension(
   fileId: string,
   {
-    resolved,
+    marks,
     markdown,
     selection,
     measuredMarks,
@@ -73,7 +73,7 @@ export function createEditorExtension(
       PastePolicyExtension,
       configExtension(MarksExtension, {
         fileId,
-        resolved,
+        marks,
         markdown,
       }),
       configExtension(SidenoteExtension, {
@@ -81,7 +81,7 @@ export function createEditorExtension(
         markOrdinals,
         markFragmentBadges,
         markFragmentRects,
-        resolved,
+        marks,
         fonts,
       }),
       configExtension(ApplyBlockMarginExtension, { margins }),

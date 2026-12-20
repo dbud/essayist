@@ -21,7 +21,7 @@ import {
   type NodeKey,
 } from "lexical";
 
-import type { Mark } from "#/models/resolvedMarks.ts";
+import type { Mark } from "#/models/spans.ts";
 
 import { type MarkSpan, segmentMarks } from "./markSegments.ts";
 import { $createSelection, $restoreSelection, $saveSelection } from "./selection.ts";
@@ -35,7 +35,7 @@ export const SELECT_MARK_COMMAND: LexicalCommand<string> = createCommand();
 
 export interface MarksExtensionConfig {
   fileId: string;
-  resolved: ReadonlySignal<readonly Mark[]>;
+  marks: ReadonlySignal<readonly Mark[]>;
   markdown: ReadonlySignal<IndexedText>;
 }
 
@@ -44,10 +44,7 @@ export const MarksExtension = defineExtension({
   nodes: () => [MarkNode],
   // afterRegistration runs after $initialEditorState is committed; the first run of the effect is
   // synchronous, so register() would run it against an empty tree.
-  afterRegistration: (
-    editor: LexicalEditor,
-    { fileId, resolved, markdown }: MarksExtensionConfig,
-  ) => {
+  afterRegistration: (editor: LexicalEditor, { fileId, marks, markdown }: MarksExtensionConfig) => {
     const [nodeKeys, disposeTrackNodeKeys] = trackNodeKeys(editor, MarkNode);
 
     // The editor starts from a state that may still hold MarkNodes
@@ -83,14 +80,14 @@ export const MarksExtension = defineExtension({
 
       effect(() => {
         if (!fileId) return;
-        const marks = resolved.value;
+        const current = marks.value;
         // Skip only when there's nothing to do: no marks to wrap and no existing MarkNodes to
         // unwrap.
-        if (marks.length === 0 && nodeKeys.size === 0) return;
+        if (current.length === 0 && nodeKeys.size === 0) return;
 
-        // `resolved` drives the effect (it re-emits on mark resolution and on edits, debounced by
-        // the worker). `markdown` is read untracked: it's the stable offset space for save/restore,
-        // since marks don't change the exported markdown.
+        // `marks` drives the effect: it changes when a debounced resolution pass lands. `markdown`
+        // is read untracked: it's the stable offset space for save/restore, since marks don't
+        // change the exported markdown.
         const content = untracked(() => markdown.value.text);
 
         editor.update(
@@ -99,7 +96,7 @@ export const MarksExtension = defineExtension({
             // preserves keys/text/order, so it stays valid post-unwrap).
             const spans = $collectTextNodeSpans(content);
             const saved = $saveSelection(spans);
-            $applyMarks(marks, nodeKeys, spans);
+            $applyMarks(current, nodeKeys, spans);
             $restoreSelection(saved, content);
           },
           { tag: [MARK_RANGE_TAG, HISTORIC_TAG] },

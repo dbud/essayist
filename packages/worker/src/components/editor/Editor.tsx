@@ -34,19 +34,19 @@ export default function Editor({
   className,
 }: EditorProps) {
   const { viewerFont } = usePreferences();
-  const { writable, resolvedMarks, sidenotes, fileContents } = useEditorModels();
+  const { writable, spans, sidenotes, fileContents } = useEditorModels();
   const file = fileContents.current.value;
   assertExists(file, "Editor mounts only with a file");
   const markdown = file.markdown;
   const selection = getEditorSelection({ wsId, fileId, versionId });
-  const resolved = resolvedMarks.resolved;
+  const marks = spans.marks;
   const { measuredMarks, margins, markOrdinals, markFragmentBadges, markFragmentRects } =
     sidenotes.current.value;
 
   const extension = useMemo(
     () => ({
       ...createEditorExtension(fileId, {
-        resolved,
+        marks,
         markdown,
         selection,
         measuredMarks,
@@ -67,7 +67,7 @@ export default function Editor({
       markOrdinals,
       markFragmentBadges,
       markFragmentRects,
-      resolved,
+      marks,
       markdown,
       selection,
       viewerFont,

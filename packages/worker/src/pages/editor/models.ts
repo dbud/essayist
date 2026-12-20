@@ -5,9 +5,9 @@ import { createFileSelection } from "#/models/fileSelection.ts";
 import { FileTreesModel } from "#/models/fileTrees.ts";
 import { FileVersionsByKeyModel } from "#/models/fileVersionsByKey.ts";
 import { createFileWritability } from "#/models/fileWritability.ts";
-import { createResolvedMarks } from "#/models/resolvedMarks.ts";
 import { ReviewRunsByKeyModel } from "#/models/reviewRunsByKey.ts";
 import { SidenotesByKeyModel } from "#/models/sidenotesByKey.ts";
+import { createSpans } from "#/models/spans.ts";
 import { createModelContext } from "#/models/utils/context.ts";
 import { WorkspacesModel } from "#/models/workspaces.ts";
 
@@ -23,8 +23,8 @@ export default function createModels(data: EditorData) {
   const reviews = new FileReviewByKeyModel(selected, reviewRuns.current, data.fileView?.review);
   const categories = new CategoriesModel(data.categories);
   const writable = createFileWritability(selected, fileVersions);
-  const resolvedMarks = createResolvedMarks(fileContents, reviews);
-  const sidenotes = new SidenotesByKeyModel(selected, resolvedMarks, categories);
+  const spans = createSpans(fileContents, reviews);
+  const sidenotes = new SidenotesByKeyModel(selected, spans, categories);
   return {
     workspaces,
     fileTrees,
@@ -34,7 +34,7 @@ export default function createModels(data: EditorData) {
     fileVersions,
     reviews,
     reviewRuns,
-    resolvedMarks,
+    spans,
     sidenotes,
     categories,
   };

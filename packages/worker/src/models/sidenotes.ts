@@ -14,7 +14,7 @@ import {
 import type { Categories } from "./categories.ts";
 import { getEditorSelection } from "./editorSelection.ts";
 import type { VersionKey } from "./fileSelection.ts";
-import type { Mark, ResolvedMarks } from "./resolvedMarks.ts";
+import type { Mark, Spans } from "./spans.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
 // mark id -> the line top where the mark anchors.
@@ -67,7 +67,7 @@ export interface GhostSidenoteView extends SidenoteViewBase {
 }
 
 interface SidenotesDeps {
-  resolvedMarks: ResolvedMarks;
+  spans: Spans;
   categories: Categories;
   scrollTop: Signal<number>;
   viewportHeight: Signal<number>;
@@ -81,13 +81,12 @@ interface SidenotesDeps {
  * includes measured marks.
  */
 export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps) => {
-  const { resolvedMarks, categories, scrollTop, viewportHeight, layoutMode } = deps;
+  const { spans, categories, scrollTop, viewportHeight, layoutMode } = deps;
   const measuredMarks = signal<MeasuredMarks>({ blocks: [] });
   const heights = signal<SidenoteHeights>(new Map());
   const markFragmentBadges = signal<MarkFragmentBadge[]>([]);
   const markFragmentRects = signal<MarkFragmentRect[]>([]);
 
-  const { resolved } = resolvedMarks;
   const { markIds: activeMarkIds } = getEditorSelection(key);
 
   const marks = computed(() => measuredMarks.value.blocks.flatMap((block) => block.marks));
@@ -103,12 +102,12 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
 
   // mark id -> the category color of each mark, for its label and highlight bands.
   const colorById = computed(
-    () => new Map(resolved.value.map((m) => [m.id, colorForMark(m, categories)])),
+    () => new Map(spans.marks.value.map((m) => [m.id, colorForMark(m, categories)])),
   );
 
   // Unmeasured cards read 0, so a mark keeps its stacking slot until its height is measured.
   const measuredSidenotes = computed((): MeasuredSidenotes => ({
-    sidenotes: resolved.value.map(({ id }) => ({
+    sidenotes: spans.marks.value.map(({ id }) => ({
       id,
       height: heights.value.get(id) ?? 0,
     })),
@@ -124,7 +123,7 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
   const margins = deepComputed((): ReadonlyMap<NodeKey, Spacer> => layout.value.margins);
 
   const entries = deepComputed((): SidenoteEntry[] => {
-    const byId = new Map(resolved.value.map((mark) => [mark.id, mark]));
+    const byId = new Map(spans.marks.value.map((mark) => [mark.id, mark]));
     return marks.value.flatMap(({ id, top }) => {
       const mark = byId.get(id);
       if (mark === undefined) return [];

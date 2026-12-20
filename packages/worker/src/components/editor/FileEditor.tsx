@@ -119,7 +119,7 @@ function FileSurface({
   versionId,
   scrollContainerRef,
 }: VersionKey & { scrollContainerRef: ScrollContainerRef }) {
-  const { fileContents, resolvedMarks, sidenotes, writable } = useEditorModels();
+  const { fileContents, spans, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
   const { markFragmentRects, markFragmentBadges, colorById } = sidenotes.current.value;
@@ -144,7 +144,7 @@ function FileSurface({
     );
   }
 
-  const withSidePane = resolvedMarks.resolved.value.length > 0;
+  const withSidePane = spans.marks.value.length > 0;
   const layoutMode = sidenotes.layoutMode.value;
 
   return (

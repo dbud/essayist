@@ -4,18 +4,14 @@ import type { LayoutMode } from "#/geometry/layout.ts";
 
 import type { Categories } from "./categories.ts";
 import { type FileSelection, VersionKey } from "./fileSelection.ts";
-import type { ResolvedMarks } from "./resolvedMarks.ts";
 import { type Sidenotes, SidenotesModel } from "./sidenotes.ts";
+import type { Spans } from "./spans.ts";
 
 // Editor width in rem below which sidenotes are stacked.
 const STACKED_BELOW = 48;
 
 export const SidenotesByKeyModel = createModel(
-  (
-    selected: ReadonlySignal<FileSelection | null>,
-    resolvedMarks: ResolvedMarks,
-    categories: Categories,
-  ) => {
+  (selected: ReadonlySignal<FileSelection | null>, spans: Spans, categories: Categories) => {
     const scrollTop = signal(0);
     const viewportHeight = signal(0);
     const viewportWidthRem = signal(0); // 0 until measured
@@ -31,7 +27,7 @@ export const SidenotesByKeyModel = createModel(
     const inert = new SidenotesModel(
       { wsId: "", fileId: "", versionId: "" },
       {
-        resolvedMarks,
+        spans,
         categories,
         scrollTop,
         viewportHeight,
@@ -46,7 +42,7 @@ export const SidenotesByKeyModel = createModel(
         VersionKey.cacheKey(selection),
         () =>
           new SidenotesModel(selection, {
-            resolvedMarks,
+            spans,
             categories,
             scrollTop,
             viewportHeight,
