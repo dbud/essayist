@@ -42,9 +42,6 @@ chain the same pass, so a per-package `pnpm fmt` reflows comments too. `pnpm che
 `oxfmt --check .` (formatting must be clean) and `oxlint --deny-warnings .` (any finding fails).
 Inline suppressions read `// oxlint-disable-next-line <rule> -- <reason>`.
 
-Benchmarks are `*.bench.ts` files next to the sources (see `packages/core/src/text/words.bench.ts`);
-run with `pnpm -C packages/core exec vitest bench`. The regular `pnpm test` ignores them.
-
 Mechanical reformat commits are listed in the root `.git-blame-ignore-revs`. The prepare script
 configures git to read that file after every pnpm install; to set it up by hand, run `git config
 blame.ignoreRevsFile .git-blame-ignore-revs`.
