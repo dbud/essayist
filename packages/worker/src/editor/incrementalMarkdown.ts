@@ -74,6 +74,6 @@ export const markdownFold = new BlockFold<MarkdownBlock>({
 });
 
 /** Convert an EditorState to markdown, using the incremental cache when warm. */
-export function editorStateToMarkdown(state: EditorState): string {
-  return markdownFold.read(state).markdown.text;
+export function editorStateToMarkdown(state: EditorState): IndexedText {
+  return markdownFold.read(state).markdown;
 }

@@ -41,7 +41,7 @@ export function collectAnchors(
 ): ZeroLengthMarkAnchor[] {
   if (zeroMarks.length === 0) return [];
   const state = editor.getEditorState();
-  const content = editorStateToMarkdown(state);
+  const content = editorStateToMarkdown(state).text;
   let spans: TextNodeSpan[] = [];
   // An empty file anchors its zero-length marks at the first block.
   let fallbackKey = "";

@@ -85,7 +85,7 @@ test("editorStateToMarkdown -- matches full export for varied docs", () => {
   for (const md of cases) {
     const editor = createEditor();
     const state = importMarkdown(editor, md);
-    assertEquals(editorStateToMarkdown(state), groundTruth(state), `mismatch for:\n${md}`);
+    assertEquals(editorStateToMarkdown(state).text, groundTruth(state), `mismatch for:\n${md}`);
   }
 });
 
@@ -105,7 +105,7 @@ test("editorStateToMarkdown -- empty paragraph join separators", () => {
     { discrete: true },
   );
   const state = editor.getEditorState();
-  assertEquals(editorStateToMarkdown(state), groundTruth(state));
+  assertEquals(editorStateToMarkdown(state).text, groundTruth(state));
 });
 
 // Incremental updates must stay byte-identical to the full export across a sequence of edits
@@ -123,7 +123,7 @@ Last paragraph.`;
 
   const editor = createEditor();
   const initial = importMarkdown(editor, md);
-  assertEquals(editorStateToMarkdown(initial), groundTruth(initial));
+  assertEquals(editorStateToMarkdown(initial).text, groundTruth(initial));
 
   const edits: Array<() => void> = [
     // Append to the heading text.
@@ -151,7 +151,7 @@ Last paragraph.`;
   for (const fn of edits) {
     const p = applyEdit(editor, fn);
     markdownFold.update(p.editorState, p.prevEditorState, p.dirtyElements, p.dirtyLeaves);
-    assertEquals(editorStateToMarkdown(p.editorState), groundTruth(p.editorState));
+    assertEquals(editorStateToMarkdown(p.editorState).text, groundTruth(p.editorState));
   }
 });
 
@@ -166,7 +166,7 @@ test("markdownFold -- unprimed prev falls back to full serialize", () => {
     }
   });
   markdownFold.update(p.editorState, p.prevEditorState, p.dirtyElements, p.dirtyLeaves);
-  assertEquals(editorStateToMarkdown(p.editorState), groundTruth(p.editorState));
+  assertEquals(editorStateToMarkdown(p.editorState).text, groundTruth(p.editorState));
 });
 
 // Selection-only commits pass empty dirty sets (no content changed), so carrying the previous
@@ -181,7 +181,7 @@ test("markdownFold -- selection-only commits carry the fold forward", () => {
   assertEquals(p.dirtyElements.size, 0);
   assertEquals(p.dirtyLeaves.size, 0);
   markdownFold.update(p.editorState, p.prevEditorState, p.dirtyElements, p.dirtyLeaves);
-  assertEquals(editorStateToMarkdown(p.editorState), groundTruth(p.editorState));
+  assertEquals(editorStateToMarkdown(p.editorState).text, groundTruth(p.editorState));
 });
 
 // Undo restores the previous state via setEditorState. Lexical reports such whole-state replaces
@@ -197,7 +197,7 @@ test("markdownFold -- undo restore folds the restored content", () => {
     text.setTextContent("hello!");
   });
   markdownFold.update(p1.editorState, p1.prevEditorState, p1.dirtyElements, p1.dirtyLeaves);
-  assertEquals(editorStateToMarkdown(p1.editorState), groundTruth(p1.editorState));
+  assertEquals(editorStateToMarkdown(p1.editorState).text, groundTruth(p1.editorState));
 
   // The restore changed the content for real -- it is not a selection no-op.
   const p2 = applyRestore(editor, restored);
@@ -206,5 +206,5 @@ test("markdownFold -- undo restore folds the restored content", () => {
   assertEquals(p2.dirtyLeaves.size, 0);
 
   markdownFold.update(p2.editorState, p2.prevEditorState, p2.dirtyElements, p2.dirtyLeaves);
-  assertEquals(editorStateToMarkdown(p2.editorState), groundTruth(p2.editorState));
+  assertEquals(editorStateToMarkdown(p2.editorState).text, groundTruth(p2.editorState));
 });

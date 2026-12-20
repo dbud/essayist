@@ -17,7 +17,7 @@ export type Mark = MarkData & ResolvedSpan;
  */
 type View =
   | { phase: "idle"; marks: readonly Mark[] }
-  | { phase: "drift"; baseline: IndexedText; live: string; marks: readonly MarkData[] };
+  | { phase: "drift"; baseline: IndexedText; live: IndexedText; marks: readonly MarkData[] };
 
 export interface ResolvedMarks {
   /** Marks for the open view, anchored on the live editor text. */
@@ -33,10 +33,10 @@ const asResolved = (marks: readonly MarkData[]): readonly Mark[] =>
 function reanchor(
   marks: readonly MarkData[],
   baseline: IndexedText,
-  live: string,
+  live: IndexedText,
 ): readonly Mark[] {
   const anchors = new Map(marks.map((mark) => [mark, mark]));
-  const spans = resolveAnchors(anchors, baseline, new IndexedText(live));
+  const spans = resolveAnchors(anchors, baseline, live);
   return Array.from(spans, ([mark, span]) => ({ ...mark, ...span }));
 }
 
@@ -55,8 +55,8 @@ export function createResolvedMarks(
     if (file === null || file.version.value === null || review === null) {
       return { phase: "idle", marks: [] };
     }
-    const live = file.markdown.value;
-    return live === review.content || review.marks.length === 0
+    const live = file.indexedMarkdown.value;
+    return live.text === review.content || review.marks.length === 0
       ? { phase: "idle", marks: asResolved(review.marks) }
       : { phase: "drift", baseline: baselineOf(review.content), live, marks: review.marks };
   });

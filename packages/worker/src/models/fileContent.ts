@@ -1,3 +1,4 @@
+import { IndexedText } from "@essayist/core";
 import { computed, createModel, signal } from "@preact/signals";
 import type { EditorState } from "lexical";
 
@@ -8,6 +9,7 @@ import type { VersionKey } from "./fileSelection.ts";
 import type { FileTree } from "./fileTree.ts";
 import type { FileVersionData } from "./fileVersions.data.ts";
 import createAsyncState from "./utils/asyncState.ts";
+import { deepComputed } from "./utils/deepComputed.ts";
 import { getJson, postJson, putJson } from "./utils/http.ts";
 
 export const PENDING_VERSION_ID = "pending";
@@ -38,7 +40,10 @@ export const FileContentModel = createModel(
 
     const state = computed(() => modifiedState.value ?? initialState.value);
 
-    const markdown = computed(() => (state.value ? editorStateToMarkdown(state.value) : ""));
+    const indexedMarkdown = deepComputed(() =>
+      state.value ? editorStateToMarkdown(state.value) : new IndexedText(""),
+    );
+    const markdown = computed(() => indexedMarkdown.value.text);
 
     const dirty = computed(
       () => modifiedState.value !== null && markdown.value !== (initialContent.value ?? ""),
@@ -115,6 +120,7 @@ export const FileContentModel = createModel(
       modifiedState,
       setModifiedState,
       state,
+      indexedMarkdown,
       markdown,
       dirty,
       save,
