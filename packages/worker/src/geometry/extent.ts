@@ -3,46 +3,46 @@ export interface Box {
   readonly height: number;
 }
 
-export interface Span {
+export interface Extent {
   readonly top: number;
   readonly bottom: number;
 }
 
-export const spanOf = (box: Box): Span => ({ top: box.top, bottom: box.top + box.height });
+export const extentOf = (box: Box): Extent => ({ top: box.top, bottom: box.top + box.height });
 
-// The smallest span containing all the given spans; undefined only for an empty list.
-export function hull(spans: readonly Span[]): Span | undefined {
+// The smallest extent containing all the given extents; undefined only for an empty list.
+export function hull(extents: readonly Extent[]): Extent | undefined {
   let top = Number.POSITIVE_INFINITY;
   let bottom = Number.NEGATIVE_INFINITY;
-  for (const span of spans) {
-    top = Math.min(top, span.top);
-    bottom = Math.max(bottom, span.bottom);
+  for (const extent of extents) {
+    top = Math.min(top, extent.top);
+    bottom = Math.max(bottom, extent.bottom);
   }
   return top <= bottom ? { top, bottom } : undefined;
 }
 
-// First item whose span extends past an edge. Strict: a span ending exactly at the edge does not
-// cross it.
+// First item whose extent reaches past an edge. Strict: an extent ending exactly at the edge does
+// not cross it.
 export const firstAfterEdge = <T>(
   items: readonly T[],
-  span: (item: T) => Span,
+  extent: (item: T) => Extent,
   edge: number,
-): T | undefined => items.find((item) => span(item).bottom > edge);
+): T | undefined => items.find((item) => extent(item).bottom > edge);
 
-// Last item whose span starts before an edge. Strict: a span starting exactly at the edge is not
-// before it.
+// Last item whose extent starts before an edge. Strict: an extent starting exactly at the edge is
+// not before it.
 export const lastBeforeEdge = <T>(
   items: readonly T[],
-  span: (item: T) => Span,
+  extent: (item: T) => Extent,
   edge: number,
-): T | undefined => items.findLast((item) => span(item).top < edge);
+): T | undefined => items.findLast((item) => extent(item).top < edge);
 
-export const outsideOf = (span: Span, bounds: Span): boolean =>
-  span.top < bounds.top || span.bottom > bounds.bottom;
+export const outsideOf = (extent: Extent, bounds: Extent): boolean =>
+  extent.top < bounds.top || extent.bottom > bounds.bottom;
 
-// A fraction (0..1) of the span's own extent.
-export function coveredFraction(span: Span, cover: Span): number {
-  const overlap = Math.min(span.bottom, cover.bottom) - Math.max(span.top, cover.top);
-  const length = span.bottom - span.top;
+// The fraction (0..1) of `extent` that `cover` covers.
+export function coveredFraction(extent: Extent, cover: Extent): number {
+  const overlap = Math.min(extent.bottom, cover.bottom) - Math.max(extent.top, cover.top);
+  const length = extent.bottom - extent.top;
   return overlap <= 0 || length <= 0 ? 0 : Math.min(1, overlap / length);
 }
