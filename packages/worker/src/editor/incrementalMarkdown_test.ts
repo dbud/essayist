@@ -4,7 +4,7 @@ import {
   $convertToMarkdownString,
   TRANSFORMERS,
 } from "@lexical/markdown";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStrictEquals } from "@std/assert";
 import {
   $createParagraphNode,
   $createTextNode,
@@ -169,8 +169,7 @@ test("markdownFold -- unprimed prev falls back to full serialize", () => {
   assertEquals(editorStateToMarkdown(p.editorState).text, groundTruth(p.editorState));
 });
 
-// Selection-only commits pass empty dirty sets (no content changed), so carrying the previous
-// aggregate forward is valid and keeps caret movement off the full-serialize path.
+// Selection-only commits pass empty dirty sets, so the new state gets the fold of the previous one.
 test("markdownFold -- selection-only commits carry the fold forward", () => {
   const editor = createEditor();
   importMarkdown(editor, "hello");
@@ -180,8 +179,10 @@ test("markdownFold -- selection-only commits carry the fold forward", () => {
   });
   assertEquals(p.dirtyElements.size, 0);
   assertEquals(p.dirtyLeaves.size, 0);
+  const before = editorStateToMarkdown(p.prevEditorState);
   markdownFold.update(p.editorState, p.prevEditorState, p.dirtyElements, p.dirtyLeaves);
   assertEquals(editorStateToMarkdown(p.editorState).text, groundTruth(p.editorState));
+  assertStrictEquals(editorStateToMarkdown(p.editorState), before);
 });
 
 // Undo restores the previous state via setEditorState. Lexical reports such whole-state replaces

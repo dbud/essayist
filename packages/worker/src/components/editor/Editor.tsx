@@ -116,6 +116,7 @@ export default function Editor({
       <LexicalExtensionComposer extension={extension} contentEditable={contentEditable}>
         {onChange && (
           <OnChangePlugin
+            ignoreSelectionChange
             onChange={(state, _, tags) => {
               if (!tags.has(MARK_RANGE_TAG)) onChange(state);
             }}

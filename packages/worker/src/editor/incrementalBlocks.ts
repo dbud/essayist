@@ -58,8 +58,12 @@ export class BlockFold<T> {
       this.#cache.set(next, this.#fullFold(next));
       return;
     }
+    // A selection-only commit
+    if (dirtyElements.size === 0 && dirtyLeaves.size === 0) {
+      this.#cache.set(next, prevFold);
+      return;
+    }
 
-    const hadDirty = dirtyElements.size > 0 || dirtyLeaves.size > 0;
     next.read(() => {
       const children = $getRoot().getChildren();
       const newKeys = new Set(children.map((child) => child.getKey()));
@@ -80,9 +84,9 @@ export class BlockFold<T> {
         if (!parts.has(key)) dirtyTop.add(key);
       }
 
-      // setEditorState (undo/redo) marks only root dirty, which maps to no top-level block: content
-      // may have changed anywhere, so full-fold.
-      if (hadDirty && dirtyTop.size === 0) {
+      // setEditorState (undo/redo) marks only the root dirty, and the root is no top-level block.
+      // The content may have changed anywhere, so full-fold.
+      if (dirtyTop.size === 0) {
         this.#cache.set(next, this.#fullFold(next));
         return;
       }
