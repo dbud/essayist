@@ -5,6 +5,7 @@ import { createFileSelection } from "#/models/fileSelection.ts";
 import { FileTreesModel } from "#/models/fileTrees.ts";
 import { FileVersionsByKeyModel } from "#/models/fileVersionsByKey.ts";
 import { createFileWritability } from "#/models/fileWritability.ts";
+import { MarksModel } from "#/models/marks.ts";
 import { ReviewRunsByKeyModel } from "#/models/reviewRunsByKey.ts";
 import { SidenotesModel } from "#/models/sidenotes.ts";
 import { SpansModel } from "#/models/spans.ts";
@@ -24,7 +25,8 @@ export default function createModels(data: EditorData) {
   const categories = new CategoriesModel(data.categories);
   const writable = createFileWritability(selected, fileVersions);
   const spans = new SpansModel(fileContents, reviews);
-  const sidenotes = new SidenotesModel(selected, spans, categories);
+  const marks = new MarksModel(selected, spans);
+  const sidenotes = new SidenotesModel(spans, marks, categories);
   return {
     workspaces,
     fileTrees,
@@ -35,6 +37,7 @@ export default function createModels(data: EditorData) {
     reviews,
     reviewRuns,
     spans,
+    marks,
     sidenotes,
     categories,
   };

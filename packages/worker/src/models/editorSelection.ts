@@ -24,8 +24,7 @@ export const EditorSelectionModel = createModel((_key: VersionKey) => {
   const strikethrough = signal(false);
   const code = signal(false);
   const inCodeBlock = signal(false);
-  const spanIds = signal<Set<string>>(new Set());
-  const innerMarkId = signal<string | null>(null);
+  const spanIds = signal<readonly string[]>([]);
   const caretRect = signal<CaretRect | null>(null);
   const selectionActive = signal(false);
   const emptyParagraph = signal(false);
@@ -37,7 +36,6 @@ export const EditorSelectionModel = createModel((_key: VersionKey) => {
     code,
     inCodeBlock,
     spanIds,
-    innerMarkId,
     caretRect,
     selectionActive,
     emptyParagraph,

@@ -119,7 +119,7 @@ function FileSurface({
   versionId,
   scrollContainerRef,
 }: VersionKey & { scrollContainerRef: ScrollContainerRef }) {
-  const { fileContents, spans, sidenotes, writable } = useEditorModels();
+  const { fileContents, spans, marks, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
   const { spanFragmentRects, spanFragmentBadges, colorById } = sidenotes;
@@ -172,8 +172,8 @@ function FileSurface({
             <MarkHighlights
               rects={spanFragmentRects.value}
               colorById={colorById.value}
-              activeIds={selection.spanIds.value}
-              innerId={selection.innerMarkId.value}
+              activeIds={marks.activeMarkIds.value}
+              innerId={marks.innerMarkId.value}
             />
             <SpanFragmentBadges badges={spanFragmentBadges.value} />
             <Caret rect={selection.caretRect} />

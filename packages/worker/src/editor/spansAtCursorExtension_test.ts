@@ -1,7 +1,7 @@
 import { buildEditorFromExtensions } from "@lexical/extension";
 import { $createMarkNode, $isMarkNode, $wrapSelectionInMarkNode, MarkNode } from "@lexical/mark";
 import { RichTextExtension } from "@lexical/rich-text";
-import { assert, assertEquals } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import {
   $createParagraphNode,
   $createRangeSelection,
@@ -55,7 +55,7 @@ function buildMarkedEditor(editor: LexicalEditor, id: string): void {
 }
 
 // Build "hello world" with "hello" wrapped in a single MarkNode carrying `ids` (outer-first), so
-// the innermost selection can be exercised.
+// the order of ids can be exercised.
 function buildMultiIdMark(editor: LexicalEditor, ids: string[]): void {
   editor.update(
     () => {
@@ -86,52 +86,29 @@ function caretIn(editor: LexicalEditor, predicate: (n: LexicalNode) => boolean):
 }
 
 test("spansAtCursor -- contains the span id when the caret is inside it", () => {
-  selection.spanIds.value = new Set();
+  selection.spanIds.value = [];
   const editor = createEditor();
   buildMarkedEditor(editor, "t1");
   caretIn(editor, (n) => n.getParent() !== null && $isMarkNode(n.getParent()));
 
-  assert(selection.spanIds.value.has("t1"));
+  assertEquals(selection.spanIds.value, ["t1"]);
 });
 
 test("spansAtCursor -- empty when the caret is outside any span", () => {
-  selection.spanIds.value = new Set();
-  selection.innerMarkId.value = null;
+  selection.spanIds.value = ["stale"];
   const editor = createEditor();
   buildMarkedEditor(editor, "t2");
   caretIn(editor, (n) => n.getParent() !== null && !$isMarkNode(n.getParent()));
 
-  assertEquals(selection.spanIds.value.size, 0);
-  assertEquals(selection.innerMarkId.value, null);
+  assertEquals(selection.spanIds.value, []);
 });
 
-test("spansAtCursor -- innerMarkId is the sole id of a single-id segment", () => {
-  selection.innerMarkId.value = null;
-  const editor = createEditor();
-  buildMarkedEditor(editor, "t3");
-  caretIn(editor, (n) => n.getParent() !== null && $isMarkNode(n.getParent()));
-
-  assertEquals(selection.innerMarkId.value, "t3");
-});
-
-test("spansAtCursor -- innerMarkId is the last (innermost) id on the segment", () => {
-  selection.innerMarkId.value = null;
+test("spansAtCursor -- lists the ids of a segment innermost first", () => {
+  selection.spanIds.value = [];
   const editor = createEditor();
   // ids are stored outer-first, so "inner" is the innermost span.
   buildMultiIdMark(editor, ["outer", "inner"]);
   caretIn(editor, (n) => n.getParent() !== null && $isMarkNode(n.getParent()));
 
-  assertEquals(selection.innerMarkId.value, "inner");
-  // The full active set still contains both.
-  assert(selection.spanIds.value.has("outer"));
-  assert(selection.spanIds.value.has("inner"));
-});
-
-test("spansAtCursor -- innerMarkId is null when the caret is outside any span", () => {
-  selection.innerMarkId.value = "stale";
-  const editor = createEditor();
-  buildMarkedEditor(editor, "t4");
-  caretIn(editor, (n) => n.getParent() !== null && !$isMarkNode(n.getParent()));
-
-  assertEquals(selection.innerMarkId.value, null);
+  assertEquals(selection.spanIds.value, ["inner", "outer"]);
 });

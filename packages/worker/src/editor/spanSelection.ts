@@ -46,26 +46,15 @@ function $markNodesAtSelectionAnchor(): MarkNode[] {
   return markNodes;
 }
 
-/** Span ids at the selection anchor (empty when unset). */
-export function $spanIdsAtSelectionAnchor(): Set<string> {
+/**
+ * Span ids at the selection anchor, innermost first: the ids of each MarkNode in the order of
+ * `$markNodesAtSelectionAnchor`, inner to outer within a node (see `segmentSpans`). Empty when
+ * unset.
+ */
+export function $spanIdsAtSelectionAnchor(): readonly string[] {
   const ids = new Set<string>();
   for (const markNode of $markNodesAtSelectionAnchor()) {
-    for (const id of markNode.getIDs()) ids.add(id);
+    for (const id of markNode.getIDs().toReversed()) ids.add(id);
   }
-  return ids;
-}
-
-/**
- * The innermost mark id at the anchor, or null when none. Segments store ids outer first and inner
- * last (see `segmentSpans`), so the innermost mark is the last id on the innermost segment at the
- * anchor.
- */
-export function $innerMarkIdAtAnchor(): string | null {
-  const [markNode, _] = $markNodesAtSelectionAnchor();
-  return markNode === undefined ? null : lastId(markNode);
-}
-
-function lastId(markNode: MarkNode): string | null {
-  const ids = markNode.getIDs();
-  return ids.length > 0 ? ids[ids.length - 1] : null;
+  return [...ids];
 }

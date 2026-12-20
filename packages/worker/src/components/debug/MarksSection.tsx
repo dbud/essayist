@@ -2,7 +2,6 @@ import type { LexicalEditor } from "lexical";
 
 import { SELECT_SPAN_COMMAND } from "#/editor/spanExtension.ts";
 import type { CategoryData } from "#/models/categories.data.ts";
-import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { Mark } from "#/models/spans.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 import { activeEditor } from "#/signals/activeEditor.ts";
@@ -57,11 +56,11 @@ function MarkDetail({
 }
 
 export default function MarksSection() {
-  const { selected, spans, categories } = useEditorModels();
+  const { selected, spans, marks, categories } = useEditorModels();
   const selection = selected.value;
   const shown = spans.marks.value;
   if (selection === null || selection.fileId === null || shown.length === 0) return null;
-  const spanIds = getEditorSelection(selection).spanIds.value;
+  const activeMarkIds = marks.activeMarkIds.value;
   const editor = activeEditor.value;
 
   return (
@@ -72,7 +71,7 @@ export default function MarksSection() {
             key={mark.id}
             mark={mark}
             category={categories.categoryOf(mark)}
-            active={spanIds.has(mark.id)}
+            active={activeMarkIds.has(mark.id)}
             editor={editor}
           />
         ))}

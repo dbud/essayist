@@ -1,4 +1,4 @@
-import { type ReadonlySignal, computed, createModel, signal } from "@preact/signals";
+import { computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR, colorForMark } from "#/editor/markColors.ts";
@@ -12,8 +12,7 @@ import {
 } from "#/geometry/layout.ts";
 
 import type { Categories } from "./categories.ts";
-import { getEditorSelection } from "./editorSelection.ts";
-import type { FileSelection } from "./fileSelection.ts";
+import type { Marks } from "./marks.ts";
 import type { Mark, Spans } from "./spans.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
@@ -73,130 +72,122 @@ const STACKED_BELOW = 48;
  * the badges, and the rects; the Sidenotes column writes the heights. The editor extension retracts
  * its data when it unmounts. Everything else derives here. `entries` only includes measured marks.
  */
-export const SidenotesModel = createModel(
-  (selected: ReadonlySignal<FileSelection | null>, spans: Spans, categories: Categories) => {
-    const scrollTop = signal(0);
-    const viewportHeight = signal(0);
-    const viewportWidthRem = signal(0); // 0 until measured
-    const layoutMode = computed((): LayoutMode => {
-      const width = viewportWidthRem.value;
-      return width > 0 && width < STACKED_BELOW ? "stacked" : "aside";
+export const SidenotesModel = createModel((spans: Spans, marks: Marks, categories: Categories) => {
+  const scrollTop = signal(0);
+  const viewportHeight = signal(0);
+  const viewportWidthRem = signal(0); // 0 until measured
+  const layoutMode = computed((): LayoutMode => {
+    const width = viewportWidthRem.value;
+    return width > 0 && width < STACKED_BELOW ? "stacked" : "aside";
+  });
+  const measuredMarks = signal<MeasuredMarks>({ blocks: [] });
+  const heights = signal<SidenoteHeights>(new Map());
+  const spanFragmentBadges = signal<SpanFragmentBadge[]>([]);
+  const spanFragmentRects = signal<SpanFragmentRect[]>([]);
+
+  // The measured marks in reading order, with their line tops.
+  const markTops = computed(() => measuredMarks.value.blocks.flatMap((block) => block.marks));
+
+  const markOrdinals = computed((): MarkOrdinals => {
+    const ordinals = new Map<string, number>();
+    let next = 1;
+    for (const { id } of markTops.value) {
+      if (!ordinals.has(id)) ordinals.set(id, next++);
+    }
+    return ordinals;
+  });
+
+  // mark id -> the category color of each mark, for its label and highlight bands.
+  const colorById = computed(
+    () => new Map(spans.marks.value.map((m) => [m.id, colorForMark(m, categories)])),
+  );
+
+  // Unmeasured cards read 0, so a mark keeps its stacking slot until its height is measured.
+  const measuredSidenotes = computed((): MeasuredSidenotes => ({
+    sidenotes: spans.marks.value.map(({ id }) => ({
+      id,
+      height: heights.value.get(id) ?? 0,
+    })),
+  }));
+
+  const measured = deepComputed((): Measured => ({
+    ...measuredMarks.value,
+    ...measuredSidenotes.value,
+  }));
+
+  const layout = computed((): Layout => new Layout(measured.value, layoutMode.value));
+  const sidenoteTops = deepComputed((): ReadonlyMap<string, number> => layout.value.sidenoteTops);
+  const margins = deepComputed((): ReadonlyMap<NodeKey, Spacer> => layout.value.margins);
+
+  const entries = deepComputed((): SidenoteEntry[] => {
+    const byId = new Map(spans.marks.value.map((mark) => [mark.id, mark]));
+    return markTops.value.flatMap(({ id, top }) => {
+      const mark = byId.get(id);
+      if (mark === undefined) return [];
+      return [
+        {
+          mark,
+          markTop: top,
+          ordinal: markOrdinals.value.get(id) ?? 0,
+          active: marks.activeMarkIds.value.has(id),
+          color: colorById.value.get(id) ?? FALLBACK_COLOR,
+        },
+      ];
     });
-    const measuredMarks = signal<MeasuredMarks>({ blocks: [] });
-    const heights = signal<SidenoteHeights>(new Map());
-    const spanFragmentBadges = signal<SpanFragmentBadge[]>([]);
-    const spanFragmentRects = signal<SpanFragmentRect[]>([]);
+  });
 
-    const activeMarkIds = computed((): ReadonlySet<string> => {
-      const selection = selected.value;
-      return selection === null || selection.fileId === null
-        ? new Set()
-        : getEditorSelection(selection).spanIds.value;
-    });
+  const views = deepComputed((): SidenoteView[] =>
+    entries.value.flatMap((entry) => {
+      const top = sidenoteTops.value.get(entry.mark.id);
+      if (top === undefined) return [];
+      return [{ key: entry.mark.id, entry, top, height: heights.value.get(entry.mark.id) ?? 0 }];
+    }),
+  );
 
-    const marks = computed(() => measuredMarks.value.blocks.flatMap((block) => block.marks));
-
-    const markOrdinals = computed((): MarkOrdinals => {
-      const ordinals = new Map<string, number>();
-      let next = 1;
-      for (const { id } of marks.value) {
-        if (!ordinals.has(id)) ordinals.set(id, next++);
-      }
-      return ordinals;
-    });
-
-    // mark id -> the category color of each mark, for its label and highlight bands.
-    const colorById = computed(
-      () => new Map(spans.marks.value.map((m) => [m.id, colorForMark(m, categories)])),
-    );
-
-    // Unmeasured cards read 0, so a mark keeps its stacking slot until its height is measured.
-    const measuredSidenotes = computed((): MeasuredSidenotes => ({
-      sidenotes: spans.marks.value.map(({ id }) => ({
-        id,
-        height: heights.value.get(id) ?? 0,
-      })),
-    }));
-
-    const measured = deepComputed((): Measured => ({
-      ...measuredMarks.value,
-      ...measuredSidenotes.value,
-    }));
-
-    const layout = computed((): Layout => new Layout(measured.value, layoutMode.value));
-    const sidenoteTops = deepComputed((): ReadonlyMap<string, number> => layout.value.sidenoteTops);
-    const margins = deepComputed((): ReadonlyMap<NodeKey, Spacer> => layout.value.margins);
-
-    const entries = deepComputed((): SidenoteEntry[] => {
-      const byId = new Map(spans.marks.value.map((mark) => [mark.id, mark]));
-      return marks.value.flatMap(({ id, top }) => {
-        const mark = byId.get(id);
-        if (mark === undefined) return [];
-        return [
-          {
-            mark,
-            markTop: top,
-            ordinal: markOrdinals.value.get(id) ?? 0,
-            active: activeMarkIds.value.has(id),
-            color: colorById.value.get(id) ?? FALLBACK_COLOR,
-          },
-        ];
-      });
-    });
-
-    const views = deepComputed((): SidenoteView[] =>
-      entries.value.flatMap((entry) => {
-        const top = sidenoteTops.value.get(entry.mark.id);
-        if (top === undefined) return [];
-        return [{ key: entry.mark.id, entry, top, height: heights.value.get(entry.mark.id) ?? 0 }];
-      }),
-    );
-
-    // The nearest sidenote extending past this viewport edge, with a measured height. Strict:
-    // at exact alignment the real sidenote wins and no ghost mounts. Ghosts render beneath real
-    // sidenotes, which hide them where they overlap. In stacked mode, sidenotes scroll with the
-    // text, so there are no ghosts.
-    const edgeGhost = (direction: "top" | "bottom"): GhostSidenoteView | undefined => {
-      if (layoutMode.value === "stacked") return undefined;
-      const vh = viewportHeight.value;
-      if (vh <= 0) return undefined;
-      const vTop = scrollTop.value;
-      const vBottom = vTop + vh;
-      const candidate =
-        direction === "bottom"
-          ? views.value.find((v) => v.top + v.height > vBottom)
-          : views.value.findLast((v) => v.top < vTop);
-      if (!candidate || candidate.height <= 0) return undefined;
-      const { entry, top } = candidate;
-      return {
-        key: `${entry.mark.id}:ghost-${direction}`,
-        entry,
-        trueTop: top,
-        ghost: direction,
-      };
-    };
-
-    const topGhost = computed(() => edgeGhost("top"));
-    const bottomGhost = computed(() => edgeGhost("bottom"));
-
+  // The nearest sidenote extending past this viewport edge, with a measured height. Strict:
+  // at exact alignment the real sidenote wins and no ghost mounts. Ghosts render beneath real
+  // sidenotes, which hide them where they overlap. In stacked mode, sidenotes scroll with the text,
+  // so there are no ghosts.
+  const edgeGhost = (direction: "top" | "bottom"): GhostSidenoteView | undefined => {
+    if (layoutMode.value === "stacked") return undefined;
+    const vh = viewportHeight.value;
+    if (vh <= 0) return undefined;
+    const vTop = scrollTop.value;
+    const vBottom = vTop + vh;
+    const candidate =
+      direction === "bottom"
+        ? views.value.find((v) => v.top + v.height > vBottom)
+        : views.value.findLast((v) => v.top < vTop);
+    if (!candidate || candidate.height <= 0) return undefined;
+    const { entry, top } = candidate;
     return {
-      measuredMarks,
-      heights,
-      markOrdinals,
-      colorById,
-      entries,
-      margins,
-      views,
-      topGhost,
-      bottomGhost,
-      spanFragmentBadges,
-      spanFragmentRects,
-      scrollTop,
-      viewportHeight,
-      viewportWidthRem,
-      layoutMode,
+      key: `${entry.mark.id}:ghost-${direction}`,
+      entry,
+      trueTop: top,
+      ghost: direction,
     };
-  },
-);
+  };
+
+  const topGhost = computed(() => edgeGhost("top"));
+  const bottomGhost = computed(() => edgeGhost("bottom"));
+
+  return {
+    measuredMarks,
+    heights,
+    markOrdinals,
+    colorById,
+    entries,
+    margins,
+    views,
+    topGhost,
+    bottomGhost,
+    spanFragmentBadges,
+    spanFragmentRects,
+    scrollTop,
+    viewportHeight,
+    viewportWidthRem,
+    layoutMode,
+  };
+});
 
 export type Sidenotes = InstanceType<typeof SidenotesModel>;

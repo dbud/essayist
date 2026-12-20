@@ -9,20 +9,19 @@ import {
 
 import { defaultEditorSelection } from "#/models/editorSelection.ts";
 
-import { $innerMarkIdAtAnchor, $spanIdsAtSelectionAnchor } from "./spanSelection.ts";
+import { $spanIdsAtSelectionAnchor } from "./spanSelection.ts";
 import type { SelectionExtensionConfig } from "./toolbarStateExtension.ts";
 
 export const SpansAtCursorExtension = defineExtension({
   name: "spans-at-cursor",
   config: { selection: defaultEditorSelection },
   afterRegistration: (editor: LexicalEditor, { selection }: SelectionExtensionConfig) => {
-    // Publish the span ids at the caret into `selection.spanIds`, and the innermost of those into
-    // `selection.innerMarkId`. The active highlighting is rendered by the MarkHighlights overlay,
-    // which reads these signals; the <mark> element stays transparent.
+    // Publish the span ids at the caret into `selection.spanIds`. The active highlighting is
+    // rendered by the MarkHighlights overlay, which reads it through the sidenotes model; the
+    // <mark> element stays transparent.
     const read = (editorState: EditorState) => {
       editorState.read(() => {
         selection.spanIds.value = $spanIdsAtSelectionAnchor();
-        selection.innerMarkId.value = $innerMarkIdAtAnchor();
       });
     };
 
