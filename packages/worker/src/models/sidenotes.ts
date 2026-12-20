@@ -17,8 +17,6 @@ import type { VersionKey } from "./fileSelection.ts";
 import type { Mark, Spans } from "./spans.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
-// mark id -> the line top where the mark anchors.
-export type SidenotePositions = Map<string, number>;
 // mark id -> rendered sidenote height (px).
 export type SidenoteHeights = Map<string, number>;
 // mark id -> 1-based ordinal in the measured order.

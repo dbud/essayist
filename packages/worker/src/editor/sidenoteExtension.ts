@@ -10,7 +10,7 @@ import type { Mark } from "#/models/spans.ts";
 import { getMeasureContext } from "./domMeasure.ts";
 import { computeMarkFragmentBadges } from "./markFragmentBadges.ts";
 import { computeMarkFragmentRects } from "./markFragmentRects.ts";
-import { collectAnchors, collectBlocks, collectFragments } from "./markGeometry.ts";
+import { collectBlocks, collectFragments, collectPoints } from "./markGeometry.ts";
 import {
   createRafScheduler,
   registerFontLoadObserver,
@@ -54,13 +54,13 @@ export const SidenoteExtension = defineExtension({
         return;
       }
 
-      const anchors = collectAnchors(
+      const points = collectPoints(
         editor,
         ctx,
         marks.value.filter((m) => m.length === 0),
       );
       const fragments = collectFragments(editor, nodeKeys);
-      const blocks = collectBlocks(editor, fragments, anchors, marks.value);
+      const blocks = collectBlocks(editor, fragments, points, marks.value);
       setIfChanged(measuredMarks, { blocks });
 
       setIfChanged(

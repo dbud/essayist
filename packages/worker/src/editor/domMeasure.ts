@@ -112,7 +112,7 @@ export function adjacentElementRect(node: Node, offset: number, doc: Document): 
 }
 
 // Collapsed range at `offset` in `el`'s first text child, or `el`'s own rect if it has none, so a
-// zero-length mark still anchors at the paragraph.
+// zero-length mark is still placed at the paragraph.
 export function textPointRect(el: HTMLElement, offset: number, doc: Document): DOMRect {
   const textNode = el.firstChild;
   if (textNode === null || textNode.nodeType !== doc.TEXT_NODE) {

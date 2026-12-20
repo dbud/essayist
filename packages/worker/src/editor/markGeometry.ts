@@ -17,7 +17,7 @@ export interface MarkFragment {
   badgeBlockKey: NodeKey; // this fragment's visual container, per $badgeBlockOf
 }
 
-export interface ZeroLengthMarkAnchor {
+export interface SpanPoint {
   id: string;
   key: NodeKey;
   top: number;
@@ -34,23 +34,23 @@ function byDocumentPosition(a: MarkFragment, b: MarkFragment): number {
   return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
 
-export function collectAnchors(
+export function collectPoints(
   editor: LexicalEditor,
   ctx: MeasureContext,
   zeroMarks: ReadonlyArray<Mark>,
-): ZeroLengthMarkAnchor[] {
+): SpanPoint[] {
   if (zeroMarks.length === 0) return [];
   const state = editor.getEditorState();
   const content = editorStateToMarkdown(state).text;
   let spans: TextNodeSpan[] = [];
-  // An empty file anchors its zero-length marks at the first block.
+  // An empty file places its zero-length marks at the first block.
   let fallbackKey = "";
   state.read(() => {
     spans = $collectTextNodeSpans(content);
     if (spans.length === 0)
       fallbackKey = $getRoot().getFirstChild()?.getKey() ?? $getRoot().getKey();
   });
-  const anchors: ZeroLengthMarkAnchor[] = [];
+  const points: SpanPoint[] = [];
   for (const { id, offset } of zeroMarks) {
     const pos = findPosition(spans, offset);
     const key = pos?.key ?? fallbackKey;
@@ -58,9 +58,9 @@ export function collectAnchors(
     if (el === null) continue;
     const top = textPointTop(ctx, el, pos?.offset ?? 0);
     if (top === null) continue;
-    anchors.push({ id, key, top });
+    points.push({ id, key, top });
   }
-  return anchors;
+  return points;
 }
 
 export function collectFragments(
@@ -95,7 +95,7 @@ export function collectFragments(
 export function collectBlocks(
   editor: LexicalEditor,
   fragments: ReadonlyArray<MarkFragment>,
-  anchors: ReadonlyArray<ZeroLengthMarkAnchor>,
+  points: ReadonlyArray<SpanPoint>,
   marks: ReadonlyArray<Mark>,
 ): MeasuredBlock[] {
   const blocksByKey = new Map<NodeKey, Omit<MeasuredBlock, "marks">>();
@@ -127,7 +127,7 @@ export function collectBlocks(
       }
     };
     for (const { ids, key, top } of fragments) place(ids, key, top);
-    for (const { id, key, top } of anchors) place([id], key, top);
+    for (const { id, key, top } of points) place([id], key, top);
   });
   const marksByBlock = new Map<NodeKey, { id: string; top: number; offset: number }[]>();
   for (const [id, { top, offset, blockKey }] of pairs) {
