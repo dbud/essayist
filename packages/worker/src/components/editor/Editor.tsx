@@ -40,7 +40,7 @@ export default function Editor({
   const markdown = file.markdown;
   const selection = getEditorSelection({ wsId, fileId, versionId });
   const marks = spans.marks;
-  const { measuredMarks, margins, markOrdinals, markFragmentBadges, spanFragmentRects } =
+  const { measuredMarks, margins, markOrdinals, spanFragmentBadges, spanFragmentRects } =
     sidenotes.current.value;
 
   const extension = useMemo(
@@ -51,7 +51,7 @@ export default function Editor({
         selection,
         measuredMarks,
         margins,
-        markFragmentBadges,
+        spanFragmentBadges,
         spanFragmentRects,
         markOrdinals,
         fonts: [viewerFont],
@@ -65,7 +65,7 @@ export default function Editor({
       measuredMarks,
       margins,
       markOrdinals,
-      markFragmentBadges,
+      spanFragmentBadges,
       spanFragmentRects,
       marks,
       markdown,

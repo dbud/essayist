@@ -1,4 +1,4 @@
-import type { MarkFragmentBadge } from "#/models/sidenotes.ts";
+import type { SpanFragmentBadge } from "#/models/sidenotes.ts";
 
 // runs of at least three collapse to a range with an en dash, the rest stay comma-separated.
 function compact(ordinals: number[]): string {
@@ -18,8 +18,8 @@ function compact(ordinals: number[]): string {
 
 // Ordinal badges as an overlay (pointer-events: none) over the editor, in the coordinate space of
 // the editor column. Kept out of the contentEditable so they don't interfere with caret/deletion at
-// mark boundaries.
-export function MarkFragmentBadges({ badges }: { badges: MarkFragmentBadge[] }) {
+// span boundaries.
+export function SpanFragmentBadges({ badges }: { badges: SpanFragmentBadge[] }) {
   if (badges.length === 0) return null;
   return (
     <div class="pointer-events-none absolute inset-0">

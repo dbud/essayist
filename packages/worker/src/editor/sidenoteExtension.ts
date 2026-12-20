@@ -4,7 +4,7 @@ import type { ReadonlySignal, Signal } from "@preact/signals";
 import { type LexicalEditor, mergeRegister } from "lexical";
 
 import type { MeasuredMarks } from "#/geometry/layout.ts";
-import type { MarkFragmentBadge, MarkOrdinals, SpanFragmentRect } from "#/models/sidenotes.ts";
+import type { SpanFragmentBadge, MarkOrdinals, SpanFragmentRect } from "#/models/sidenotes.ts";
 import type { Mark } from "#/models/spans.ts";
 
 import { getMeasureContext } from "./domMeasure.ts";
@@ -16,14 +16,14 @@ import {
   registerSignalsObserver,
 } from "./observers.ts";
 import { setIfChanged } from "./setIfChanged.ts";
-import { computeMarkFragmentBadges } from "./spanFragmentBadges.ts";
+import { computeSpanFragmentBadges } from "./spanFragmentBadges.ts";
 import { computeSpanFragmentRects } from "./spanFragmentRects.ts";
 import { trackNodeKeys } from "./trackNodeKeys.ts";
 
 interface SidenoteConfig {
   measuredMarks: Signal<MeasuredMarks>;
   markOrdinals: ReadonlySignal<MarkOrdinals>;
-  markFragmentBadges: Signal<MarkFragmentBadge[]>;
+  spanFragmentBadges: Signal<SpanFragmentBadge[]>;
   spanFragmentRects: Signal<SpanFragmentRect[]>;
   marks: ReadonlySignal<readonly Mark[]>;
   fonts: ReadonlyArray<Signal<string>>;
@@ -38,7 +38,7 @@ export const SidenoteExtension = defineExtension({
     {
       measuredMarks,
       markOrdinals,
-      markFragmentBadges,
+      spanFragmentBadges,
       spanFragmentRects,
       marks,
       fonts,
@@ -49,7 +49,7 @@ export const SidenoteExtension = defineExtension({
       // A pass that cannot measure retracts every measured publication.
       if (ctx === null) {
         setIfChanged(measuredMarks, EMPTY_MEASURED_MARKS);
-        setIfChanged(markFragmentBadges, []);
+        setIfChanged(spanFragmentBadges, []);
         setIfChanged(spanFragmentRects, []);
         return;
       }
@@ -64,8 +64,8 @@ export const SidenoteExtension = defineExtension({
       setIfChanged(measuredMarks, { blocks });
 
       setIfChanged(
-        markFragmentBadges,
-        computeMarkFragmentBadges(fragments, markOrdinals.value, ctx),
+        spanFragmentBadges,
+        computeSpanFragmentBadges(fragments, markOrdinals.value, ctx),
       );
       setIfChanged(spanFragmentRects, computeSpanFragmentRects(fragments, ctx));
     };

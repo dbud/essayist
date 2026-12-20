@@ -26,7 +26,7 @@ import { createRafScheduler, registerRootObserver, watchPointerDrags } from "./o
 import type { SelectionExtensionConfig } from "./toolbarStateExtension.ts";
 
 // Publishes the caret rect into `selection.caretRect` (editor-column coords, matching
-// MarkFragmentBadges). Hides on blur or non-range selection; on a text selection it stays at the
+// SpanFragmentBadges). Hides on blur or non-range selection; on a text selection it stays at the
 // focus so the caret doesn't vanish.
 //
 // At a soft wrap, "end of the previous line" and "start of the next" share a single offset and the

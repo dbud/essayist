@@ -22,7 +22,7 @@ import { MarkHighlights } from "./MarkHighlights.tsx";
 import ReviewButton from "./ReviewButton.tsx";
 import SidenoteControls from "./SidenoteControls.tsx";
 import Sidenotes from "./Sidenotes.tsx";
-import { MarkFragmentBadges } from "./SpanFragmentBadges.tsx";
+import { SpanFragmentBadges } from "./SpanFragmentBadges.tsx";
 import VersionPicker from "./VersionPicker.tsx";
 
 const LOGO_LOOK: InkLook = { spread: 5, swell: 12, wobble: 0 };
@@ -122,7 +122,7 @@ function FileSurface({
   const { fileContents, spans, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
-  const { spanFragmentRects, markFragmentBadges, colorById } = sidenotes.current.value;
+  const { spanFragmentRects, spanFragmentBadges, colorById } = sidenotes.current.value;
 
   useKeydown((e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "s") {
@@ -175,7 +175,7 @@ function FileSurface({
               activeIds={selection.markIds.value}
               innerId={selection.innerMarkId.value}
             />
-            <MarkFragmentBadges badges={markFragmentBadges.value} />
+            <SpanFragmentBadges badges={spanFragmentBadges.value} />
             <Caret rect={selection.caretRect} />
           </>
         ) : (

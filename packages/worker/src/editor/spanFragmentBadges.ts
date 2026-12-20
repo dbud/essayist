@@ -1,24 +1,24 @@
-import type { MarkFragmentBadge, MarkOrdinals } from "#/models/sidenotes.ts";
+import type { SpanFragmentBadge, MarkOrdinals } from "#/models/sidenotes.ts";
 
 import { contentEndRect, hasRect, type MeasureContext } from "./domMeasure.ts";
 import type { SpanFragment } from "./markGeometry.ts";
 
 /**
  * Ordinal badges on span fragments, applying the rightmost-per-block rule: each fragment's badge
- * lists the ordinals of the marks that end there, ascending. Fragments arrive in document order
+ * lists the ordinals of the spans that end there, ascending. Fragments arrive in document order
  * with their badge block keys resolved, as the measure sweep guarantees.
  */
-export function computeMarkFragmentBadges(
+export function computeSpanFragmentBadges(
   fragments: SpanFragment[],
   ordinals: MarkOrdinals,
   ctx: MeasureContext,
-): MarkFragmentBadge[] {
+): SpanFragmentBadge[] {
   if (fragments.length === 0) return [];
 
   const fragmentEndingIds = endingIds(fragments);
 
   const { containerRect, doc } = ctx;
-  const badges: MarkFragmentBadge[] = [];
+  const badges: SpanFragmentBadge[] = [];
   for (let i = 0; i < fragments.length; i++) {
     const badgeOrdinals = ordinalsFor(fragmentEndingIds[i], ordinals);
     if (badgeOrdinals.length === 0) continue;
@@ -37,9 +37,9 @@ export function computeMarkFragmentBadges(
 
 /**
  * Per fragment, the ids whose badge sits there: an id shows on the last fragment of its badge
- * block, so each id survives only when the next fragment of the same badge block stops carrying
- * it. `fragments` must be in document order; same-mark fragments of a block are contiguous in that
- * order, so one neighbor step decides.
+ * block, so each id survives only when the next fragment of the same badge block stops carrying it.
+ * `fragments` must be in document order; fragments of the same span in a block are contiguous in
+ * that order, so one neighbor step decides.
  */
 export function endingIds(fragments: ReadonlyArray<SpanFragment>): string[][] {
   const result: string[][] = [];

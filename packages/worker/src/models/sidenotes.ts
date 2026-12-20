@@ -22,11 +22,11 @@ export type SidenoteHeights = Map<string, number>;
 // mark id -> 1-based ordinal in the measured order.
 export type MarkOrdinals = Map<string, number>;
 
-export interface MarkFragmentBadge {
+export interface SpanFragmentBadge {
   key: NodeKey;
   left: number; // end-x of the fragment text, relative to the editor column
   top: number; // line top at that end, relative to the editor column
-  ordinals: number[]; // ordinals of the marks covering this fragment, ascending
+  ordinals: number[]; // ordinals of the spans ending in this fragment, ascending
 }
 
 // A highlight band for a single span id and line box. Overlapping ids each get their own band per
@@ -83,7 +83,7 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
   const { spans, categories, scrollTop, viewportHeight, layoutMode } = deps;
   const measuredMarks = signal<MeasuredMarks>({ blocks: [] });
   const heights = signal<SidenoteHeights>(new Map());
-  const markFragmentBadges = signal<MarkFragmentBadge[]>([]);
+  const spanFragmentBadges = signal<SpanFragmentBadge[]>([]);
   const spanFragmentRects = signal<SpanFragmentRect[]>([]);
 
   const { markIds: activeMarkIds } = getEditorSelection(key);
@@ -183,7 +183,7 @@ export const SidenotesModel = createModel((key: VersionKey, deps: SidenotesDeps)
     views,
     topGhost,
     bottomGhost,
-    markFragmentBadges,
+    spanFragmentBadges,
     spanFragmentRects,
   };
 });
