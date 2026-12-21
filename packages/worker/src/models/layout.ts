@@ -1,9 +1,6 @@
 import { createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
-import { spanEnds } from "#/editor/spanEnds.ts";
-import { computeSpanFragmentRects } from "#/editor/spanFragmentRects.ts";
-
 import { deepComputed } from "./utils/deepComputed.ts";
 
 /** A rect relative to the editor column. */
@@ -53,6 +50,49 @@ export interface SpanEnd {
   readonly left: number;
   readonly top: number;
   readonly ids: readonly string[];
+}
+
+/**
+ * Highlight rects for span fragments: every line box of a fragment gets a rect per id it carries,
+ * stacked by segment order, in column coordinates. Color resolution happens elsewhere, by span id.
+ */
+export function computeSpanFragmentRects(
+  fragments: ReadonlyArray<MeasuredFragment>,
+): SpanFragmentRect[] {
+  return fragments.flatMap(({ ids, lines }) =>
+    lines.flatMap(({ left, top, width, height }) =>
+      ids.map((id, order) => ({ id, left, top, width, height, order, bandCount: ids.length })),
+    ),
+  );
+}
+
+/**
+ * The fragment ends where spans end, by the rightmost-per-block rule: a span ends at its last
+ * fragment in each badge block. `fragments` are in document order.
+ */
+export function spanEnds(fragments: ReadonlyArray<MeasuredFragment>): SpanEnd[] {
+  const fragmentEndingIds = endingIds(fragments);
+  return fragments.flatMap(({ key, end }, i) => {
+    const ids = fragmentEndingIds[i];
+    return end === null || ids.length === 0 ? [] : [{ key, ...end, ids }];
+  });
+}
+
+/**
+ * Per fragment, the ids that end there: a span ends on its last fragment in each badge block, so
+ * an id survives only when the next fragment of the same badge block stops carrying it. `fragments`
+ * must be in document order; fragments of the same span in a block are contiguous in that order, so
+ * one neighbor step decides.
+ */
+export function endingIds(fragments: ReadonlyArray<MeasuredFragment>): string[][] {
+  const result: string[][] = [];
+  for (let i = 0; i < fragments.length; i++) {
+    const { ids, badgeBlockKey } = fragments[i];
+    const next = fragments[i + 1];
+    const continues = next !== undefined && next.badgeBlockKey === badgeBlockKey ? next.ids : null;
+    result.push(ids.filter((id) => !continues?.includes(id)));
+  }
+  return result;
 }
 
 /**

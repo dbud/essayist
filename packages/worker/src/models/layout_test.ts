@@ -1,9 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import type { MeasuredFragment } from "#/models/layout.ts";
-
-import { endingIds, spanEnds } from "./spanEnds.ts";
+import { endingIds, type MeasuredFragment, spanEnds } from "./layout.ts";
 
 const frag = (
   ids: string[],
