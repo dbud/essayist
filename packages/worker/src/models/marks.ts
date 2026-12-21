@@ -1,11 +1,12 @@
 import { computed, createModel, type ReadonlySignal } from "@preact/signals";
+import type { NodeKey } from "lexical";
 
 import { colorForMark } from "#/editor/markColors.ts";
 
 import type { Categories } from "./categories.ts";
 import { getEditorSelection } from "./editorSelection.ts";
 import type { FileSelection } from "./fileSelection.ts";
-import type { Layout, MeasuredBlock, SpanStart } from "./layout.ts";
+import type { Layout, MeasuredBlock, SpanEnd, SpanStart } from "./layout.ts";
 import type { Spans } from "./spans.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
@@ -14,6 +15,13 @@ export type MarkOrdinals = ReadonlyMap<string, number>;
 
 export interface MarkStart extends SpanStart {
   readonly id: string;
+}
+
+export interface MarkBadge {
+  readonly key: NodeKey;
+  readonly left: number; // end-x of the fragment text, relative to the editor column
+  readonly top: number; // line top at that end, relative to the editor column
+  readonly ordinals: readonly number[]; // ordinals of the marks ending in this fragment, ascending
 }
 
 /**
@@ -37,6 +45,25 @@ export function orderMarks(
       (a, b) => a.block - b.block || a.top - b.top || a.offset - b.offset || (a.id < b.id ? -1 : 1),
     )
     .map(({ id, top, blockKey }) => ({ id, top, blockKey }));
+}
+
+/** Ordinal badges at the span ends: the ordinals of the marks that end there, ascending. */
+export function computeMarkBadges(
+  ends: ReadonlyArray<SpanEnd>,
+  ordinals: MarkOrdinals,
+): MarkBadge[] {
+  return ends.flatMap(({ key, left, top, ids }) => {
+    const badgeOrdinals = ordinalsFor(ids, ordinals);
+    return badgeOrdinals.length === 0 ? [] : [{ key, left, top, ordinals: badgeOrdinals }];
+  });
+}
+
+// Ordinals for the ids of a fragment, ascending, dropping ids without an ordinal.
+export function ordinalsFor(ids: readonly string[], ordinals: MarkOrdinals): number[] {
+  return ids
+    .map((id) => ordinals.get(id))
+    .filter((n): n is number => n !== undefined)
+    .toSorted((a, b) => a - b);
 }
 
 function editorMarks(
@@ -71,7 +98,9 @@ function editorMarks(
     () => new Map(spans.marks.value.map((m) => [m.id, colorForMark(m, categories)])),
   );
 
-  return { activeMarkIds, innerMarkId, readingOrder, ordinals, colorById };
+  const badges = deepComputed(() => computeMarkBadges(layout.ends.value, ordinals.value));
+
+  return { activeMarkIds, innerMarkId, readingOrder, ordinals, colorById, badges };
 }
 
 /** The marks of the open editor, picked out of its spans and ordered by the layout. */

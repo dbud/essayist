@@ -1,6 +1,4 @@
 import type { MeasuredFragment, SpanEnd } from "#/models/layout.ts";
-import type { MarkOrdinals } from "#/models/marks.ts";
-import type { SpanFragmentBadge } from "#/models/sidenotes.ts";
 
 /**
  * The fragment ends where spans end, by the rightmost-per-block rule: a span ends at its last
@@ -11,17 +9,6 @@ export function spanEnds(fragments: ReadonlyArray<MeasuredFragment>): SpanEnd[] 
   return fragments.flatMap(({ key, end }, i) => {
     const ids = fragmentEndingIds[i];
     return end === null || ids.length === 0 ? [] : [{ key, ...end, ids }];
-  });
-}
-
-/** Ordinal badges at the span ends: the ordinals of the marks that end there, ascending. */
-export function computeSpanFragmentBadges(
-  ends: ReadonlyArray<SpanEnd>,
-  ordinals: MarkOrdinals,
-): SpanFragmentBadge[] {
-  return ends.flatMap(({ key, left, top, ids }) => {
-    const badgeOrdinals = ordinalsFor(ids, ordinals);
-    return badgeOrdinals.length === 0 ? [] : [{ key, left, top, ordinals: badgeOrdinals }];
   });
 }
 
@@ -40,12 +27,4 @@ export function endingIds(fragments: ReadonlyArray<MeasuredFragment>): string[][
     result.push(ids.filter((id) => !continues?.includes(id)));
   }
   return result;
-}
-
-// Ordinals for a fragment's ids, ascending, dropping ids without an ordinal.
-export function ordinalsFor(ids: readonly string[], ordinals: MarkOrdinals): number[] {
-  return ids
-    .map((id) => ordinals.get(id))
-    .filter((n): n is number => n !== undefined)
-    .toSorted((a, b) => a - b);
 }

@@ -2,7 +2,6 @@ import { computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
-import { computeSpanFragmentBadges } from "#/editor/spanEnds.ts";
 import {
   SidenoteLayout,
   type SidenoteLayoutMode,
@@ -19,13 +18,6 @@ import { deepComputed } from "./utils/deepComputed.ts";
 
 // mark id -> rendered sidenote height (px).
 export type SidenoteHeights = Map<string, number>;
-
-export interface SpanFragmentBadge {
-  key: NodeKey;
-  left: number; // end-x of the fragment text, relative to the editor column
-  top: number; // line top at that end, relative to the editor column
-  ordinals: number[]; // ordinals of the spans ending in this fragment, ascending
-}
 
 export interface SidenoteEntry {
   mark: Mark;
@@ -65,10 +57,6 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout) {
   const heights = signal<SidenoteHeights>(new Map());
 
   const measuredMarks = computed(() => pairMarks(layout.blocks.value, marks.readingOrder.value));
-
-  const spanFragmentBadges = deepComputed(() =>
-    computeSpanFragmentBadges(layout.ends.value, marks.ordinals.value),
-  );
 
   // Unmeasured cards read 0, so a mark keeps its stacking slot until its height is measured.
   const measuredSidenotes = computed((): MeasuredSidenotes => ({
@@ -150,7 +138,6 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout) {
     views,
     topGhost,
     bottomGhost,
-    spanFragmentBadges,
     scrollTop,
     viewportHeight,
     viewportWidthRem,

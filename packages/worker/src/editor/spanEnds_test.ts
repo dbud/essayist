@@ -2,11 +2,8 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { MeasuredFragment } from "#/models/layout.ts";
-import type { MarkOrdinals } from "#/models/marks.ts";
 
-import { computeSpanFragmentBadges, endingIds, ordinalsFor, spanEnds } from "./spanEnds.ts";
-
-const ordinals = (entries: [string, number][]): MarkOrdinals => new Map(entries);
+import { endingIds, spanEnds } from "./spanEnds.ts";
 
 const frag = (
   ids: string[],
@@ -48,19 +45,6 @@ test("endingIds -- adjacent spans in the same block keep both", () => {
   assertEquals(endingIds(fragments), [["1"], ["2"]]);
 });
 
-test("ordinalsFor -- drops ids without an ordinal, ascending", () => {
-  assertEquals(
-    ordinalsFor(
-      ["x", "2", "1"],
-      ordinals([
-        ["1", 1],
-        ["2", 2],
-      ]),
-    ),
-    [1, 2],
-  );
-});
-
 test("spanEnds -- an end per fragment where ids end and the end is measured", () => {
   const fragments = [
     frag(["1"], "p", { left: 10, top: 0 }),
@@ -68,19 +52,4 @@ test("spanEnds -- an end per fragment where ids end and the end is measured", ()
     frag(["3"], "r", null),
   ];
   assertEquals(spanEnds(fragments), [{ key: "1", left: 20, top: 0, ids: ["1", "2"] }]);
-});
-
-test("computeSpanFragmentBadges -- ordinals at each end, dropping ends without marks", () => {
-  const ends = [
-    { key: "a", left: 20, top: 0, ids: ["2", "1"] },
-    { key: "b", left: 30, top: 20, ids: ["x"] },
-  ];
-  const badges = computeSpanFragmentBadges(
-    ends,
-    ordinals([
-      ["1", 1],
-      ["2", 2],
-    ]),
-  );
-  assertEquals(badges, [{ key: "a", left: 20, top: 0, ordinals: [1, 2] }]);
 });

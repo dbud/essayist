@@ -18,7 +18,7 @@ import Editor from "./Editor.tsx";
 import EditorToolbar from "./EditorToolbar.tsx";
 import FileNavigation from "./FileNavigation.tsx";
 import FileStats from "./FileStats.tsx";
-import { SpanFragmentBadges } from "./MarkBadges.tsx";
+import { MarkBadges } from "./MarkBadges.tsx";
 import { MarkHighlights } from "./MarkHighlights.tsx";
 import ReviewButton from "./ReviewButton.tsx";
 import SidenoteControls from "./SidenoteControls.tsx";
@@ -122,7 +122,6 @@ function FileSurface({
   const { fileContents, spans, marks, layout, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
-  const { spanFragmentBadges } = sidenotes;
 
   useKeydown((e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "s") {
@@ -175,7 +174,7 @@ function FileSurface({
               activeIds={marks.activeMarkIds.value}
               innerId={marks.innerMarkId.value}
             />
-            <SpanFragmentBadges badges={spanFragmentBadges.value} />
+            <MarkBadges badges={marks.badges.value} />
             <Caret rect={selection.caretRect} />
           </>
         ) : (

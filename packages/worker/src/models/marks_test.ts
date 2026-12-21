@@ -2,7 +2,9 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { SpanStart } from "./layout.ts";
-import { orderMarks } from "./marks.ts";
+import { computeMarkBadges, type MarkOrdinals, orderMarks, ordinalsFor } from "./marks.ts";
+
+const ordinals = (entries: [string, number][]): MarkOrdinals => new Map(entries);
 
 const block = (key: string, top: number) => ({ key, top, height: 20, before: 0, after: 0 });
 
@@ -41,4 +43,32 @@ test("orderMarks -- block order wins over top", () => {
     orderMarks([block("p1", 0), block("p2", 30)], starts, marks).map(({ id }) => id),
     ["early", "late"],
   );
+});
+
+test("ordinalsFor -- drops ids without an ordinal, ascending", () => {
+  assertEquals(
+    ordinalsFor(
+      ["x", "2", "1"],
+      ordinals([
+        ["1", 1],
+        ["2", 2],
+      ]),
+    ),
+    [1, 2],
+  );
+});
+
+test("computeMarkBadges -- ordinals at each end, dropping ends without marks", () => {
+  const ends = [
+    { key: "a", left: 20, top: 0, ids: ["2", "1"] },
+    { key: "b", left: 30, top: 20, ids: ["x"] },
+  ];
+  const badges = computeMarkBadges(
+    ends,
+    ordinals([
+      ["1", 1],
+      ["2", 2],
+    ]),
+  );
+  assertEquals(badges, [{ key: "a", left: 20, top: 0, ordinals: [1, 2] }]);
 });
