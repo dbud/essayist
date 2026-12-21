@@ -2,6 +2,7 @@ import type { LexicalEditor } from "lexical";
 
 import { SELECT_SPAN_COMMAND } from "#/editor/spanExtension.ts";
 import type { SidenoteView } from "#/models/sidenotes.ts";
+import { endsTextSelection } from "#/utils/selection.ts";
 
 import { MarkComment } from "./MarkComment.tsx";
 
@@ -16,16 +17,21 @@ export default function Sidenote({ view, editor, hidden, color }: SidenoteProps)
   const { entry, top } = view;
   const { mark, ordinal, active } = entry;
   return (
-    <button
-      type="button"
+    <div
       data-mark-id={mark.id}
       class={`sidenote ${active ? "is-active" : ""} ${hidden ? "invisible" : ""}`}
       style={{ "--mark-color": color, top }}
       title="Jump to mark in editor"
-      onClick={() => editor?.dispatchCommand(SELECT_SPAN_COMMAND, mark.id)}
+      onClick={(event) => {
+        if (endsTextSelection(event)) return;
+        editor?.dispatchCommand(SELECT_SPAN_COMMAND, mark.id);
+      }}
     >
       <div class="flex items-start gap-2">
-        <span class="sidenote-ordinal">{ordinal}</span>
+        {/* Its clicks bubble up to the card. */}
+        <button type="button" class="sidenote-ordinal" aria-label={`Jump to mark ${ordinal}`}>
+          {ordinal}
+        </button>
         <div class="min-w-0 flex flex-col gap-1">
           <div class="text-ink">
             <span class="badge">{mark.label}</span>
@@ -40,6 +46,6 @@ export default function Sidenote({ view, editor, hidden, color }: SidenoteProps)
           )}
         </div>
       </div>
-    </button>
+    </div>
   );
 }

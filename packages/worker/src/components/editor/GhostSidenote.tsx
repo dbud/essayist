@@ -6,6 +6,7 @@ import { SELECT_SPAN_COMMAND } from "#/editor/spanExtension.ts";
 import { useMediaQuery } from "#/hooks/useMediaQuery.ts";
 import type { ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
 import type { GhostSidenoteView } from "#/models/sidenotes.ts";
+import { endsTextSelection } from "#/utils/selection.ts";
 
 import { MarkComment } from "./MarkComment.tsx";
 
@@ -29,11 +30,10 @@ export default function GhostSidenote({
   const Icon = ghost === "bottom" ? MoveDown : MoveUp;
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   return (
-    // Full-height slot with a flow origin at the column top so the sticky button is always in the
+    // Full-height slot with a flow origin at the column top so the sticky card is always in the
     // stuck state. The slot never intercepts clicks.
     <div class="ghost-slot">
-      <button
-        type="button"
+      <div
         class={`sidenote is-ghost ${entry.active ? "is-active" : ""}${
           ghost === "bottom" ? " ghost-bottom" : ""
         }`}
@@ -42,7 +42,8 @@ export default function GhostSidenote({
           "--ghost-opacity": String(1 - 0.9 * Math.sqrt(occlusion)),
         }}
         title="Offscreen; jump to mark"
-        onClick={() => {
+        onClick={(event) => {
+          if (endsTextSelection(event)) return;
           editor?.dispatchCommand(SELECT_SPAN_COMMAND, mark.id);
           // The scroll-into-view of the selection fires inside the dispatch; defer ours by a frame
           // so the jump target is the final position.
@@ -58,7 +59,10 @@ export default function GhostSidenote({
       >
         <Icon size={16} class="ghost-arrow" />
         <div class="flex items-start gap-2">
-          <span class="sidenote-ordinal">{ordinal}</span>
+          {/* Its clicks bubble up to the card. */}
+          <button type="button" class="sidenote-ordinal" aria-label={`Jump to mark ${ordinal}`}>
+            {ordinal}
+          </button>
           <div class="min-w-0 flex flex-col gap-1">
             <div class="text-ink">
               <span class="badge">{mark.label}</span>
@@ -68,7 +72,7 @@ export default function GhostSidenote({
             </div>
           </div>
         </div>
-      </button>
+      </div>
     </div>
   );
 }
