@@ -21,7 +21,7 @@ import {
   type NodeKey,
 } from "lexical";
 
-import type { Mark } from "#/models/spans.ts";
+import type { Mark } from "#/models/marks.ts";
 
 import { $createSelection, $restoreSelection, $saveSelection } from "./selection.ts";
 import { type IdSpan, segmentSpans } from "./spanSegments.ts";

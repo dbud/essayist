@@ -2,7 +2,7 @@ import { assertExists } from "@std/assert";
 import { mapNotNullish } from "@std/collections";
 
 import { segmentSpans } from "#/editor/spanSegments.ts";
-import type { Mark } from "#/models/spans.ts";
+import type { Mark } from "#/models/marks.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
 import Section from "./Section.tsx";
@@ -41,14 +41,13 @@ function visualizeWhitespace(text: string): string {
 }
 
 function MarkdownPreview() {
-  const { fileContents, spans } = useEditorModels();
+  const { fileContents, marks } = useEditorModels();
   const file = fileContents.current.value;
   assertExists(file, "ExportPreviewSection guards the file before this renders");
-  const marks = spans.marks.value;
   const md = file.markdown.value.text;
 
-  const found = marks.filter((m) => m.status === "found");
-  const lost = marks.filter((m) => m.status === "lost");
+  const found = marks.all.value.filter((m) => m.status === "found");
+  const lost = marks.all.value.filter((m) => m.status === "lost");
   const segments = buildSegments(md, found);
 
   return (

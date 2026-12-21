@@ -12,7 +12,7 @@ import { configExtension, defineExtension, type NodeKey } from "lexical";
 import type { Spacer } from "#/geometry/sidenoteLayout.ts";
 import type { EditorSelection } from "#/models/editorSelection.ts";
 import type { Layout } from "#/models/layout.ts";
-import type { Mark } from "#/models/spans.ts";
+import type { Mark } from "#/models/marks.ts";
 
 import { ApplyBlockMarginExtension } from "./applyBlockMarginExtension.ts";
 import { CaretExtension } from "./caretExtension.ts";

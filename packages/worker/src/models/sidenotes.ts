@@ -12,8 +12,7 @@ import {
 } from "#/geometry/sidenoteLayout.ts";
 
 import type { Layout } from "./layout.ts";
-import type { Marks } from "./marks.ts";
-import type { Mark, Spans } from "./spans.ts";
+import type { Mark, Marks } from "./marks.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
 // mark id -> rendered sidenote height (px).
@@ -46,7 +45,7 @@ export interface GhostSidenoteView extends SidenoteViewBase {
 // Editor width in rem below which sidenotes are stacked.
 const STACKED_BELOW = 48;
 
-function sidenotes(spans: Spans, marks: Marks, layout: Layout) {
+function sidenotes(marks: Marks, layout: Layout) {
   const scrollTop = signal(0);
   const viewportHeight = signal(0);
   const viewportWidthRem = signal(0); // 0 until measured
@@ -60,7 +59,7 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout) {
 
   // Unmeasured cards read 0, so a mark keeps its stacking slot until its height is measured.
   const measuredSidenotes = computed((): MeasuredSidenotes => ({
-    sidenotes: spans.marks.value.map(({ id }) => ({
+    sidenotes: marks.all.value.map(({ id }) => ({
       id,
       height: heights.value.get(id) ?? 0,
     })),
@@ -80,7 +79,7 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout) {
   const margins = deepComputed((): ReadonlyMap<NodeKey, Spacer> => sidenoteLayout.value.margins);
 
   const entries = deepComputed((): SidenoteEntry[] => {
-    const byId = new Map(spans.marks.value.map((mark) => [mark.id, mark]));
+    const byId = new Map(marks.all.value.map((mark) => [mark.id, mark]));
     return marks.readingOrder.value.flatMap(({ id, top }) => {
       const mark = byId.get(id);
       if (mark === undefined) return [];
@@ -148,7 +147,7 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout) {
 /**
  * Sidenote presentation for the open editor. The Sidenotes column writes the heights, and the
  * scroll container writes the scroll position and the viewport size; everything else derives here,
- * from the spans, the marks and the layout. `entries` only includes measured marks.
+ * from the marks and the layout. `entries` only includes measured marks.
  */
 export const SidenotesModel = createModel(sidenotes);
 

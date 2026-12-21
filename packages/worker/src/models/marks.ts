@@ -1,3 +1,4 @@
+import type { TrackedSpan } from "@essayist/core";
 import { computed, createModel, type ReadonlySignal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
@@ -7,9 +8,13 @@ import type { Categories } from "./categories.ts";
 import { getEditorSelection } from "./editorSelection.ts";
 import type { FileSelection } from "./fileSelection.ts";
 import type { Layout, MeasuredBlock, SpanEnd, SpanStart } from "./layout.ts";
+import type { MarkData } from "./marks.data.ts";
 import type { Reviewed } from "./reviewed.ts";
 import type { SpanAnchors, Spans } from "./spans.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
+
+/** A mark of the review as the editor shows it: on its text, or lost when the text is gone. */
+export type Mark = MarkData & TrackedSpan;
 
 // mark id -> 1-based ordinal in reading order.
 export type MarkOrdinals = ReadonlyMap<string, number>;
@@ -75,17 +80,25 @@ export function createMarkAnchors(
 
 function editorMarks(
   selected: ReadonlySignal<FileSelection | null>,
+  reviewed: ReadonlySignal<Reviewed | null>,
   spans: Spans,
   layout: Layout,
   categories: Categories,
 ) {
+  const all = deepComputed((): readonly Mark[] =>
+    (reviewed.value?.marks ?? []).flatMap((mark) => {
+      const span = spans.byId.value.get(mark.id);
+      return span === undefined ? [] : [{ ...mark, ...span }];
+    }),
+  );
+
   const spanIds = computed((): readonly string[] => {
     const selection = selected.value;
     return selection === null || selection.fileId === null
       ? []
       : getEditorSelection(selection).spanIds.value;
   });
-  const markIds = computed(() => new Set(spans.marks.value.map(({ id }) => id)));
+  const markIds = computed(() => new Set(all.value.map(({ id }) => id)));
 
   // The marks at the caret, and the innermost of them.
   const activeMarkIds = computed(
@@ -94,7 +107,7 @@ function editorMarks(
   const innerMarkId = computed(() => spanIds.value.find((id) => markIds.value.has(id)) ?? null);
 
   const readingOrder = deepComputed(() =>
-    orderMarks(layout.blocks.value, layout.starts.value, spans.marks.value),
+    orderMarks(layout.blocks.value, layout.starts.value, all.value),
   );
   const ordinals = computed(
     (): MarkOrdinals => new Map(readingOrder.value.map(({ id }, i) => [id, i + 1])),
@@ -102,15 +115,15 @@ function editorMarks(
 
   // mark id -> the category color of each mark, for its label and highlight bands.
   const colorById = computed(
-    () => new Map(spans.marks.value.map((m) => [m.id, colorForMark(m, categories)])),
+    () => new Map(all.value.map((m) => [m.id, colorForMark(m, categories)])),
   );
 
   const badges = deepComputed(() => computeMarkBadges(layout.ends.value, ordinals.value));
 
-  return { activeMarkIds, innerMarkId, readingOrder, ordinals, colorById, badges };
+  return { all, activeMarkIds, innerMarkId, readingOrder, ordinals, colorById, badges };
 }
 
-/** The marks of the open editor, picked out of its spans and ordered by the layout. */
+/** The marks of the review in the open editor, on their spans and ordered by the layout. */
 export const MarksModel = createModel(editorMarks);
 
 export type Marks = InstanceType<typeof MarksModel>;

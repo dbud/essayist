@@ -34,18 +34,17 @@ export default function Editor({
   className,
 }: EditorProps) {
   const { viewerFont } = usePreferences();
-  const { writable, spans, layout, sidenotes, fileContents } = useEditorModels();
+  const { writable, spans, marks, layout, sidenotes, fileContents } = useEditorModels();
   const file = fileContents.current.value;
   assertExists(file, "Editor mounts only with a file");
   const markdown = file.markdown;
   const selection = getEditorSelection({ wsId, fileId, versionId });
-  const marks = spans.marks;
   const { margins } = sidenotes;
 
   const extension = useMemo(
     () => ({
       ...createEditorExtension(fileId, {
-        marks,
+        marks: marks.all,
         spans: spans.byId,
         markdown,
         selection,
@@ -61,7 +60,7 @@ export default function Editor({
       versionId,
       layout,
       margins,
-      marks,
+      marks.all,
       spans.byId,
       markdown,
       selection,

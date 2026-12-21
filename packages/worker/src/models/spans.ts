@@ -2,13 +2,9 @@ import { type Anchor, resolveAnchors, type TrackedSpan } from "@essayist/core";
 import { computed, createModel, type ReadonlySignal } from "@preact/signals";
 
 import type { FileContents } from "./fileContents.ts";
-import type { MarkData } from "./marks.data.ts";
 import type { Reviewed } from "./reviewed.ts";
 import { asyncComputed } from "./utils/asyncComputed.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
-
-/** A mark of the review as the editor shows it: on its text, or lost when the text is gone. */
-export type Mark = MarkData & TrackedSpan;
 
 /** Anchors in the reviewed text, by span id. */
 export type SpanAnchors = ReadonlyMap<string, Anchor>;
@@ -16,8 +12,6 @@ export type SpanAnchors = ReadonlyMap<string, Anchor>;
 export interface Spans {
   /** The anchors of all sets, tracked in the live editor text, by span id. */
   byId: ReadonlySignal<ReadonlyMap<string, TrackedSpan>>;
-  /** The marks of the review, on their spans. */
-  marks: ReadonlySignal<readonly Mark[]>;
 }
 
 const unmoved = (anchors: SpanAnchors): ReadonlyMap<string, TrackedSpan> =>
@@ -27,7 +21,7 @@ const unmoved = (anchors: SpanAnchors): ReadonlyMap<string, TrackedSpan> =>
 
 function spans(
   fileContents: FileContents,
-  reviewed: ReadonlySignal<Reviewed | null>,
+  reviewed: ReadonlySignal<Pick<Reviewed, "text"> | null>,
   anchorSets: readonly ReadonlySignal<SpanAnchors>[],
 ): Spans {
   const anchors = computed(
@@ -63,14 +57,7 @@ function spans(
     return live.value === null ? new Map() : unmoved(anchors.value);
   });
 
-  const marks = deepComputed(() =>
-    (reviewed.value?.marks ?? []).flatMap((mark) => {
-      const span = byId.value.get(mark.id);
-      return span === undefined ? [] : [{ ...mark, ...span }];
-    }),
-  );
-
-  return { byId, marks };
+  return { byId };
 }
 
 export const SpansModel = createModel(spans);

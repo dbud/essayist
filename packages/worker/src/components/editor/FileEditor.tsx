@@ -119,7 +119,7 @@ function FileSurface({
   versionId,
   scrollContainerRef,
 }: VersionKey & { scrollContainerRef: ScrollContainerRef }) {
-  const { fileContents, spans, marks, layout, sidenotes, writable } = useEditorModels();
+  const { fileContents, marks, layout, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
 
@@ -143,7 +143,7 @@ function FileSurface({
     );
   }
 
-  const withSidePane = spans.marks.value.length > 0;
+  const withSidePane = marks.all.value.length > 0;
   const layoutMode = sidenotes.layoutMode.value;
 
   return (

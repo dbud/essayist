@@ -33,8 +33,8 @@ export default function createModels(data: EditorData) {
     createLineAnchors(reviewed),
   ]);
   const layout = new LayoutModel();
-  const marks = new MarksModel(selected, spans, layout, categories);
-  const sidenotes = new SidenotesModel(spans, marks, layout);
+  const marks = new MarksModel(selected, reviewed, spans, layout, categories);
+  const sidenotes = new SidenotesModel(marks, layout);
   return {
     workspaces,
     fileTrees,
