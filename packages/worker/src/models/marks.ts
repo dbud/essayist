@@ -78,12 +78,6 @@ export function ordinalsFor(ids: readonly string[], ordinals: MarkOrdinals): num
     .toSorted((a, b) => a - b);
 }
 
-export function createMarkAnchors(
-  reviewed: ReadonlySignal<Reviewed | null>,
-): ReadonlySignal<SpanAnchors> {
-  return computed(() => new Map((reviewed.value?.marks ?? []).map((mark) => [mark.id, mark])));
-}
-
 function editorMarks(
   selected: ReadonlySignal<FileSelection | null>,
   reviewed: ReadonlySignal<Reviewed | null>,
@@ -91,9 +85,14 @@ function editorMarks(
   layout: Layout,
   categories: Categories,
 ) {
+  const anchors = computed(
+    (): SpanAnchors => new Map((reviewed.value?.marks ?? []).map((mark) => [mark.id, mark])),
+  );
+  const markSpans = spans.track(anchors);
+
   const all = deepComputed((): readonly Mark[] =>
     (reviewed.value?.marks ?? []).flatMap((mark) => {
-      const span = spans.byId.value.get(mark.id);
+      const span = markSpans.value.get(mark.id);
       return span === undefined ? [] : [{ ...mark, ...span }];
     }),
   );

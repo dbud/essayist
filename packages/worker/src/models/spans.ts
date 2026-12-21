@@ -1,5 +1,5 @@
 import { type Anchor, resolveAnchors, type TrackedSpan } from "@essayist/core";
-import { computed, createModel, type ReadonlySignal } from "@preact/signals";
+import { computed, createModel, type ReadonlySignal, signal } from "@preact/signals";
 
 import type { FileContents } from "./fileContents.ts";
 import type { Reviewed } from "./reviewed.ts";
@@ -9,12 +9,17 @@ import { deepComputed } from "./utils/deepComputed.ts";
 /** Anchors in the reviewed text, by span id. */
 export type SpanAnchors = ReadonlyMap<string, Anchor>;
 
+/** Spans in the live editor text, by span id. */
+export type TrackedSpans = ReadonlyMap<string, TrackedSpan>;
+
 export interface Spans {
-  /** The anchors of all sets, tracked in the live editor text, by span id. */
-  byId: ReadonlySignal<ReadonlyMap<string, TrackedSpan>>;
+  /** The spans of all tracked anchors. */
+  byId: ReadonlySignal<TrackedSpans>;
+  /** Adds `anchors` to the tracked ones and returns their spans. */
+  track: (anchors: ReadonlySignal<SpanAnchors>) => ReadonlySignal<TrackedSpans>;
 }
 
-const unmoved = (anchors: SpanAnchors): ReadonlyMap<string, TrackedSpan> =>
+const unmoved = (anchors: SpanAnchors): TrackedSpans =>
   new Map(
     Array.from(anchors, ([id, { offset, length }]) => [id, { offset, length, status: "found" }]),
   );
@@ -22,10 +27,10 @@ const unmoved = (anchors: SpanAnchors): ReadonlyMap<string, TrackedSpan> =>
 function spans(
   fileContents: FileContents,
   reviewed: ReadonlySignal<Pick<Reviewed, "text"> | null>,
-  anchorSets: readonly ReadonlySignal<SpanAnchors>[],
 ): Spans {
+  const anchorSets = signal<readonly ReadonlySignal<SpanAnchors>[]>([]);
   const anchors = computed(
-    (): SpanAnchors => new Map(anchorSets.flatMap((anchorSet) => [...anchorSet.value])),
+    (): SpanAnchors => new Map(anchorSets.value.flatMap((anchorSet) => [...anchorSet.value])),
   );
 
   const live = computed(() => {
@@ -52,12 +57,17 @@ function spans(
 
   // While the texts differ, the last resolution stays until the debounced pass replaces it;
   // otherwise the anchors keep their offsets.
-  const byId = deepComputed((): ReadonlyMap<string, TrackedSpan> => {
+  const byId = deepComputed((): TrackedSpans => {
     if (drift.value !== null && reanchored.value !== null) return reanchored.value;
     return live.value === null ? new Map() : unmoved(anchors.value);
   });
 
-  return { byId };
+  function track(anchorSet: ReadonlySignal<SpanAnchors>): ReadonlySignal<TrackedSpans> {
+    anchorSets.value = [...anchorSets.value, anchorSet];
+    return deepComputed(() => new Map([...byId.value].filter(([id]) => anchorSet.value.has(id))));
+  }
+
+  return { byId, track };
 }
 
 export const SpansModel = createModel(spans);
