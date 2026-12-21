@@ -25,9 +25,9 @@ import {
 import { createRafScheduler, registerRootObserver, watchPointerDrags } from "./observers.ts";
 import type { SelectionExtensionConfig } from "./toolbarStateExtension.ts";
 
-// Publishes the caret rect into `selection.caretRect` (editor-column coords, matching
-// SpanFragmentBadges). Hides on blur or non-range selection; on a text selection it stays at the
-// focus so the caret doesn't vanish.
+// Publishes the caret rect into `selection.caretRect` (editor-column coords, matching MarkBadges).
+// Hides on blur or non-range selection; on a text selection it stays at the focus so the caret
+// doesn't vanish.
 //
 // At a soft wrap, "end of the previous line" and "start of the next" share a single offset and the
 // collapsed range is always the end of the previous line. The side of the native caret is hidden
@@ -85,7 +85,7 @@ export const CaretExtension = defineExtension({
           // of the next. Pick the side from the last move.
           if (textOffset === lastOffset && pending !== null) {
             // A same-offset arrow at the boundary flips the side: right/down toward the start of
-            // the next line, left/up toward the end of the toward the end of the previous line.
+            // the next line, left/up toward the end of the previous line.
             affinity = pending === "right" || pending === "down" ? "start" : "end";
           } else if (textOffset !== lastOffset && pending !== "down" && pending !== "up") {
             // Horizontal move sets the side by direction; a vertical move keeps the side (you stay

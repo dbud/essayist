@@ -17,8 +17,8 @@ export const SpansAtCursorExtension = defineExtension({
   config: { selection: defaultEditorSelection },
   afterRegistration: (editor: LexicalEditor, { selection }: SelectionExtensionConfig) => {
     // Publish the span ids at the caret into `selection.spanIds`. The active highlighting is
-    // rendered by the MarkHighlights overlay, which reads it through the sidenotes model; the
-    // <mark> element stays transparent.
+    // rendered by the MarkHighlights overlay, which reads it through the marks model; the <mark>
+    // element stays transparent.
     const read = (editorState: EditorState) => {
       editorState.read(() => {
         selection.spanIds.value = $spanIdsAtSelectionAnchor();
