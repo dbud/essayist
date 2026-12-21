@@ -53,17 +53,21 @@ export interface SpanEnd {
 }
 
 /**
- * Highlight rects for span fragments: every line box of a fragment gets a rect per id it carries,
- * stacked by segment order, in column coordinates. Color resolution happens elsewhere, by span id.
+ * Highlight rects for the spans of `ids`: every line box of a fragment gets a rect per id of `ids`
+ * it carries, stacked by segment order, in column coordinates. Color resolution happens elsewhere,
+ * by span id.
  */
 export function computeSpanFragmentRects(
   fragments: ReadonlyArray<MeasuredFragment>,
+  ids: ReadonlySet<string>,
 ): SpanFragmentRect[] {
-  return fragments.flatMap(({ ids, lines }) =>
-    lines.flatMap(({ left, top, width, height }) =>
-      ids.map((id, order) => ({ id, left, top, width, height, order, bandCount: ids.length })),
-    ),
-  );
+  return fragments.flatMap((fragment) => {
+    const picked = fragment.ids.filter((id) => ids.has(id));
+    const bandCount = picked.length;
+    return fragment.lines.flatMap(({ left, top, width, height }) =>
+      picked.map((id, order) => ({ id, left, top, width, height, order, bandCount })),
+    );
+  });
 }
 
 /**
@@ -104,9 +108,8 @@ export const LayoutModel = createModel(() => {
   // The blocks by ascending top.
   const blocks = signal<readonly MeasuredBlock[]>([]);
   const starts = signal<ReadonlyMap<string, SpanStart>>(new Map());
-  const rects = deepComputed(() => computeSpanFragmentRects(fragments.value));
   const ends = deepComputed(() => spanEnds(fragments.value));
-  return { fragments, blocks, starts, rects, ends };
+  return { fragments, blocks, starts, ends };
 });
 
 export type Layout = InstanceType<typeof LayoutModel>;

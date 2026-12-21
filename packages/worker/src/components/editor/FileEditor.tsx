@@ -119,7 +119,7 @@ function FileSurface({
   versionId,
   scrollContainerRef,
 }: VersionKey & { scrollContainerRef: ScrollContainerRef }) {
-  const { fileContents, marks, layout, sidenotes, writable } = useEditorModels();
+  const { fileContents, marks, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
 
@@ -169,7 +169,7 @@ function FileSurface({
               className="content-main pt-28 pb-32"
             />
             <MarkHighlights
-              rects={layout.rects.value}
+              rects={marks.rects.value}
               colorById={marks.colorById.value}
               activeIds={marks.activeMarkIds.value}
               innerId={marks.innerMarkId.value}

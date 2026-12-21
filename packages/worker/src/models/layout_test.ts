@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import { endingIds, type MeasuredFragment, spanEnds } from "./layout.ts";
+import { computeSpanFragmentRects, endingIds, type MeasuredFragment, spanEnds } from "./layout.ts";
 
 const frag = (
   ids: string[],
@@ -50,4 +50,13 @@ test("spanEnds -- an end per fragment where ids end and the end is measured", ()
     frag(["3"], "r", null),
   ];
   assertEquals(spanEnds(fragments), [{ key: "1", left: 20, top: 0, ids: ["1", "2"] }]);
+});
+
+test("computeSpanFragmentRects -- bands only for the given ids", () => {
+  const line = { left: 0, top: 0, width: 10, height: 20 };
+  const fragments = [{ ...frag(["L1", "1", "2"], "p"), lines: [line] }];
+  assertEquals(computeSpanFragmentRects(fragments, new Set(["1", "2"])), [
+    { id: "1", ...line, order: 0, bandCount: 2 },
+    { id: "2", ...line, order: 1, bandCount: 2 },
+  ]);
 });

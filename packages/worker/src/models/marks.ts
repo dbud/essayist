@@ -7,7 +7,13 @@ import { colorForMark } from "#/editor/markColors.ts";
 import type { Categories } from "./categories.ts";
 import { getEditorSelection } from "./editorSelection.ts";
 import type { FileSelection } from "./fileSelection.ts";
-import type { Layout, MeasuredBlock, SpanEnd, SpanStart } from "./layout.ts";
+import {
+  computeSpanFragmentRects,
+  type Layout,
+  type MeasuredBlock,
+  type SpanEnd,
+  type SpanStart,
+} from "./layout.ts";
 import type { MarkData } from "./marks.data.ts";
 import type { Reviewed } from "./reviewed.ts";
 import type { SpanAnchors, Spans } from "./spans.ts";
@@ -118,9 +124,10 @@ function editorMarks(
     () => new Map(all.value.map((m) => [m.id, colorForMark(m, categories)])),
   );
 
+  const rects = deepComputed(() => computeSpanFragmentRects(layout.fragments.value, markIds.value));
   const badges = deepComputed(() => computeMarkBadges(layout.ends.value, ordinals.value));
 
-  return { all, activeMarkIds, innerMarkId, readingOrder, ordinals, colorById, badges };
+  return { all, activeMarkIds, innerMarkId, readingOrder, ordinals, colorById, rects, badges };
 }
 
 /** The marks of the review in the open editor, on their spans and ordered by the layout. */
