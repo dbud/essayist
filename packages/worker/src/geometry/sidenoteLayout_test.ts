@@ -1,7 +1,9 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import { SidenoteLayout, type Measured } from "./sidenoteLayout.ts";
+import type { SpanStart } from "#/models/layout.ts";
+
+import { pairMarks, SidenoteLayout, type Measured } from "./sidenoteLayout.ts";
 
 const measured = (
   blocks: [string, number, number, number, number?][],
@@ -9,25 +11,21 @@ const measured = (
   sidenotes: [string, number][],
   blocksByMarkId: Record<string, string>,
 ): Measured => {
-  const marksByBlock = new Map<string, { id: string; top: number; offset: number }[]>();
-  for (const [id, top, offset] of marks) {
-    const blockKey = blocksByMarkId[id];
-    if (blockKey === undefined) continue;
-    marksByBlock.getOrInsert(blockKey, []).push({ id, top, offset });
-  }
+  const starts = new Map(
+    marks.flatMap(([id, top]): [string, SpanStart][] => {
+      const blockKey = blocksByMarkId[id];
+      return blockKey === undefined ? [] : [[id, { top, blockKey }]];
+    }),
+  );
+  const measuredBlocks = blocks
+    .map(([key, top, height, before, after = 0]) => ({ key, top, height, before, after }))
+    .toSorted((a, b) => a.top - b.top);
   return {
-    blocks: blocks
-      .map(([key, top, height, before, after = 0]) => ({
-        key,
-        top,
-        height,
-        before,
-        after,
-        marks: (marksByBlock.get(key) ?? []).toSorted(
-          (a, b) => a.top - b.top || a.offset - b.offset || (a.id < b.id ? -1 : 1),
-        ),
-      }))
-      .toSorted((a, b) => a.top - b.top),
+    ...pairMarks(
+      measuredBlocks,
+      starts,
+      marks.map(([id, , offset]) => ({ id, offset })),
+    ),
     sidenotes: sidenotes.map(([id, height]) => ({ id, height })),
   };
 };
@@ -384,4 +382,32 @@ test("stack -- a side layout spacer is removed and marks without notes leave no 
   );
   assertEquals(out.margins, new Map([["p1", { before: 0, after: 38 }]]));
   assertEquals(out.sidenoteTops, new Map([["m1", 38]]));
+});
+
+test("pairMarks -- orders marks within their start blocks, dropping marks without a start", () => {
+  const block = (key: string, top: number) => ({ key, top, height: 20, before: 0, after: 0 });
+  const starts = new Map<string, SpanStart>([
+    ["b", { top: 10, blockKey: "p1" }],
+    ["a", { top: 10, blockKey: "p1" }],
+    ["c", { top: 5, blockKey: "p1" }],
+    ["d", { top: 40, blockKey: "p2" }],
+  ]);
+  const marks = [
+    { id: "a", offset: 7 },
+    { id: "b", offset: 3 },
+    { id: "c", offset: 9 },
+    { id: "d", offset: 0 },
+    { id: "unmeasured", offset: 1 },
+  ];
+  assertEquals(pairMarks([block("p1", 0), block("p2", 30)], starts, marks).blocks, [
+    {
+      ...block("p1", 0),
+      marks: [
+        { id: "c", top: 5 },
+        { id: "b", top: 10 },
+        { id: "a", top: 10 },
+      ],
+    },
+    { ...block("p2", 30), marks: [{ id: "d", top: 40 }] },
+  ]);
 });

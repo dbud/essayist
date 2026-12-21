@@ -1,9 +1,8 @@
+import type { Span } from "@essayist/core";
 import { $isMarkNode } from "@lexical/mark";
 import { $getNodeByKey, $getRoot, type LexicalEditor, type NodeKey } from "lexical";
 
-import type { MeasuredBlock } from "#/geometry/sidenoteLayout.ts";
-import type { MeasuredFragment } from "#/models/layout.ts";
-import type { Mark } from "#/models/spans.ts";
+import type { MeasuredBlock, MeasuredFragment, SpanStart } from "#/models/layout.ts";
 
 import { $badgeBlockOf, $marginBlockOf } from "./blocks.ts";
 import { contentEndRect, hasRect, textPointTop, type MeasureContext } from "./domMeasure.ts";
@@ -35,25 +34,27 @@ function byDocumentPosition(a: SpanFragment, b: SpanFragment): number {
   return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
 
+/** Points of the zero-length spans. */
 export function collectPoints(
   editor: LexicalEditor,
   ctx: MeasureContext,
-  zeroMarks: ReadonlyArray<Mark>,
+  spans: ReadonlyMap<string, Span>,
 ): SpanPoint[] {
-  if (zeroMarks.length === 0) return [];
+  const zeroSpans = [...spans].filter(([, span]) => span.length === 0);
+  if (zeroSpans.length === 0) return [];
   const state = editor.getEditorState();
   const content = editorStateToMarkdown(state).text;
-  let spans: TextNodeSpan[] = [];
-  // An empty file places its zero-length marks at the first block.
+  let nodeSpans: TextNodeSpan[] = [];
+  // An empty file places its zero-length spans at the first block.
   let fallbackKey = "";
   state.read(() => {
-    spans = $collectTextNodeSpans(content);
-    if (spans.length === 0)
+    nodeSpans = $collectTextNodeSpans(content);
+    if (nodeSpans.length === 0)
       fallbackKey = $getRoot().getFirstChild()?.getKey() ?? $getRoot().getKey();
   });
   const points: SpanPoint[] = [];
-  for (const { id, offset } of zeroMarks) {
-    const pos = findPosition(spans, offset);
+  for (const [id, { offset }] of zeroSpans) {
+    const pos = findPosition(nodeSpans, offset);
     const key = pos?.key ?? fallbackKey;
     const el = editor.getElementByKey(key);
     if (el === null) continue;
@@ -112,21 +113,16 @@ export function measureFragments(
 }
 
 /**
- * The measured blocks (spacer heights included), each carrying the marks paired to it: per mark,
- * the block of its top-most line; the mark rows supply the offset. Blocks order by ascending top,
- * each block's marks by top with the document offset, then id. Block records dedup per key; a mark
- * with no resolvable block stays block-free.
+ * The margin blocks that the fragments and points touch, by ascending top, with their spacers; and
+ * for each span id, its top-most line and the block of that line.
  */
 export function collectBlocks(
   editor: LexicalEditor,
   fragments: ReadonlyArray<SpanFragment>,
   points: ReadonlyArray<SpanPoint>,
-  marks: ReadonlyArray<Mark>,
-): MeasuredBlock[] {
-  const blocksByKey = new Map<NodeKey, Omit<MeasuredBlock, "marks">>();
-  // mark id -> top-most block, with its line top and the mark's offset.
-  const pairs = new Map<string, { top: number; offset: number; blockKey: NodeKey }>();
-  const offsets = new Map(marks.map(({ id, offset }) => [id, offset]));
+): { blocks: MeasuredBlock[]; starts: Map<string, SpanStart> } {
+  const blocksByKey = new Map<NodeKey, MeasuredBlock>();
+  const starts = new Map<string, SpanStart>();
   editor.getEditorState().read(() => {
     const place = (ids: readonly string[], key: NodeKey, top: number) => {
       const blockKey = $marginBlockOf(key);
@@ -145,25 +141,12 @@ export function collectBlocks(
         });
       }
       for (const id of ids) {
-        const prev = pairs.get(id);
-        if (prev === undefined || top < prev.top) {
-          pairs.set(id, { top, offset: offsets.get(id) ?? 0, blockKey });
-        }
+        const prev = starts.get(id);
+        if (prev === undefined || top < prev.top) starts.set(id, { top, blockKey });
       }
     };
     for (const { ids, key, top } of fragments) place(ids, key, top);
     for (const { id, key, top } of points) place([id], key, top);
   });
-  const marksByBlock = new Map<NodeKey, { id: string; top: number; offset: number }[]>();
-  for (const [id, { top, offset, blockKey }] of pairs) {
-    marksByBlock.getOrInsert(blockKey, []).push({ id, top, offset });
-  }
-  return [...blocksByKey.values()]
-    .toSorted((a, b) => a.top - b.top)
-    .map((block) => ({
-      ...block,
-      marks: (marksByBlock.get(block.key) ?? [])
-        .toSorted((a, b) => a.top - b.top || a.offset - b.offset || (a.id < b.id ? -1 : 1))
-        .map(({ id, top }) => ({ id, top })),
-    }));
+  return { blocks: [...blocksByKey.values()].toSorted((a, b) => a.top - b.top), starts };
 }

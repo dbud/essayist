@@ -1,11 +1,10 @@
+import type { Span } from "@essayist/core";
 import { defineExtension } from "@lexical/extension";
 import { MarkNode } from "@lexical/mark";
 import { batch, type ReadonlySignal, type Signal } from "@preact/signals";
 import { type LexicalEditor, mergeRegister } from "lexical";
 
-import type { MeasuredMarks } from "#/geometry/sidenoteLayout.ts";
-import type { MeasuredFragment } from "#/models/layout.ts";
-import type { Mark } from "#/models/spans.ts";
+import type { Layout } from "#/models/layout.ts";
 
 import { getMeasureContext } from "./domMeasure.ts";
 import {
@@ -24,24 +23,19 @@ import { setIfChanged } from "./setIfChanged.ts";
 import { trackNodeKeys } from "./trackNodeKeys.ts";
 
 interface SidenoteConfig {
-  measuredMarks: Signal<MeasuredMarks>;
-  measuredFragments: Signal<readonly MeasuredFragment[]>;
-  marks: ReadonlySignal<readonly Mark[]>;
+  layout: Pick<Layout, "fragments" | "blocks" | "starts">;
+  spans: ReadonlySignal<ReadonlyMap<string, Span>>;
   fonts: ReadonlyArray<Signal<string>>;
 }
 
-const EMPTY_MEASURED_MARKS: MeasuredMarks = { blocks: [] };
-
 export const SidenoteExtension = defineExtension({
   name: "sidenote",
-  afterRegistration: (
-    editor: LexicalEditor,
-    { measuredMarks, measuredFragments, marks, fonts }: SidenoteConfig,
-  ) => {
+  afterRegistration: (editor: LexicalEditor, { layout, spans, fonts }: SidenoteConfig) => {
     const retract = () =>
       batch(() => {
-        setIfChanged(measuredMarks, EMPTY_MEASURED_MARKS);
-        setIfChanged(measuredFragments, []);
+        setIfChanged(layout.fragments, []);
+        setIfChanged(layout.blocks, []);
+        setIfChanged(layout.starts, new Map());
       });
 
     const measure = () => {
@@ -52,17 +46,14 @@ export const SidenoteExtension = defineExtension({
         return;
       }
 
-      const points = collectPoints(
-        editor,
-        ctx,
-        marks.value.filter((m) => m.length === 0),
-      );
+      const points = collectPoints(editor, ctx, spans.value);
       const fragments = collectFragments(editor, nodeKeys);
-      const blocks = collectBlocks(editor, fragments, points, marks.value);
+      const { blocks, starts } = collectBlocks(editor, fragments, points);
       const measured = measureFragments(fragments, ctx);
       batch(() => {
-        setIfChanged(measuredMarks, { blocks });
-        setIfChanged(measuredFragments, measured);
+        setIfChanged(layout.fragments, measured);
+        setIfChanged(layout.blocks, blocks);
+        setIfChanged(layout.starts, starts);
       });
     };
 
@@ -75,7 +66,7 @@ export const SidenoteExtension = defineExtension({
       disposeTrackNodeKeys,
       editor.registerUpdateListener(schedule),
       registerFontLoadObserver(schedule),
-      registerSignalsObserver([marks, ...fonts], schedule),
+      registerSignalsObserver([spans, ...fonts], schedule),
       disposeRafScheduler,
       retract,
     );

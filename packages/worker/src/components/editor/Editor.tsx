@@ -40,17 +40,16 @@ export default function Editor({
   const markdown = file.markdown;
   const selection = getEditorSelection({ wsId, fileId, versionId });
   const marks = spans.marks;
-  const { measuredMarks, margins } = sidenotes;
-  const measuredFragments = layout.fragments;
+  const { margins } = sidenotes;
 
   const extension = useMemo(
     () => ({
       ...createEditorExtension(fileId, {
         marks,
+        spans: spans.byId,
         markdown,
         selection,
-        measuredMarks,
-        measuredFragments,
+        layout,
         margins,
         fonts: [viewerFont],
         writable: writable.value,
@@ -60,10 +59,10 @@ export default function Editor({
     [
       fileId,
       versionId,
-      measuredMarks,
-      measuredFragments,
+      layout,
       margins,
       marks,
+      spans.byId,
       markdown,
       selection,
       viewerFont,

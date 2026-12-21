@@ -1,11 +1,11 @@
+import type { NodeKey } from "lexical";
+
+import type { MeasuredBlock, SpanStart } from "#/models/layout.ts";
+
 const SIDENOTE_GAP = 8;
 
-export interface MeasuredBlock {
-  readonly key: string;
-  readonly top: number;
-  readonly height: number; // text height, excluding spacers
-  readonly before: number;
-  readonly after: number;
+/** A measured block with the marks whose top-most line is in it. */
+export interface MarkedBlock extends MeasuredBlock {
   readonly marks: readonly MeasuredMark[]; // ordered
 }
 
@@ -20,7 +20,7 @@ export interface MeasuredMark {
 }
 
 export interface MeasuredMarks {
-  readonly blocks: readonly MeasuredBlock[]; // ordered
+  readonly blocks: readonly MarkedBlock[]; // ordered
 }
 
 export interface MeasuredSidenote {
@@ -51,6 +51,31 @@ interface Block {
   before: number; // spacer height: measured on input, computed by reflow
   after: number; // spacer height: measured on input, computed by reflow
   readonly marks: readonly Mark[];
+}
+
+/**
+ * The blocks with their marks: each mark under the block of its start, ordered by top, then offset,
+ * then id. Marks without a start are left out.
+ */
+export function pairMarks(
+  blocks: readonly MeasuredBlock[],
+  starts: ReadonlyMap<string, SpanStart>,
+  marks: ReadonlyArray<{ readonly id: string; readonly offset: number }>,
+): MeasuredMarks {
+  const marksByBlock = new Map<NodeKey, { id: string; top: number; offset: number }[]>();
+  for (const { id, offset } of marks) {
+    const start = starts.get(id);
+    if (start === undefined) continue;
+    marksByBlock.getOrInsert(start.blockKey, []).push({ id, top: start.top, offset });
+  }
+  return {
+    blocks: blocks.map((block) => ({
+      ...block,
+      marks: (marksByBlock.get(block.key) ?? [])
+        .toSorted((a, b) => a.top - b.top || a.offset - b.offset || (a.id < b.id ? -1 : 1))
+        .map(({ id, top }) => ({ id, top })),
+    })),
+  };
 }
 
 // parfit-ignore

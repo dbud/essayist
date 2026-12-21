@@ -32,6 +32,21 @@ export interface SpanFragmentRect extends Rect {
   readonly bandCount: number; // bands on this line
 }
 
+/** A block that spans touch, with its spacers. */
+export interface MeasuredBlock {
+  readonly key: NodeKey;
+  readonly top: number;
+  readonly height: number; // text height, excluding spacers
+  readonly before: number; // spacer above the text
+  readonly after: number; // spacer below the text
+}
+
+/** The top-most line of a span, and the block of that line. */
+export interface SpanStart {
+  readonly top: number;
+  readonly blockKey: NodeKey;
+}
+
 /** A fragment end with the ids of the spans that end there. */
 export interface SpanEnd {
   readonly key: NodeKey;
@@ -41,14 +56,17 @@ export interface SpanEnd {
 }
 
 /**
- * Layout of the spans in the open editor. The measure pass writes the fragments and retracts them
- * when it unmounts; everything else derives here.
+ * Layout of the spans in the open editor. The measure pass writes the fragments, blocks and starts,
+ * and retracts them when it unmounts; everything else derives here.
  */
 export const LayoutModel = createModel(() => {
   const fragments = signal<readonly MeasuredFragment[]>([]);
+  // The blocks by ascending top.
+  const blocks = signal<readonly MeasuredBlock[]>([]);
+  const starts = signal<ReadonlyMap<string, SpanStart>>(new Map());
   const rects = deepComputed(() => computeSpanFragmentRects(fragments.value));
   const ends = deepComputed(() => spanEnds(fragments.value));
-  return { fragments, rects, ends };
+  return { fragments, blocks, starts, rects, ends };
 });
 
 export type Layout = InstanceType<typeof LayoutModel>;

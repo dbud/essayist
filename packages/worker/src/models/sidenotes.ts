@@ -7,8 +7,8 @@ import {
   SidenoteLayout,
   type SidenoteLayoutMode,
   type Measured,
-  type MeasuredMarks,
   type MeasuredSidenotes,
+  pairMarks,
   type Spacer,
 } from "#/geometry/sidenoteLayout.ts";
 
@@ -65,8 +65,11 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
     const width = viewportWidthRem.value;
     return width > 0 && width < STACKED_BELOW ? "stacked" : "aside";
   });
-  const measuredMarks = signal<MeasuredMarks>({ blocks: [] });
   const heights = signal<SidenoteHeights>(new Map());
+
+  const measuredMarks = computed(() =>
+    pairMarks(layout.blocks.value, layout.starts.value, spans.marks.value),
+  );
 
   // The measured marks in reading order, with their line tops.
   const markTops = computed(() => measuredMarks.value.blocks.flatMap((block) => block.marks));
@@ -163,7 +166,6 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
   const bottomGhost = computed(() => edgeGhost("bottom"));
 
   return {
-    measuredMarks,
     heights,
     markOrdinals,
     colorById,
@@ -181,9 +183,9 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
 }
 
 /**
- * Sidenote presentation for the open editor. The editor extension writes the measured mark data;
- * the Sidenotes column writes the heights. The editor extension retracts its data when it unmounts.
- * Everything else derives here. `entries` only includes measured marks.
+ * Sidenote presentation for the open editor. The Sidenotes column writes the heights, and the
+ * scroll container writes the scroll position and the viewport size; everything else derives here,
+ * from the spans, the marks and the layout. `entries` only includes measured marks.
  */
 export const SidenotesModel = createModel(sidenotes);
 

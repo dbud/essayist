@@ -1,4 +1,4 @@
-import type { IndexedText } from "@essayist/core";
+import type { IndexedText, Span } from "@essayist/core";
 import { CodeExtension } from "@lexical/code";
 import { AutoFocusExtension, HorizontalRuleExtension } from "@lexical/extension";
 import { HistoryExtension } from "@lexical/history";
@@ -9,9 +9,9 @@ import { RichTextExtension } from "@lexical/rich-text";
 import type { ReadonlySignal, Signal } from "@preact/signals";
 import { configExtension, defineExtension, type NodeKey } from "lexical";
 
-import type { MeasuredMarks, Spacer } from "#/geometry/sidenoteLayout.ts";
+import type { Spacer } from "#/geometry/sidenoteLayout.ts";
 import type { EditorSelection } from "#/models/editorSelection.ts";
-import type { MeasuredFragment } from "#/models/layout.ts";
+import type { Layout } from "#/models/layout.ts";
 import type { Mark } from "#/models/spans.ts";
 
 import { ApplyBlockMarginExtension } from "./applyBlockMarginExtension.ts";
@@ -25,27 +25,18 @@ import { ToolbarStateExtension } from "./toolbarStateExtension.ts";
 
 interface EditorDeps {
   marks: ReadonlySignal<readonly Mark[]>;
+  spans: ReadonlySignal<ReadonlyMap<string, Span>>;
   markdown: ReadonlySignal<IndexedText>;
   selection: EditorSelection;
-  measuredMarks: Signal<MeasuredMarks>;
+  layout: Layout;
   margins: ReadonlySignal<ReadonlyMap<NodeKey, Spacer>>;
-  measuredFragments: Signal<readonly MeasuredFragment[]>;
   fonts: ReadonlyArray<Signal<string>>;
   writable: boolean;
 }
 
 export function createEditorExtension(
   fileId: string,
-  {
-    marks,
-    markdown,
-    selection,
-    measuredMarks,
-    margins,
-    measuredFragments,
-    fonts,
-    writable,
-  }: EditorDeps,
+  { marks, spans, markdown, selection, layout, margins, fonts, writable }: EditorDeps,
 ) {
   return defineExtension({
     name: "[root]",
@@ -72,12 +63,7 @@ export function createEditorExtension(
         marks,
         markdown,
       }),
-      configExtension(SidenoteExtension, {
-        measuredMarks,
-        measuredFragments,
-        marks,
-        fonts,
-      }),
+      configExtension(SidenoteExtension, { layout, spans, fonts }),
       configExtension(ApplyBlockMarginExtension, { margins }),
       configExtension(ToolbarStateExtension, { selection }),
       configExtension(SpansAtCursorExtension, { selection }),
