@@ -122,7 +122,7 @@ function FileSurface({
   const { fileContents, spans, marks, layout, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
-  const { spanFragmentBadges, colorById } = sidenotes;
+  const { spanFragmentBadges } = sidenotes;
 
   useKeydown((e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "s") {
@@ -171,7 +171,7 @@ function FileSurface({
             />
             <MarkHighlights
               rects={layout.rects.value}
-              colorById={colorById.value}
+              colorById={marks.colorById.value}
               activeIds={marks.activeMarkIds.value}
               innerId={marks.innerMarkId.value}
             />

@@ -1,7 +1,7 @@
 import { computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
-import { FALLBACK_COLOR, colorForMark } from "#/editor/markColors.ts";
+import { FALLBACK_COLOR } from "#/editor/markColors.ts";
 import { computeSpanFragmentBadges } from "#/editor/spanFragmentBadges.ts";
 import {
   SidenoteLayout,
@@ -12,7 +12,6 @@ import {
   type Spacer,
 } from "#/geometry/sidenoteLayout.ts";
 
-import type { Categories } from "./categories.ts";
 import type { Layout } from "./layout.ts";
 import type { Marks } from "./marks.ts";
 import type { Mark, Spans } from "./spans.ts";
@@ -55,7 +54,7 @@ export interface GhostSidenoteView extends SidenoteViewBase {
 // Editor width in rem below which sidenotes are stacked.
 const STACKED_BELOW = 48;
 
-function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categories) {
+function sidenotes(spans: Spans, marks: Marks, layout: Layout) {
   const scrollTop = signal(0);
   const viewportHeight = signal(0);
   const viewportWidthRem = signal(0); // 0 until measured
@@ -69,11 +68,6 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
 
   const spanFragmentBadges = deepComputed(() =>
     computeSpanFragmentBadges(layout.ends.value, marks.ordinals.value),
-  );
-
-  // mark id -> the category color of each mark, for its label and highlight bands.
-  const colorById = computed(
-    () => new Map(spans.marks.value.map((m) => [m.id, colorForMark(m, categories)])),
   );
 
   // Unmeasured cards read 0, so a mark keeps its stacking slot until its height is measured.
@@ -108,7 +102,7 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
           markTop: top,
           ordinal: marks.ordinals.value.get(id) ?? 0,
           active: marks.activeMarkIds.value.has(id),
-          color: colorById.value.get(id) ?? FALLBACK_COLOR,
+          color: marks.colorById.value.get(id) ?? FALLBACK_COLOR,
         },
       ];
     });
@@ -151,7 +145,6 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
 
   return {
     heights,
-    colorById,
     entries,
     margins,
     views,

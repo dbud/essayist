@@ -1,5 +1,8 @@
 import { computed, createModel, type ReadonlySignal } from "@preact/signals";
 
+import { colorForMark } from "#/editor/markColors.ts";
+
+import type { Categories } from "./categories.ts";
 import { getEditorSelection } from "./editorSelection.ts";
 import type { FileSelection } from "./fileSelection.ts";
 import type { Layout, MeasuredBlock, SpanStart } from "./layout.ts";
@@ -36,7 +39,12 @@ export function orderMarks(
     .map(({ id, top, blockKey }) => ({ id, top, blockKey }));
 }
 
-function editorMarks(selected: ReadonlySignal<FileSelection | null>, spans: Spans, layout: Layout) {
+function editorMarks(
+  selected: ReadonlySignal<FileSelection | null>,
+  spans: Spans,
+  layout: Layout,
+  categories: Categories,
+) {
   const spanIds = computed((): readonly string[] => {
     const selection = selected.value;
     return selection === null || selection.fileId === null
@@ -58,7 +66,12 @@ function editorMarks(selected: ReadonlySignal<FileSelection | null>, spans: Span
     (): MarkOrdinals => new Map(readingOrder.value.map(({ id }, i) => [id, i + 1])),
   );
 
-  return { activeMarkIds, innerMarkId, readingOrder, ordinals };
+  // mark id -> the category color of each mark, for its label and highlight bands.
+  const colorById = computed(
+    () => new Map(spans.marks.value.map((m) => [m.id, colorForMark(m, categories)])),
+  );
+
+  return { activeMarkIds, innerMarkId, readingOrder, ordinals, colorById };
 }
 
 /** The marks of the open editor, picked out of its spans and ordered by the layout. */
