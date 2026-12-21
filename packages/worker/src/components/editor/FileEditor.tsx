@@ -18,6 +18,7 @@ import Editor from "./Editor.tsx";
 import EditorToolbar from "./EditorToolbar.tsx";
 import FileNavigation from "./FileNavigation.tsx";
 import FileStats from "./FileStats.tsx";
+import { LineHighlights } from "./LineHighlights.tsx";
 import { MarkBadges } from "./MarkBadges.tsx";
 import { MarkHighlights } from "./MarkHighlights.tsx";
 import ReviewButton from "./ReviewButton.tsx";
@@ -119,7 +120,7 @@ function FileSurface({
   versionId,
   scrollContainerRef,
 }: VersionKey & { scrollContainerRef: ScrollContainerRef }) {
-  const { fileContents, marks, sidenotes, writable } = useEditorModels();
+  const { fileContents, marks, lines, sidenotes, writable } = useEditorModels();
   const file = fileContents.current.value;
   const selection = getEditorSelection({ wsId, fileId, versionId });
 
@@ -168,6 +169,7 @@ function FileSurface({
               onChange={file.setModifiedState}
               className="content-main pt-28 pb-32"
             />
+            <LineHighlights rects={lines.rects.value} />
             <MarkHighlights
               rects={marks.rects.value}
               colorById={marks.colorById.value}
