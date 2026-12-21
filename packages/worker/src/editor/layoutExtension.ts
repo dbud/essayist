@@ -12,7 +12,7 @@ import {
   collectFragments,
   collectPoints,
   measureFragments,
-} from "./markGeometry.ts";
+} from "./layoutMeasure.ts";
 import {
   createRafScheduler,
   registerFontLoadObserver,
