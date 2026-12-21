@@ -1,6 +1,7 @@
 import type { NodeKey } from "lexical";
 
-import type { MeasuredBlock, SpanStart } from "#/models/layout.ts";
+import type { MeasuredBlock } from "#/models/layout.ts";
+import type { MarkStart } from "#/models/marks.ts";
 
 const SIDENOTE_GAP = 8;
 
@@ -53,28 +54,17 @@ interface Block {
   readonly marks: readonly Mark[];
 }
 
-/**
- * The blocks with their marks: each mark under the block of its start, ordered by top, then offset,
- * then id. Marks without a start are left out.
- */
+/** The blocks with their marks, each mark under the block of its start, in the given order. */
 export function pairMarks(
   blocks: readonly MeasuredBlock[],
-  starts: ReadonlyMap<string, SpanStart>,
-  marks: ReadonlyArray<{ readonly id: string; readonly offset: number }>,
+  marks: readonly MarkStart[],
 ): MeasuredMarks {
-  const marksByBlock = new Map<NodeKey, { id: string; top: number; offset: number }[]>();
-  for (const { id, offset } of marks) {
-    const start = starts.get(id);
-    if (start === undefined) continue;
-    marksByBlock.getOrInsert(start.blockKey, []).push({ id, top: start.top, offset });
+  const marksByBlock = new Map<NodeKey, MeasuredMark[]>();
+  for (const { id, top, blockKey } of marks) {
+    marksByBlock.getOrInsert(blockKey, []).push({ id, top });
   }
   return {
-    blocks: blocks.map((block) => ({
-      ...block,
-      marks: (marksByBlock.get(block.key) ?? [])
-        .toSorted((a, b) => a.top - b.top || a.offset - b.offset || (a.id < b.id ? -1 : 1))
-        .map(({ id, top }) => ({ id, top })),
-    })),
+    blocks: blocks.map((block) => ({ ...block, marks: marksByBlock.get(block.key) ?? [] })),
   };
 }
 

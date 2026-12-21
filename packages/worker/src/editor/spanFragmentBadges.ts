@@ -1,5 +1,6 @@
 import type { MeasuredFragment, SpanEnd } from "#/models/layout.ts";
-import type { MarkOrdinals, SpanFragmentBadge } from "#/models/sidenotes.ts";
+import type { MarkOrdinals } from "#/models/marks.ts";
+import type { SpanFragmentBadge } from "#/models/sidenotes.ts";
 
 /**
  * The fragment ends where spans end, by the rightmost-per-block rule: a span ends at its last

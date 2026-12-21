@@ -2,7 +2,7 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { MeasuredFragment } from "#/models/layout.ts";
-import type { MarkOrdinals } from "#/models/sidenotes.ts";
+import type { MarkOrdinals } from "#/models/marks.ts";
 
 import {
   computeSpanFragmentBadges,

@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
 import type { SpanStart } from "#/models/layout.ts";
+import { orderMarks } from "#/models/marks.ts";
 
 import { pairMarks, SidenoteLayout, type Measured } from "./sidenoteLayout.ts";
 
@@ -23,8 +24,11 @@ const measured = (
   return {
     ...pairMarks(
       measuredBlocks,
-      starts,
-      marks.map(([id, , offset]) => ({ id, offset })),
+      orderMarks(
+        measuredBlocks,
+        starts,
+        marks.map(([id, , offset]) => ({ id, offset })),
+      ),
     ),
     sidenotes: sidenotes.map(([id, height]) => ({ id, height })),
   };
@@ -382,32 +386,4 @@ test("stack -- a side layout spacer is removed and marks without notes leave no 
   );
   assertEquals(out.margins, new Map([["p1", { before: 0, after: 38 }]]));
   assertEquals(out.sidenoteTops, new Map([["m1", 38]]));
-});
-
-test("pairMarks -- orders marks within their start blocks, dropping marks without a start", () => {
-  const block = (key: string, top: number) => ({ key, top, height: 20, before: 0, after: 0 });
-  const starts = new Map<string, SpanStart>([
-    ["b", { top: 10, blockKey: "p1" }],
-    ["a", { top: 10, blockKey: "p1" }],
-    ["c", { top: 5, blockKey: "p1" }],
-    ["d", { top: 40, blockKey: "p2" }],
-  ]);
-  const marks = [
-    { id: "a", offset: 7 },
-    { id: "b", offset: 3 },
-    { id: "c", offset: 9 },
-    { id: "d", offset: 0 },
-    { id: "unmeasured", offset: 1 },
-  ];
-  assertEquals(pairMarks([block("p1", 0), block("p2", 30)], starts, marks).blocks, [
-    {
-      ...block("p1", 0),
-      marks: [
-        { id: "c", top: 5 },
-        { id: "b", top: 10 },
-        { id: "a", top: 10 },
-      ],
-    },
-    { ...block("p2", 30), marks: [{ id: "d", top: 40 }] },
-  ]);
 });

@@ -20,8 +20,6 @@ import { deepComputed } from "./utils/deepComputed.ts";
 
 // mark id -> rendered sidenote height (px).
 export type SidenoteHeights = Map<string, number>;
-// mark id -> 1-based ordinal in the measured order.
-export type MarkOrdinals = Map<string, number>;
 
 export interface SpanFragmentBadge {
   key: NodeKey;
@@ -67,24 +65,10 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
   });
   const heights = signal<SidenoteHeights>(new Map());
 
-  const measuredMarks = computed(() =>
-    pairMarks(layout.blocks.value, layout.starts.value, spans.marks.value),
-  );
-
-  // The measured marks in reading order, with their line tops.
-  const markTops = computed(() => measuredMarks.value.blocks.flatMap((block) => block.marks));
-
-  const markOrdinals = computed((): MarkOrdinals => {
-    const ordinals = new Map<string, number>();
-    let next = 1;
-    for (const { id } of markTops.value) {
-      if (!ordinals.has(id)) ordinals.set(id, next++);
-    }
-    return ordinals;
-  });
+  const measuredMarks = computed(() => pairMarks(layout.blocks.value, marks.readingOrder.value));
 
   const spanFragmentBadges = deepComputed(() =>
-    computeSpanFragmentBadges(layout.ends.value, markOrdinals.value),
+    computeSpanFragmentBadges(layout.ends.value, marks.ordinals.value),
   );
 
   // mark id -> the category color of each mark, for its label and highlight bands.
@@ -115,14 +99,14 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
 
   const entries = deepComputed((): SidenoteEntry[] => {
     const byId = new Map(spans.marks.value.map((mark) => [mark.id, mark]));
-    return markTops.value.flatMap(({ id, top }) => {
+    return marks.readingOrder.value.flatMap(({ id, top }) => {
       const mark = byId.get(id);
       if (mark === undefined) return [];
       return [
         {
           mark,
           markTop: top,
-          ordinal: markOrdinals.value.get(id) ?? 0,
+          ordinal: marks.ordinals.value.get(id) ?? 0,
           active: marks.activeMarkIds.value.has(id),
           color: colorById.value.get(id) ?? FALLBACK_COLOR,
         },
@@ -167,7 +151,6 @@ function sidenotes(spans: Spans, marks: Marks, layout: Layout, categories: Categ
 
   return {
     heights,
-    markOrdinals,
     colorById,
     entries,
     margins,

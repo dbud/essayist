@@ -26,8 +26,8 @@ export default function createModels(data: EditorData) {
   const categories = new CategoriesModel(data.categories);
   const writable = createFileWritability(selected, fileVersions);
   const spans = new SpansModel(fileContents, reviews);
-  const marks = new MarksModel(selected, spans);
   const layout = new LayoutModel();
+  const marks = new MarksModel(selected, spans, layout);
   const sidenotes = new SidenotesModel(spans, marks, layout, categories);
   return {
     workspaces,
