@@ -2,7 +2,7 @@ import { computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
-import { computeSpanFragmentBadges } from "#/editor/spanFragmentBadges.ts";
+import { computeSpanFragmentBadges } from "#/editor/spanEnds.ts";
 import {
   SidenoteLayout,
   type SidenoteLayoutMode,

@@ -4,12 +4,7 @@ import { test } from "vitest";
 import type { MeasuredFragment } from "#/models/layout.ts";
 import type { MarkOrdinals } from "#/models/marks.ts";
 
-import {
-  computeSpanFragmentBadges,
-  endingIds,
-  ordinalsFor,
-  spanEnds,
-} from "./spanFragmentBadges.ts";
+import { computeSpanFragmentBadges, endingIds, ordinalsFor, spanEnds } from "./spanEnds.ts";
 
 const ordinals = (entries: [string, number][]): MarkOrdinals => new Map(entries);
 

@@ -1,7 +1,7 @@
 import { createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
-import { spanEnds } from "#/editor/spanFragmentBadges.ts";
+import { spanEnds } from "#/editor/spanEnds.ts";
 import { computeSpanFragmentRects } from "#/editor/spanFragmentRects.ts";
 
 import { deepComputed } from "./utils/deepComputed.ts";
