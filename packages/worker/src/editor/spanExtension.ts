@@ -1,4 +1,4 @@
-import type { IndexedText } from "@essayist/core";
+import type { IndexedText, Span } from "@essayist/core";
 import { defineExtension } from "@lexical/extension";
 import {
   $createMarkNode,
@@ -21,8 +21,6 @@ import {
   type NodeKey,
 } from "lexical";
 
-import type { Mark } from "#/models/marks.ts";
-
 import { $createSelection, $restoreSelection, $saveSelection } from "./selection.ts";
 import { type IdSpan, segmentSpans } from "./spanSegments.ts";
 import { $collectTextNodeSpans, findRange, type TextNodeSpan } from "./textNodeSpans.ts";
@@ -35,7 +33,7 @@ export const SELECT_SPAN_COMMAND: LexicalCommand<string> = createCommand();
 
 export interface SpansExtensionConfig {
   fileId: string;
-  marks: ReadonlySignal<readonly Mark[]>;
+  spans: ReadonlySignal<ReadonlyMap<string, Span>>;
   markdown: ReadonlySignal<IndexedText>;
 }
 
@@ -44,7 +42,7 @@ export const SpansExtension = defineExtension({
   nodes: () => [MarkNode],
   // afterRegistration runs after $initialEditorState is committed; the first run of the effect is
   // synchronous, so register() would run it against an empty tree.
-  afterRegistration: (editor: LexicalEditor, { fileId, marks, markdown }: SpansExtensionConfig) => {
+  afterRegistration: (editor: LexicalEditor, { fileId, spans, markdown }: SpansExtensionConfig) => {
     const [nodeKeys, disposeTrackNodeKeys] = trackNodeKeys(editor, MarkNode);
 
     // The editor starts from a state that may still hold MarkNodes
@@ -80,13 +78,13 @@ export const SpansExtension = defineExtension({
 
       effect(() => {
         if (!fileId) return;
-        const current = marks.value;
-        // Skip only when there's nothing to do: no marks to wrap and no existing MarkNodes to
+        const current = Array.from(spans.value, ([id, span]) => ({ id, ...span }));
+        // Skip only when there's nothing to do: no spans to wrap and no existing MarkNodes to
         // unwrap.
         if (current.length === 0 && nodeKeys.size === 0) return;
 
-        // `marks` drives the effect: it changes when a debounced resolution pass lands. `markdown`
-        // is read untracked: it's the stable offset space for save/restore, since marks don't
+        // `spans` drives the effect: it changes when a debounced resolution pass lands. `markdown`
+        // is read untracked: it's the stable offset space for save/restore, since MarkNodes don't
         // change the exported markdown.
         const content = untracked(() => markdown.value.text);
 

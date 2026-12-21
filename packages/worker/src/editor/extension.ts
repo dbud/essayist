@@ -12,7 +12,6 @@ import { configExtension, defineExtension, type NodeKey } from "lexical";
 import type { Spacer } from "#/geometry/sidenoteLayout.ts";
 import type { EditorSelection } from "#/models/editorSelection.ts";
 import type { Layout } from "#/models/layout.ts";
-import type { Mark } from "#/models/marks.ts";
 
 import { ApplyBlockMarginExtension } from "./applyBlockMarginExtension.ts";
 import { CaretExtension } from "./caretExtension.ts";
@@ -24,7 +23,6 @@ import { SpansAtCursorExtension } from "./spansAtCursorExtension.ts";
 import { ToolbarStateExtension } from "./toolbarStateExtension.ts";
 
 interface EditorDeps {
-  marks: ReadonlySignal<readonly Mark[]>;
   spans: ReadonlySignal<ReadonlyMap<string, Span>>;
   markdown: ReadonlySignal<IndexedText>;
   selection: EditorSelection;
@@ -36,7 +34,7 @@ interface EditorDeps {
 
 export function createEditorExtension(
   fileId: string,
-  { marks, spans, markdown, selection, layout, margins, fonts, writable }: EditorDeps,
+  { spans, markdown, selection, layout, margins, fonts, writable }: EditorDeps,
 ) {
   return defineExtension({
     name: "[root]",
@@ -58,11 +56,7 @@ export function createEditorExtension(
       CodeExtension,
       HorizontalRuleExtension,
       PastePolicyExtension,
-      configExtension(SpansExtension, {
-        fileId,
-        marks,
-        markdown,
-      }),
+      configExtension(SpansExtension, { fileId, spans, markdown }),
       configExtension(LayoutExtension, { layout, spans, fonts }),
       configExtension(ApplyBlockMarginExtension, { margins }),
       configExtension(ToolbarStateExtension, { selection }),
