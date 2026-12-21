@@ -16,7 +16,7 @@ import type { Mark } from "#/models/spans.ts";
 
 import { ApplyBlockMarginExtension } from "./applyBlockMarginExtension.ts";
 import { CaretExtension } from "./caretExtension.ts";
-import { SidenoteExtension } from "./layoutExtension.ts";
+import { LayoutExtension } from "./layoutExtension.ts";
 import { PartialUpdateExtension } from "./partialUpdateExtension.ts";
 import { PastePolicyExtension } from "./paste/pastePolicyExtension.ts";
 import { SpansExtension } from "./spanExtension.ts";
@@ -63,7 +63,7 @@ export function createEditorExtension(
         marks,
         markdown,
       }),
-      configExtension(SidenoteExtension, { layout, spans, fonts }),
+      configExtension(LayoutExtension, { layout, spans, fonts }),
       configExtension(ApplyBlockMarginExtension, { margins }),
       configExtension(ToolbarStateExtension, { selection }),
       configExtension(SpansAtCursorExtension, { selection }),

@@ -22,15 +22,15 @@ import {
 import { setIfChanged } from "./setIfChanged.ts";
 import { trackNodeKeys } from "./trackNodeKeys.ts";
 
-interface SidenoteConfig {
+interface LayoutConfig {
   layout: Pick<Layout, "fragments" | "blocks" | "starts">;
   spans: ReadonlySignal<ReadonlyMap<string, Span>>;
   fonts: ReadonlyArray<Signal<string>>;
 }
 
-export const SidenoteExtension = defineExtension({
-  name: "sidenote",
-  afterRegistration: (editor: LexicalEditor, { layout, spans, fonts }: SidenoteConfig) => {
+export const LayoutExtension = defineExtension({
+  name: "layout",
+  afterRegistration: (editor: LexicalEditor, { layout, spans, fonts }: LayoutConfig) => {
     const retract = () =>
       batch(() => {
         setIfChanged(layout.fragments, []);
