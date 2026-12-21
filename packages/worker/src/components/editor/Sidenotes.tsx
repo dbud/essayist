@@ -3,7 +3,6 @@ import type { ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
 import { usePreferences } from "#/models/preferences.ts";
 import type { SidenoteView } from "#/models/sidenotes.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
-import { activeEditor } from "#/signals/activeEditor.ts";
 
 import GhostSidenote from "./GhostSidenote.tsx";
 import Sidenote from "./Sidenote.tsx";
@@ -17,7 +16,6 @@ interface SidenotesProps {
 export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
   const { sidenotes } = useEditorModels();
   const { viewerFont } = usePreferences();
-  const editor = activeEditor.value;
   const { scrollTop, viewportHeight, layoutMode, heights, entries, views, topGhost, bottomGhost } =
     sidenotes;
   const stacked = layoutMode.value === "stacked";
@@ -88,7 +86,6 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
         <GhostSidenote
           key={bottomGhost.value.key}
           view={bottomGhost.value}
-          editor={editor}
           scrollContainerRef={scrollContainerRef}
           occlusion={bottomOcclusion}
           color={bottomGhost.value.entry.color}
@@ -98,7 +95,6 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
         <GhostSidenote
           key={topGhost.value.key}
           view={topGhost.value}
-          editor={editor}
           scrollContainerRef={scrollContainerRef}
           occlusion={topOcclusion}
           color={topGhost.value.entry.color}
@@ -118,7 +114,7 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
         />
       )}
       {views.value.map((v) => (
-        <Sidenote key={v.key} view={v} editor={editor} hidden={isHidden(v)} color={v.entry.color} />
+        <Sidenote key={v.key} view={v} hidden={isHidden(v)} color={v.entry.color} />
       ))}
     </div>
   );

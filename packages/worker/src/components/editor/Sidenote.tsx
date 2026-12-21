@@ -1,19 +1,17 @@
-import type { LexicalEditor } from "lexical";
-
 import { SELECT_SPAN_COMMAND } from "#/editor/spanExtension.ts";
 import type { SidenoteView } from "#/models/sidenotes.ts";
+import { activeEditor } from "#/signals/activeEditor.ts";
 import { endsTextSelection } from "#/utils/selection.ts";
 
 import { MarkComment } from "./MarkComment.tsx";
 
 interface SidenoteProps {
   view: SidenoteView;
-  editor: LexicalEditor | null;
   hidden: boolean;
   color: string;
 }
 
-export default function Sidenote({ view, editor, hidden, color }: SidenoteProps) {
+export default function Sidenote({ view, hidden, color }: SidenoteProps) {
   const { entry, top } = view;
   const { mark, ordinal, active } = entry;
   return (
@@ -24,7 +22,7 @@ export default function Sidenote({ view, editor, hidden, color }: SidenoteProps)
       title="Jump to mark in editor"
       onClick={(event) => {
         if (endsTextSelection(event)) return;
-        editor?.dispatchCommand(SELECT_SPAN_COMMAND, mark.id);
+        activeEditor.value?.dispatchCommand(SELECT_SPAN_COMMAND, mark.id);
       }}
     >
       <div class="flex items-start gap-2">
