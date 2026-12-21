@@ -1,11 +1,4 @@
-import {
-  type Anchor,
-  anchorLines,
-  type IndexedText,
-  resolveAnchors,
-  type TrackedSpan,
-  splitLineMentions,
-} from "@essayist/core";
+import { type Anchor, resolveAnchors, type TrackedSpan } from "@essayist/core";
 import { computed, createModel, type ReadonlySignal } from "@preact/signals";
 
 import type { FileContents } from "./fileContents.ts";
@@ -17,38 +10,28 @@ import { deepComputed } from "./utils/deepComputed.ts";
 /** A mark of the review as the editor shows it: on its text, or lost when the text is gone. */
 export type Mark = MarkData & TrackedSpan;
 
-/** The span id of `line` in the reviewed text, with lines counted from 1. */
-export const lineSpanId = (line: number): string => `L${line}`;
+/** Anchors in the reviewed text, by span id. */
+export type SpanAnchors = ReadonlyMap<string, Anchor>;
 
 export interface Spans {
-  /**
-   * Spans of the review in the live editor text: its marks by id, and the line mentions in its
-   * comments by `lineSpanId`.
-   */
+  /** The anchors of all sets, tracked in the live editor text, by span id. */
   byId: ReadonlySignal<ReadonlyMap<string, TrackedSpan>>;
   /** The marks of the review, on their spans. */
   marks: ReadonlySignal<readonly Mark[]>;
 }
 
-function anchorsOf(marks: readonly MarkData[], text: IndexedText): Map<string, Anchor> {
-  const anchors = new Map<string, Anchor>(marks.map((mark) => [mark.id, mark]));
-  const lines = marks.flatMap(({ comment }) =>
-    splitLineMentions(comment).flatMap((part) => (typeof part === "string" ? [] : [part.line])),
-  );
-  for (const [line, anchor] of anchorLines(text, lines)) anchors.set(lineSpanId(line), anchor);
-  return anchors;
-}
-
-const unmoved = (anchors: ReadonlyMap<string, Anchor>): ReadonlyMap<string, TrackedSpan> =>
+const unmoved = (anchors: SpanAnchors): ReadonlyMap<string, TrackedSpan> =>
   new Map(
     Array.from(anchors, ([id, { offset, length }]) => [id, { offset, length, status: "found" }]),
   );
 
-function spans(fileContents: FileContents, reviewed: ReadonlySignal<Reviewed | null>): Spans {
-  const anchors = computed(() =>
-    reviewed.value === null
-      ? new Map<string, Anchor>()
-      : anchorsOf(reviewed.value.marks, reviewed.value.text),
+function spans(
+  fileContents: FileContents,
+  reviewed: ReadonlySignal<Reviewed | null>,
+  anchorSets: readonly ReadonlySignal<SpanAnchors>[],
+): Spans {
+  const anchors = computed(
+    (): SpanAnchors => new Map(anchorSets.flatMap((anchorSet) => [...anchorSet.value])),
   );
 
   const live = computed(() => {

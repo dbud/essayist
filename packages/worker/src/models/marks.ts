@@ -7,7 +7,8 @@ import type { Categories } from "./categories.ts";
 import { getEditorSelection } from "./editorSelection.ts";
 import type { FileSelection } from "./fileSelection.ts";
 import type { Layout, MeasuredBlock, SpanEnd, SpanStart } from "./layout.ts";
-import type { Spans } from "./spans.ts";
+import type { Reviewed } from "./reviewed.ts";
+import type { SpanAnchors, Spans } from "./spans.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
 // mark id -> 1-based ordinal in reading order.
@@ -64,6 +65,12 @@ export function ordinalsFor(ids: readonly string[], ordinals: MarkOrdinals): num
     .map((id) => ordinals.get(id))
     .filter((n): n is number => n !== undefined)
     .toSorted((a, b) => a - b);
+}
+
+export function createMarkAnchors(
+  reviewed: ReadonlySignal<Reviewed | null>,
+): ReadonlySignal<SpanAnchors> {
+  return computed(() => new Map((reviewed.value?.marks ?? []).map((mark) => [mark.id, mark])));
 }
 
 function editorMarks(
