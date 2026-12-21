@@ -25,6 +25,9 @@
     --mark-active-pct: var(--mark-pct);
     --mark-inner-pct: 50%;
   }
+  .line-highlights .mark-band {
+    --mark-pct: 12%;
+  }
 
   .mark-band,
   .mark-wavy {

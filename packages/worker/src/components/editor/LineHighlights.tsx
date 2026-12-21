@@ -10,7 +10,7 @@ export function LineHighlights({ rects }: { rects: SpanFragmentRect[] }) {
   if (rects.length === 0) return null;
   const colorById = new Map(rects.map(({ id }) => [id, LINE_COLOR]));
   return (
-    <div class="pointer-events-none absolute inset-0 z-mark">
+    <div class="line-highlights pointer-events-none absolute inset-0 z-mark">
       <BandRenderer rects={rects} colorById={colorById} activeIds={NO_IDS} innerId={null} />
     </div>
   );
