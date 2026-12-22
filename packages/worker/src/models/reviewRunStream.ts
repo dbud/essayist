@@ -3,8 +3,7 @@ import { createModel, effect, signal } from "@preact/signals";
 
 import type { ReviewRunData } from "./reviewRuns.data.ts";
 
-/** The live stream of a running review: its progress, and the run once it settles. */
-export const ReviewRunStreamModel = createModel((wsId: string, runId: string) => {
+function reviewRunStream({ wsId, runId }: { wsId: string; runId: string }) {
   const progress = signal<ReviewProgress | null>(null);
   const settled = signal<ReviewRunData | null>(null);
 
@@ -24,6 +23,9 @@ export const ReviewRunStreamModel = createModel((wsId: string, runId: string) =>
   });
 
   return { progress, settled };
-});
+}
+
+/** The live stream of a running review: its progress, and the run once it settles. */
+export const ReviewRunStreamModel = createModel(reviewRunStream);
 
 export type ReviewRunStream = InstanceType<typeof ReviewRunStreamModel>;

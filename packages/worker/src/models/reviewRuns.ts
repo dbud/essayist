@@ -27,7 +27,7 @@ export const ReviewRunsModel = createModel(({ wsId, fileId }: FileKey, data?: Re
   const follow = (run: ReviewRunData) => {
     if (import.meta.env.SSR || run.status !== "running") return;
     if (following.peek()?.run.id === run.id) return;
-    following.value = { run, stream: new ReviewRunStreamModel(wsId, run.id) };
+    following.value = { run, stream: new ReviewRunStreamModel({ wsId, runId: run.id }) };
   };
 
   const followRunning = (values: readonly ReviewRunData[]) => {
