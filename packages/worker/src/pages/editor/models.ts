@@ -29,12 +29,12 @@ export default function createModels(data: EditorData) {
   const categories = new CategoriesModel(data.categories);
   const writable = createFileWritability(selected, fileVersions);
   const reviewed = createReviewed(reviews);
-  const spans = new SpansModel(fileContents, reviewed);
+  const spans = new SpansModel({ fileContents, reviewed });
   const layout = new LayoutModel();
   const caretSpanIds = createCaretSpanIds(selected);
-  const marks = new MarksModel(reviewed, spans, caretSpanIds, layout, categories);
-  const lines = new LinesModel(reviewed, spans, caretSpanIds, layout);
-  const sidenotes = new SidenotesModel(marks, layout);
+  const marks = new MarksModel({ reviewed, spans, caretSpanIds, layout, categories });
+  const lines = new LinesModel({ reviewed, spans, caretSpanIds, layout });
+  const sidenotes = new SidenotesModel({ marks, layout });
   return {
     workspaces,
     fileTrees,

@@ -45,7 +45,12 @@ export interface GhostSidenoteView extends SidenoteViewBase {
 // Editor width in rem below which sidenotes are stacked.
 const STACKED_BELOW = 48;
 
-function sidenotes(marks: Marks, layout: Layout) {
+interface SidenotesDeps {
+  marks: Marks;
+  layout: Layout;
+}
+
+function sidenotes({ marks, layout }: SidenotesDeps) {
   const scrollTop = signal(0);
   const viewportHeight = signal(0);
   const viewportWidthRem = signal(0); // 0 until measured

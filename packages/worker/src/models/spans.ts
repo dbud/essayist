@@ -24,10 +24,12 @@ const unmoved = (anchors: SpanAnchors): TrackedSpans =>
     Array.from(anchors, ([id, { offset, length }]) => [id, { offset, length, status: "found" }]),
   );
 
-function spans(
-  fileContents: FileContents,
-  reviewed: ReadonlySignal<Pick<Reviewed, "text"> | null>,
-): Spans {
+interface SpansDeps {
+  fileContents: FileContents;
+  reviewed: ReadonlySignal<Pick<Reviewed, "text"> | null>;
+}
+
+function spans({ fileContents, reviewed }: SpansDeps): Spans {
   const anchorSets = signal<readonly ReadonlySignal<SpanAnchors>[]>([]);
   const anchors = computed(
     (): SpanAnchors => new Map(anchorSets.value.flatMap((anchorSet) => [...anchorSet.value])),

@@ -18,7 +18,7 @@ test("track -- returns the spans of its own anchors, and byId has them all", () 
   const text = new IndexedText("one two three");
   const file = { version: signal({}), markdown: signal(text) };
   const fileContents = { current: signal(file) } as unknown as FileContents;
-  const spans = new SpansModel(fileContents, signal({ text }));
+  const spans = new SpansModel({ fileContents, reviewed: signal({ text }) });
 
   const marks = signal<SpanAnchors>(new Map([["a", anchor(0, "one")]]));
   const markSpans = spans.track(marks);

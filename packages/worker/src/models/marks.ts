@@ -76,13 +76,15 @@ export function ordinalsFor(ids: readonly string[], ordinals: MarkOrdinals): num
     .toSorted((a, b) => a - b);
 }
 
-function editorMarks(
-  reviewed: ReadonlySignal<Reviewed | null>,
-  spans: Spans,
-  caretSpanIds: ReadonlySignal<readonly string[]>,
-  layout: Layout,
-  categories: Categories,
-) {
+interface MarksDeps {
+  reviewed: ReadonlySignal<Reviewed | null>;
+  spans: Spans;
+  caretSpanIds: ReadonlySignal<readonly string[]>;
+  layout: Layout;
+  categories: Categories;
+}
+
+function editorMarks({ reviewed, spans, caretSpanIds, layout, categories }: MarksDeps) {
   const anchors = computed(
     (): SpanAnchors => new Map((reviewed.value?.marks ?? []).map((mark) => [mark.id, mark])),
   );

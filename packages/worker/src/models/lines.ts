@@ -9,12 +9,14 @@ import { deepComputed } from "./utils/deepComputed.ts";
 /** The span id of `line` in the reviewed text, with lines counted from 1. */
 export const lineSpanId = (line: number): string => `L${line}`;
 
-function editorLines(
-  reviewed: ReadonlySignal<Reviewed | null>,
-  spans: Spans,
-  caretSpanIds: ReadonlySignal<readonly string[]>,
-  layout: Layout,
-) {
+interface LinesDeps {
+  reviewed: ReadonlySignal<Reviewed | null>;
+  spans: Spans;
+  caretSpanIds: ReadonlySignal<readonly string[]>;
+  layout: Layout;
+}
+
+function editorLines({ reviewed, spans, caretSpanIds, layout }: LinesDeps) {
   // Anchors of the mentioned lines, by `lineSpanId`.
   const anchors = computed((): SpanAnchors => {
     if (reviewed.value === null) return new Map();

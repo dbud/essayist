@@ -22,12 +22,12 @@ function createLines() {
   caret.value = [];
   const spans: Spans = { byId: signal(new Map()), track: () => signal(new Map()) };
   const reviewed = signal({ text: new IndexedText("one\ntwo"), marks: [] });
-  const lines = new LinesModel(
+  const lines = new LinesModel({
     reviewed,
     spans,
-    createCaretSpanIds(signal(file)),
-    new LayoutModel(),
-  );
+    caretSpanIds: createCaretSpanIds(signal(file)),
+    layout: new LayoutModel(),
+  });
   return { lines, caret, active: () => [...lines.activeIds.value] };
 }
 
