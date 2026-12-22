@@ -33,7 +33,7 @@ export default function createModels(data: EditorData) {
   const layout = new LayoutModel();
   const caretSpanIds = createCaretSpanIds(selected);
   const marks = new MarksModel(reviewed, spans, caretSpanIds, layout, categories);
-  const lines = new LinesModel(reviewed, spans, layout);
+  const lines = new LinesModel(reviewed, spans, caretSpanIds, layout);
   const sidenotes = new SidenotesModel(marks, layout);
   return {
     workspaces,

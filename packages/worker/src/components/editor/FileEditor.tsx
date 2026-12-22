@@ -169,7 +169,7 @@ function FileSurface({
               onChange={file.setModifiedState}
               className="content-main pt-28 pb-32"
             />
-            <LineHighlights rects={lines.rects.value} />
+            <LineHighlights rects={lines.rects.value} activeIds={lines.activeIds.value} />
             <MarkHighlights
               rects={marks.rects.value}
               colorById={marks.colorById.value}
