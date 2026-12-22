@@ -8,7 +8,7 @@ import type { ReviewRuns } from "./reviewRuns.ts";
 
 interface FileReviewByKeyDeps {
   selected: ReadonlySignal<FileSelection | null>;
-  reviewRuns: ReadonlySignal<Pick<ReviewRuns, "active"> | null>;
+  reviewRuns: { current: ReadonlySignal<Pick<ReviewRuns, "active"> | null> };
 }
 
 function fileReviewByKey({ selected, reviewRuns }: FileReviewByKeyDeps, data?: FileReviewData) {
@@ -52,7 +52,9 @@ function fileReviewByKey({ selected, reviewRuns }: FileReviewByKeyDeps, data?: F
   // stream before the run settles, so the final reload needs no settle event.
   //
   // TODO -- reload marks for a review running on a file that isn't selected
-  const marksPlaced = computed(() => reviewRuns.value?.active.value?.progress?.marksPlaced ?? 0);
+  const marksPlaced = computed(
+    () => reviewRuns.current.value?.active.value?.progress?.marksPlaced ?? 0,
+  );
   const reloadSelected = () => {
     const selection = selected.peek();
     if (selection !== null && selection.fileId !== null) invalidate(selection);

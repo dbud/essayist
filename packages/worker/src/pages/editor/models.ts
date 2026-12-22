@@ -25,10 +25,7 @@ export default function createModels(data: EditorData) {
   const fileContents = new FileContentsModel({ selected, fileTrees }, data.fileView?.content);
   const fileVersions = new FileVersionsByKeyModel(selected, data.fileView?.versions);
   const reviewRuns = new ReviewRunsByKeyModel(selected, data.reviewRuns ?? undefined);
-  const reviews = new FileReviewByKeyModel(
-    { selected, reviewRuns: reviewRuns.current },
-    data.fileView?.review,
-  );
+  const reviews = new FileReviewByKeyModel({ selected, reviewRuns }, data.fileView?.review);
   const categories = new CategoriesModel(data.categories);
   const writable = createFileWritability({ selected, fileVersions });
   const reviewed = createReviewed(reviews);
