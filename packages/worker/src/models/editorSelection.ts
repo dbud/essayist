@@ -1,8 +1,9 @@
-import { createModel, signal } from "@preact/signals";
+import { createModel, type ReadonlySignal, signal } from "@preact/signals";
 
 import type { BlockType } from "#/editor/blockFormat.ts";
 
-import { VersionKey } from "./fileSelection.ts";
+import { type FileSelection, VersionKey } from "./fileSelection.ts";
+import { deepComputed } from "./utils/deepComputed.ts";
 
 export interface CaretRect {
   left: number;
@@ -55,4 +56,16 @@ const cache = new Map<string, EditorSelection>();
 
 export function getEditorSelection(key: VersionKey): EditorSelection {
   return cache.getOrInsertComputed(VersionKey.cacheKey(key), () => new EditorSelectionModel(key));
+}
+
+/** The span ids at the caret of the open editor, innermost first. Changes only when the ids do. */
+export function createCaretSpanIds(
+  selected: ReadonlySignal<FileSelection | null>,
+): ReadonlySignal<readonly string[]> {
+  return deepComputed(() => {
+    const selection = selected.value;
+    return selection === null || selection.fileId === null
+      ? []
+      : getEditorSelection(selection).spanIds.value;
+  });
 }

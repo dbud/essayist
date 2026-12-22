@@ -5,8 +5,6 @@ import type { NodeKey } from "lexical";
 import { colorForMark } from "#/editor/markColors.ts";
 
 import type { Categories } from "./categories.ts";
-import { getEditorSelection } from "./editorSelection.ts";
-import type { FileSelection } from "./fileSelection.ts";
 import {
   computeSpanFragmentRects,
   type Layout,
@@ -79,9 +77,9 @@ export function ordinalsFor(ids: readonly string[], ordinals: MarkOrdinals): num
 }
 
 function editorMarks(
-  selected: ReadonlySignal<FileSelection | null>,
   reviewed: ReadonlySignal<Reviewed | null>,
   spans: Spans,
+  caretSpanIds: ReadonlySignal<readonly string[]>,
   layout: Layout,
   categories: Categories,
 ) {
@@ -97,19 +95,15 @@ function editorMarks(
     }),
   );
 
-  const spanIds = computed((): readonly string[] => {
-    const selection = selected.value;
-    return selection === null || selection.fileId === null
-      ? []
-      : getEditorSelection(selection).spanIds.value;
-  });
   const markIds = computed(() => new Set(all.value.map(({ id }) => id)));
 
   // The marks at the caret, and the innermost of them.
   const activeMarkIds = computed(
-    (): ReadonlySet<string> => new Set(spanIds.value.filter((id) => markIds.value.has(id))),
+    (): ReadonlySet<string> => new Set(caretSpanIds.value.filter((id) => markIds.value.has(id))),
   );
-  const innerMarkId = computed(() => spanIds.value.find((id) => markIds.value.has(id)) ?? null);
+  const innerMarkId = computed(
+    () => caretSpanIds.value.find((id) => markIds.value.has(id)) ?? null,
+  );
 
   const readingOrder = deepComputed(() =>
     orderMarks(layout.blocks.value, layout.starts.value, all.value),

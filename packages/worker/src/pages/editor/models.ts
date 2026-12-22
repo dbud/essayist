@@ -1,4 +1,5 @@
 import { CategoriesModel } from "#/models/categories.ts";
+import { createCaretSpanIds } from "#/models/editorSelection.ts";
 import { FileContentsModel } from "#/models/fileContents.ts";
 import { FileReviewByKeyModel } from "#/models/fileReviewByKey.ts";
 import { createFileSelection } from "#/models/fileSelection.ts";
@@ -30,7 +31,8 @@ export default function createModels(data: EditorData) {
   const reviewed = createReviewed(reviews);
   const spans = new SpansModel(fileContents, reviewed);
   const layout = new LayoutModel();
-  const marks = new MarksModel(selected, reviewed, spans, layout, categories);
+  const caretSpanIds = createCaretSpanIds(selected);
+  const marks = new MarksModel(reviewed, spans, caretSpanIds, layout, categories);
   const lines = new LinesModel(reviewed, spans, layout);
   const sidenotes = new SidenotesModel(marks, layout);
   return {
