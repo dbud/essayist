@@ -28,10 +28,15 @@ export namespace VersionKey {
 
 export type FileSelection = { wsId: string; fileId: null; versionId: null } | VersionKey;
 
-export function createFileSelection(
-  workspaces: Workspaces,
-  fileTrees: FileTrees,
-): ReadonlySignal<FileSelection | null> {
+interface FileSelectionDeps {
+  workspaces: Workspaces;
+  fileTrees: FileTrees;
+}
+
+export function createFileSelection({
+  workspaces,
+  fileTrees,
+}: FileSelectionDeps): ReadonlySignal<FileSelection | null> {
   return computed(() => {
     const wsId = workspaces.selectedId.value;
     const fileTree = fileTrees.current.value;

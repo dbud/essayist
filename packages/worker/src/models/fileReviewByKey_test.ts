@@ -36,7 +36,7 @@ afterEach(() => {
 function setup() {
   const active = signal<{ run: ReviewRunData; progress: ReviewProgress | null } | null>(null);
   const reviewRuns = signal({ active });
-  const model = new FileReviewByKeyModel(signal(selection), reviewRuns, null);
+  const model = new FileReviewByKeyModel({ selected: signal(selection), reviewRuns }, null);
   // reading current rebuilds a dropped review, as the editor does through its spans
   const reloads = () => {
     void model.current.value;

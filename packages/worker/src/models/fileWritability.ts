@@ -4,10 +4,15 @@ import { PENDING_VERSION_ID } from "./fileContent.ts";
 import type { FileSelection } from "./fileSelection.ts";
 import type { FileVersionsByKey } from "./fileVersionsByKey.ts";
 
-export function createFileWritability(
-  selected: ReadonlySignal<FileSelection | null>,
-  fileVersions: FileVersionsByKey,
-): ReadonlySignal<boolean> {
+interface FileWritabilityDeps {
+  selected: ReadonlySignal<FileSelection | null>;
+  fileVersions: FileVersionsByKey;
+}
+
+export function createFileWritability({
+  selected,
+  fileVersions,
+}: FileWritabilityDeps): ReadonlySignal<boolean> {
   return computed(() => {
     const selection = selected.value;
     // The versions list is append-ordered, so the newest is last.

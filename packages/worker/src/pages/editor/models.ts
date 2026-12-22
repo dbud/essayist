@@ -21,13 +21,16 @@ import type { EditorData } from "./data.ts";
 export default function createModels(data: EditorData) {
   const workspaces = new WorkspacesModel(data.workspaces);
   const fileTrees = new FileTreesModel(workspaces.selectedId, data.fileTrees);
-  const selected = createFileSelection(workspaces, fileTrees);
-  const fileContents = new FileContentsModel(selected, fileTrees, data.fileView?.content);
+  const selected = createFileSelection({ workspaces, fileTrees });
+  const fileContents = new FileContentsModel({ selected, fileTrees }, data.fileView?.content);
   const fileVersions = new FileVersionsByKeyModel(selected, data.fileView?.versions);
   const reviewRuns = new ReviewRunsByKeyModel(selected, data.reviewRuns ?? undefined);
-  const reviews = new FileReviewByKeyModel(selected, reviewRuns.current, data.fileView?.review);
+  const reviews = new FileReviewByKeyModel(
+    { selected, reviewRuns: reviewRuns.current },
+    data.fileView?.review,
+  );
   const categories = new CategoriesModel(data.categories);
-  const writable = createFileWritability(selected, fileVersions);
+  const writable = createFileWritability({ selected, fileVersions });
   const reviewed = createReviewed(reviews);
   const spans = new SpansModel({ fileContents, reviewed });
   const layout = new LayoutModel();
