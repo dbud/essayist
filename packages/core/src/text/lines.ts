@@ -72,6 +72,36 @@ export class Lines {
     }
     return rows.join("\n");
   }
+
+  /**
+   * The number of each line for the writer. Lines with text count from 1, and each blank line takes
+   * the number before it with a letter: `"2a"` and `"2b"` for two blank lines after line 2.
+   */
+  displayNumbers(): ReadonlyMap<number, string> {
+    const numbers = new Map<number, string>();
+    let counted = 0;
+    let blanks = 0;
+    for (let line = 1; line <= this.count; line++) {
+      if (this.text(line).trim() === "") {
+        blanks++;
+        numbers.set(line, `${counted}${letters(blanks)}`);
+      } else {
+        counted++;
+        blanks = 0;
+        numbers.set(line, String(counted));
+      }
+    }
+    return numbers;
+  }
 }
 
 Lines satisfies TextIndex<Lines>;
+
+// Letters for `n`, counted from 1 like spreadsheet columns.
+function letters(n: number): string {
+  let result = "";
+  for (; n > 0; n = Math.floor((n - 1) / 26)) {
+    result = String.fromCharCode(97 + ((n - 1) % 26)) + result;
+  }
+  return result;
+}

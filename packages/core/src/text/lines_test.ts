@@ -43,3 +43,27 @@ test("Lines.numbered -- keeps a range with its own numbers, clamped to the text"
   assertEquals(lines.numbered({ from: -2, to: 1 }), "     1: one");
   assertEquals(lines.numbered({ from: 4, to: 9 }), "     4: four");
 });
+
+test("Lines.displayNumbers -- counts the lines with text, and letters the blank lines after them", () => {
+  const numbers = new IndexedText("# Title\n\nFirst.\n\n  \nSecond.").lines.displayNumbers();
+  assertEquals(
+    [...numbers],
+    [
+      [1, "1"],
+      [2, "1a"],
+      [3, "2"],
+      [4, "2a"],
+      [5, "2b"],
+      [6, "3"],
+    ],
+  );
+});
+
+test("Lines.displayNumbers -- numbers blank lines before the first text after 0", () => {
+  assertEquals(new IndexedText("\nText").lines.displayNumbers().get(1), "0a");
+});
+
+test("Lines.displayNumbers -- goes on to two letters after z", () => {
+  const numbers = new IndexedText(`${"\n".repeat(27)}Text`).lines.displayNumbers();
+  assertEquals([numbers.get(26), numbers.get(27), numbers.get(28)], ["0z", "0aa", "1"]);
+});
