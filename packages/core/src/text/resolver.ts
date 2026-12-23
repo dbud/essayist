@@ -33,9 +33,10 @@ export interface ResolveOptions {
 }
 
 /**
- * Finds each anchor of `before` in `after`, under the same key. An anchor with no edit across
- * its edges moves by the edits before it and grows or shrinks by the edits inside it. Any other
- * anchor is searched for by its text and context, and is lost when they are gone. Passing the same
+ * Finds each anchor of `before` in `after`, under the same key. An anchor with no edit across its
+ * edges moves by the edits before it and grows or shrinks by the edits inside it. Any other anchor
+ * is searched for by its text and context, and is lost when they are gone. When repeated text lets
+ * an edit sit on either side of an edge, the edit counts as outside the anchor. Passing the same
  * `before` again reuses its diff tokens.
  */
 export function resolveAnchors<K>(
@@ -68,34 +69,25 @@ function mapOffset(anchor: Anchor, hunks: DiffHunk[]): [boolean, number, number]
   let offsetDelta = 0;
   let lengthDelta = 0;
   for (const hunk of hunks) {
-    if (end <= hunk.oldStart) {
-      break;
-    }
-    if (start < hunk.oldEnd && end > hunk.oldStart) {
-      // The anchor overlaps this hunk.
-      //
-      // If the hunk is contained within the anchor (allowing boundary contact, but strictly
-      // contained on at least one side), the edit is inside the anchor: keep the offset and adjust
-      // length. A hunk that exactly equals the anchor is NOT treated as inside -- that case (the
-      // whole text of the anchor was replaced) is left to fuzzy matching.
-      const hunkIsInside =
-        start <= hunk.oldStart &&
-        end >= hunk.oldEnd &&
-        (start < hunk.oldStart || end > hunk.oldEnd);
-      if (!hunkIsInside) {
-        // An edge of the anchor is at or inside the hunk -- go fuzzy.
-        const oldLength = hunk.oldEnd - hunk.oldStart;
-        const ratio = oldLength > 0 ? (start - hunk.oldStart) / oldLength : 0;
-        const estimatedOffset = hunk.newStart + Math.round(ratio * (hunk.newEnd - hunk.newStart));
-        return [false, estimatedOffset, 0];
-      }
-      // Hunk is inside the anchor -- offset stays, length adjusts by the net length change of the
-      // hunk itself.
-      lengthDelta += hunk.newEnd - hunk.newStart - (hunk.oldEnd - hunk.oldStart);
+    const oldLength = hunk.oldEnd - hunk.oldStart;
+    const delta = hunk.newEnd - hunk.newStart - oldLength;
+    // A slide range stops at the next hunk, so later hunks are after the anchor too.
+    if (hunk.maxOldStart >= end) break;
+    if (hunk.minOldStart + oldLength <= start) {
+      offsetDelta += delta;
       continue;
     }
-    // Hunk is before the anchor -- accumulate its net length change.
-    offsetDelta += hunk.newEnd - hunk.newStart - (hunk.oldEnd - hunk.oldStart);
+    // A hunk inside the anchor changes its length. A hunk across an edge, or over exactly the whole
+    // anchor, goes to fuzzy matching.
+    const inside =
+      oldLength < end - start &&
+      Math.max(hunk.minOldStart, start) <= Math.min(hunk.maxOldStart, end - oldLength);
+    if (!inside) {
+      const ratio = oldLength > 0 ? (start - hunk.oldStart) / oldLength : 0;
+      const estimatedOffset = hunk.newStart + Math.round(ratio * (hunk.newEnd - hunk.newStart));
+      return [false, estimatedOffset, 0];
+    }
+    lengthDelta += delta;
   }
   return [true, start + offsetDelta, anchor.length + lengthDelta];
 }

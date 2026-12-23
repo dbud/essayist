@@ -887,16 +887,17 @@ test("resolveAnchors -- leading-whitespace insertion migrates anchor offsets", (
 test("resolveAnchors -- Phase 1 exact match picks nearest occurrence among duplicates", () => {
   /*
       old: "word   word"
-      new: "word word"
-      The anchor is on the SECOND "word" (old offset 6). The inter-word spaces
-      collapse, producing a replace hunk that overlaps the anchor, so the
-      anchor goes through fuzzy resolution. "word" occurs twice in the new
-      content (offsets 0 and 5); Phase 1's exact match must pick the one
-      nearest the expected offset (5), not the leftmost (0).
+      new: "word word   "
+      The anchor is on the SECOND "word" (old offset 7). The diff pairs the old
+      "word   " with the new second word, so it inserts "word " at the start and
+      deletes exactly the anchor, and the anchor goes through fuzzy resolution.
+      "word" occurs twice in the new content (offsets 0 and 5); Phase 1's exact
+      match must pick the one nearest the expected offset (5), not the leftmost
+      (0).
     */
   const oldContent = "word   word";
-  const newContent = "word word";
-  const anchors = [createAnchor({ selectedText: "word", offset: 6 })];
+  const newContent = "word word   ";
+  const anchors = [createAnchor({ selectedText: "word", offset: 7 })];
 
   const result = resolve(anchors, oldContent, newContent);
 
@@ -1097,4 +1098,33 @@ test("resolveAnchors -- a kept text resolves each edit as a fresh one does", () 
       resolveAnchors(anchors, new IndexedText(oldContent), new IndexedText(newContent)),
     );
   }
+});
+
+// Repeated text gives an edit next to an anchor edge several equal positions; it goes outside.
+test("resolveAnchors -- text appended after an anchor at the end of the content stays outside", () => {
+  const mark = "A draft can run.";
+  const oldContent = `They stop. ${mark}`;
+  const anchors = [createAnchor({ selectedText: mark, offset: 11 })];
+  const result = resolve(anchors, oldContent, `${oldContent}\n\nMore text.`);
+  assertObjectMatch(result[0], { status: "found", offset: 11, selectedText: mark });
+});
+
+test("resolveAnchors -- a copy of the paragraph appended after it stays outside the anchor", () => {
+  const mark = "A draft can run.";
+  const oldContent = `They stop. ${mark}`;
+  const anchors = [createAnchor({ selectedText: mark, offset: 11 })];
+  const result = resolve(anchors, oldContent, `${oldContent}\n\n${oldContent}`);
+  assertObjectMatch(result[0], { status: "found", offset: 11, selectedText: mark });
+});
+
+test("resolveAnchors -- a repeated word typed before an anchor stays outside", () => {
+  const anchors = [createAnchor({ selectedText: "b c", offset: 2 })];
+  const result = resolve(anchors, "a b c", "a b b c");
+  assertObjectMatch(result[0], { status: "found", offset: 4, selectedText: "b c" });
+});
+
+test("resolveAnchors -- a repeated word deleted before an anchor leaves it whole", () => {
+  const anchors = [createAnchor({ selectedText: "b c", offset: 4 })];
+  const result = resolve(anchors, "a b b c", "a b c");
+  assertObjectMatch(result[0], { status: "found", offset: 2, selectedText: "b c" });
 });
