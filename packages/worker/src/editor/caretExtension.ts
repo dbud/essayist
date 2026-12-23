@@ -40,6 +40,8 @@ export const CaretExtension = defineExtension({
   name: "caret",
   config: { selection: defaultEditorSelection },
   afterRegistration: (editor: LexicalEditor, { selection }: SelectionExtensionConfig) => {
+    // Unknown until the first measure, a frame later.
+    selection.caretRect.value = null;
     let lastOffset = -1;
     // "end" = end of the previous line; "start" = start of the next line.
     let affinity: "end" | "start" = "end";

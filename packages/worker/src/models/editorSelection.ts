@@ -37,7 +37,8 @@ function editorSelection() {
 /**
  * Selection state of the open editor, written by its extensions (`ToolbarStateExtension` for the
  * block and format flags, `SpansAtCursorExtension` for the span ids, `CaretExtension` for the caret
- * rect) and read by the toolbar, the caret and the feature models.
+ * rect) and read by the toolbar, the caret and the feature models. Each extension sets its fields
+ * when it registers, so a newly opened file never shows the state of the previous one.
  */
 export const EditorSelectionModel = createModel(editorSelection);
 
