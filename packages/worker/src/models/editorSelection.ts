@@ -2,7 +2,6 @@ import { createModel, type ReadonlySignal, signal } from "@preact/signals";
 
 import type { BlockType } from "#/editor/blockFormat.ts";
 
-import { type FileSelection, VersionKey } from "./fileSelection.ts";
 import { deepComputed } from "./utils/deepComputed.ts";
 
 export interface CaretRect {
@@ -12,13 +11,7 @@ export interface CaretRect {
   above?: boolean;
 }
 
-/**
- * Per-file editor-selection state, written by the editor extensions (`ToolbarStateExtension`
- * for block/format flags, `SpansAtCursorExtension` for span ids) and read by toolbar/sidebar
- * components. Cached per (workspace, file, version) so each file and view keeps separate toolbar
- * state.
- */
-export const EditorSelectionModel = createModel((_key: VersionKey) => {
+function editorSelection() {
   const block = signal<BlockType>("normal");
   const bold = signal(false);
   const italic = signal(false);
@@ -41,31 +34,21 @@ export const EditorSelectionModel = createModel((_key: VersionKey) => {
     selectionActive,
     emptyParagraph,
   };
-});
+}
+
+/**
+ * Selection state of the open editor, written by its extensions (`ToolbarStateExtension` for the
+ * block and format flags, `SpansAtCursorExtension` for the span ids, `CaretExtension` for the caret
+ * rect) and read by the toolbar, the caret and the feature models.
+ */
+export const EditorSelectionModel = createModel(editorSelection);
 
 export type EditorSelection = InstanceType<typeof EditorSelectionModel>;
 
 /** Sink used as the default config for extensions when no model is injected. */
-export const defaultEditorSelection: EditorSelection = new EditorSelectionModel({
-  wsId: "",
-  fileId: "",
-  versionId: "",
-});
-
-const cache = new Map<string, EditorSelection>();
-
-export function getEditorSelection(key: VersionKey): EditorSelection {
-  return cache.getOrInsertComputed(VersionKey.cacheKey(key), () => new EditorSelectionModel(key));
-}
+export const defaultEditorSelection: EditorSelection = new EditorSelectionModel();
 
 /** The span ids at the caret of the open editor, innermost first. Changes only when the ids do. */
-export function createCaretSpanIds(
-  selected: ReadonlySignal<FileSelection | null>,
-): ReadonlySignal<readonly string[]> {
-  return deepComputed(() => {
-    const selection = selected.value;
-    return selection === null || selection.fileId === null
-      ? []
-      : getEditorSelection(selection).spanIds.value;
-  });
+export function createCaretSpanIds(selection: EditorSelection): ReadonlySignal<readonly string[]> {
+  return deepComputed(() => selection.spanIds.value);
 }

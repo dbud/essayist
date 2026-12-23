@@ -9,7 +9,6 @@ import Quill from "#/components/ui/Quill.tsx";
 import { useAutoSave } from "#/hooks/useAutoSave.ts";
 import { useKeydown } from "#/hooks/useKeydown.ts";
 import { useScrollViewport, type ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
-import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 import type { InkLook } from "#/quill/ink/ink.ts";
@@ -120,9 +119,8 @@ function FileSurface({
   versionId,
   scrollContainerRef,
 }: VersionKey & { scrollContainerRef: ScrollContainerRef }) {
-  const { fileContents, marks, lines, sidenotes, writable } = useEditorModels();
+  const { fileContents, marks, lines, sidenotes, writable, selection } = useEditorModels();
   const file = fileContents.current.value;
-  const selection = getEditorSelection({ wsId, fileId, versionId });
 
   useKeydown((e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "s") {
@@ -198,7 +196,7 @@ function FileSurface({
           <Sidenotes scrollContainerRef={scrollContainerRef} />
         </div>
       )}
-      <EditorToolbar wsId={wsId} fileId={fileId} versionId={versionId} disabled={!writable.value} />
+      <EditorToolbar disabled={!writable.value} />
     </div>
   );
 }

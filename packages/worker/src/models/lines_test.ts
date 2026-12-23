@@ -3,7 +3,7 @@ import { signal } from "@preact/signals";
 import { assertEquals } from "@std/assert";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
-import { createCaretSpanIds, getEditorSelection } from "./editorSelection.ts";
+import { createCaretSpanIds, EditorSelectionModel } from "./editorSelection.ts";
 import { LayoutModel } from "./layout.ts";
 import { LinesModel } from "./lines.ts";
 import type { Spans } from "./spans.ts";
@@ -17,18 +17,16 @@ afterEach(() => {
 });
 
 function createLines() {
-  const file = { wsId: "ws", fileId: "file", versionId: "1" };
-  const caret = getEditorSelection(file).spanIds;
-  caret.value = [];
+  const selection = new EditorSelectionModel();
   const spans: Spans = { byId: signal(new Map()), track: () => signal(new Map()) };
   const reviewed = signal({ text: new IndexedText("one\ntwo"), marks: [] });
   const lines = new LinesModel({
     reviewed,
     spans,
-    caretSpanIds: createCaretSpanIds(signal(file)),
+    caretSpanIds: createCaretSpanIds(selection),
     layout: new LayoutModel(),
   });
-  return { lines, caret, active: () => [...lines.activeIds.value] };
+  return { lines, caret: selection.spanIds, active: () => [...lines.activeIds.value] };
 }
 
 test("LinesModel -- a hovered line is active until the pointer leaves", () => {

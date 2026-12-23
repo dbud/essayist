@@ -18,11 +18,7 @@ import { type EditorSelection, EditorSelectionModel } from "#/models/editorSelec
 
 import { SpansAtCursorExtension } from "./spansAtCursorExtension.ts";
 
-const selection: EditorSelection = new EditorSelectionModel({
-  wsId: "",
-  fileId: "",
-  versionId: "",
-});
+const selection: EditorSelection = new EditorSelectionModel();
 
 const testExtension = defineExtension({
   name: "spans-at-cursor-test",

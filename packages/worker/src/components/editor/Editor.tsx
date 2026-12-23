@@ -11,7 +11,6 @@ import { useEffect, useMemo } from "preact/hooks";
 import { createEditorExtension } from "#/editor/extension.ts";
 import { WRAP_SPANS_TAG } from "#/editor/spanExtension.ts";
 import { withDOM } from "#/editor/withDOM.ts";
-import { getEditorSelection } from "#/models/editorSelection.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
 import { usePreferences } from "#/models/preferences.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
@@ -26,7 +25,6 @@ interface EditorProps extends VersionKey {
 }
 
 export default function Editor({
-  wsId,
   fileId,
   versionId,
   initialState,
@@ -34,11 +32,10 @@ export default function Editor({
   className,
 }: EditorProps) {
   const { viewerFont } = usePreferences();
-  const { writable, spans, layout, sidenotes, fileContents } = useEditorModels();
+  const { writable, spans, layout, sidenotes, fileContents, selection } = useEditorModels();
   const file = fileContents.current.value;
   assertExists(file, "Editor mounts only with a file");
   const markdown = file.markdown;
-  const selection = getEditorSelection({ wsId, fileId, versionId });
   const { margins } = sidenotes;
 
   const extension = useMemo(

@@ -11,9 +11,8 @@ import { useLayoutEffect } from "preact/hooks";
 import BlockTypeSelect from "#/components/BlockTypeSelect.tsx";
 import Melt from "#/components/ui/Melt.tsx";
 import { $setBlocksType, type BlockType } from "#/editor/blockFormat.ts";
-import { getEditorSelection } from "#/models/editorSelection.ts";
-import type { VersionKey } from "#/models/fileSelection.ts";
 import { type ToolbarDisplay, ToolbarModel } from "#/models/toolbar.ts";
+import { useEditorModels } from "#/pages/editor/models.ts";
 import { activeEditor } from "#/signals/activeEditor.ts";
 
 type FormatType = "bold" | "italic" | "strikethrough" | "code";
@@ -33,14 +32,14 @@ const INLINE_BUTTONS: InlineButton[] = [
 
 const CARET_GAP_PX = 6;
 
-interface EditorToolbarProps extends VersionKey {
+interface EditorToolbarProps {
   disabled?: boolean;
 }
 
-export default function EditorToolbar({ wsId, fileId, versionId, disabled }: EditorToolbarProps) {
+export default function EditorToolbar({ disabled }: EditorToolbarProps) {
   const editor = activeEditor.value;
-  const sel = getEditorSelection({ wsId, fileId, versionId });
-  const toolbar = useModel(() => new ToolbarModel(sel));
+  const { selection } = useEditorModels();
+  const toolbar = useModel(() => new ToolbarModel(selection));
   const current = toolbar.display.value;
   const held = useSignal<ToolbarDisplay | null>(null);
   useLayoutEffect(() => {
@@ -69,14 +68,17 @@ export default function EditorToolbar({ wsId, fileId, versionId, disabled }: Edi
       return;
     }
     // Leaving a list for "normal": Lexical's list command unwraps the items.
-    if (type === "normal" && (sel.block.value === "bullet" || sel.block.value === "number")) {
+    if (
+      type === "normal" &&
+      (selection.block.value === "bullet" || selection.block.value === "number")
+    ) {
       editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
       return;
     }
     editor.update(() => $setBlocksType(type));
   };
 
-  const inlineDisabled = disabled || editor === null || sel.inCodeBlock.value;
+  const inlineDisabled = disabled || editor === null || selection.inCodeBlock.value;
   const left = rect.left;
   const top = rect.above ? rect.top - CARET_GAP_PX : rect.top + rect.height + CARET_GAP_PX;
 
@@ -87,13 +89,13 @@ export default function EditorToolbar({ wsId, fileId, versionId, disabled }: Edi
       style={{ left, top }}
     >
       <div class={`flex items-center gap-2${rect.above ? " -translate-y-full" : ""}`}>
-        <BlockTypeSelect block={sel.block.value} onChange={setBlock} disabled={disabled} />
+        <BlockTypeSelect block={selection.block.value} onChange={setBlock} disabled={disabled} />
         {mode === "selection" &&
           INLINE_BUTTONS.map(({ fmt, tooltip, icon: Icon }) => (
             <Melt class="-translate-y-px">
               <button
                 type="button"
-                class={`btn btn--small ${sel[fmt].value ? "btn--accent" : "btn--solid"}`}
+                class={`btn btn--small ${selection[fmt].value ? "btn--accent" : "btn--solid"}`}
                 disabled={inlineDisabled}
                 data-tooltip={tooltip}
                 onClick={() => format(fmt)}
