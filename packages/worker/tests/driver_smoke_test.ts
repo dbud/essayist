@@ -9,7 +9,7 @@ import {
   Workspaces,
 } from "@essayist/core";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { Effect } from "effect";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -53,18 +53,18 @@ const inWorkspace = <A, E>(
   program: Effect.Effect<A, E, ReviewRuns | TraceEvents | WorkspaceId>,
 ) => runtime(makeEnv(env)).runPromise(Effect.provideService(program, WorkspaceId, { wsId }));
 
-test("the D1 and driver bindings are reachable", () => {
+test("the D1 binding and the driver namespace are reachable", () => {
   expect(env.DB).toBeDefined();
-  expect(env.RUN_DRIVER).toBeDefined();
+  expect(exports.ReviewRunDriver).toBeDefined();
 });
 
 test("the driver DO answers an alarm probe", async () => {
-  const driver = env.RUN_DRIVER.getByName("smoke");
+  const driver = exports.ReviewRunDriver.getByName("smoke");
   expect(await driver.alarmAt()).toBeNull();
 });
 
 test("a woken run settles and clears its alarm", async () => {
-  const driver = env.RUN_DRIVER.getByName("missing");
+  const driver = exports.ReviewRunDriver.getByName("missing");
   await driver.wake({ runId: "missing", wsId: "smoke-ws" });
   await vi.waitFor(
     async () => {
@@ -77,7 +77,7 @@ test("a woken run settles and clears its alarm", async () => {
 test("a woken run completes and clears its alarm", async () => {
   const { wsId, run } = await startRun("driver-smoke.md");
 
-  const driver = env.RUN_DRIVER.getByName(run.id);
+  const driver = exports.ReviewRunDriver.getByName(run.id);
   await driver.wake({ runId: run.id, wsId });
   await vi.waitFor(
     async () => {
@@ -97,7 +97,7 @@ test("wakeStaleRuns resumes a run without a driver", async () => {
   const e = makeEnv(env);
   const { wsId, run } = await startRun("stale-smoke.md");
 
-  const driver = env.RUN_DRIVER.getByName(run.id);
+  const driver = exports.ReviewRunDriver.getByName(run.id);
   expect(await driver.alarmAt()).toBeNull();
 
   await runtime(e).runPromise(wakeStaleRuns);
@@ -117,7 +117,7 @@ test("wakeStaleRuns resumes a run without a driver", async () => {
 test("a stream sends the progress and stays open while the run runs", async () => {
   const { wsId, run } = await startRun("stream-smoke.md");
 
-  const driver = env.RUN_DRIVER.getByName(run.id);
+  const driver = exports.ReviewRunDriver.getByName(run.id);
   const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
   const frames = await readFrames(reader, 1);
   expect(frames).toContain("event: progress");
@@ -128,7 +128,7 @@ test("a stream sends the progress and stays open while the run runs", async () =
 test("an open stream gets the done frame when its run settles", async () => {
   const { wsId, run } = await startRun("live-smoke.md");
 
-  const driver = env.RUN_DRIVER.getByName(run.id);
+  const driver = exports.ReviewRunDriver.getByName(run.id);
   const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
   expect(await readFrames(reader, 1)).toContain("event: progress");
 
@@ -147,7 +147,7 @@ test("a stream ends with a done frame once the run settles", async () => {
     ),
   );
 
-  const driver = env.RUN_DRIVER.getByName(run.id);
+  const driver = exports.ReviewRunDriver.getByName(run.id);
   const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
   const frames = await readFrames(reader, 2);
   expect(frames).toContain("event: progress");
@@ -162,7 +162,7 @@ test("a stream that fails to attach ends without a frame", async () => {
   const { wsId, run } = await startRun("unreadable.md");
   await env.DB.prepare("UPDATE review_runs SET compiled = '{}' WHERE id = ?").bind(run.id).run();
 
-  const driver = env.RUN_DRIVER.getByName(run.id);
+  const driver = exports.ReviewRunDriver.getByName(run.id);
   const stream = await driver.stream({ wsId, runId: run.id });
   expect(await new Response(stream).text()).toBe("");
 });
@@ -221,7 +221,7 @@ test("a stream sends a snapshot of the stored trace and none of its text", async
     }),
   );
 
-  const driver = env.RUN_DRIVER.getByName(run.id);
+  const driver = exports.ReviewRunDriver.getByName(run.id);
   const reader = (await driver.stream({ wsId, runId: run.id })).getReader();
   const frames = await readFrames(reader, 1);
   expect(frames).not.toContain("thinking out loud");

@@ -1,9 +1,9 @@
 import { ReviewRuns, Workspaces, WorkspaceId } from "@essayist/core";
+import { exports } from "cloudflare:workers";
 import { Effect } from "effect";
 import { Hono } from "hono";
 
 import { requireUser, resolveSession } from "#/auth/session.ts";
-import { env } from "#/env.ts";
 import { runEffect } from "#/runtime.ts";
 
 export const streamRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
@@ -13,8 +13,6 @@ export const streamRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     const user = c.get("auth-user");
     if (user === undefined) return c.redirect("/", 303);
     const { wsId, runId } = c.req.param();
-    const e = env(c.env);
-
     const allowed = await runEffect(
       c.env,
       Workspaces.use((store) => store.hasAccess(wsId, user.id)),
@@ -30,7 +28,7 @@ export const streamRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     );
     if (run === undefined) return c.text("Review run not found", 404);
 
-    const body = await e.runDriver.getByName(runId).stream({ wsId, runId });
+    const body = await exports.ReviewRunDriver.getByName(runId).stream({ wsId, runId });
     return new Response(body, {
       headers: {
         "content-type": "text/event-stream; charset=utf-8",

@@ -69,7 +69,7 @@ function cell(workerEnv: WorkerEnv): RuntimeCell {
     const layer: RuntimeLayer = Layer.mergeAll(
       layerCoreD1,
       layerModelClient(e),
-      layerRunDrivers(e.runDriver),
+      layerRunDrivers,
       Layer.succeed(ReviewPacing, {
         heartbeatMs: e.driverHeartbeatMs,
         staleMs: e.driverStaleMs,
