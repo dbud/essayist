@@ -1,8 +1,7 @@
-import type { Anchor } from "./anchor.ts";
 import { trimContextSeparators, wordEdges } from "./context.ts";
 import { computeDiff, type DiffHunk } from "./diff.ts";
 import type { IndexedText } from "./indexed.ts";
-import type { Span } from "./span.ts";
+import type { Anchor, Span } from "./types.ts";
 import { wordTokens } from "./words.ts";
 
 /** Default fuzzy threshold for matching context (Phase 2). */

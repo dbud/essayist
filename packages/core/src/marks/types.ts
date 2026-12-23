@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Model } from "effect/schema";
 
-import { Anchor } from "#/text/anchor.ts";
+import { Anchor } from "#/text/types.ts";
 
 /**
  * A review comment of a run, on an anchor in the version under review. A mark is written once and

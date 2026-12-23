@@ -1,16 +1,7 @@
-import { Option, Schema } from "effect";
+import { Option } from "effect";
 
 import type { IndexedText } from "./indexed.ts";
-import { Span } from "./span.ts";
-
-/** A span with its text and the words around it, for finding the span again in an edited text. */
-export const Anchor = Schema.Struct({
-  ...Span.fields,
-  selectedText: Schema.String,
-  beforeContext: Schema.String,
-  afterContext: Schema.String,
-});
-export type Anchor = typeof Anchor.Type;
+import type { Anchor } from "./types.ts";
 
 /** Characters of context captured on each side of an anchor, snapped to whole words. */
 const CONTEXT_LENGTH = 60;

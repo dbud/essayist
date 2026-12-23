@@ -2,7 +2,7 @@
 
 import { Context, type Effect } from "effect";
 
-import type { Anchor } from "#/text/anchor.ts";
+import type { Anchor } from "#/text/types.ts";
 import type { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import type { Mark } from "./types.ts";

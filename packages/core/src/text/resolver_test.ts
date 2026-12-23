@@ -2,9 +2,9 @@ import { assertEquals } from "@std/assert";
 import { assertObjectMatch } from "@std/assert/object-match";
 import { test } from "vitest";
 
-import type { Anchor } from "./anchor.ts";
 import { IndexedText } from "./indexed.ts";
 import { resolveAnchors, type ResolveOptions } from "./resolver.ts";
+import type { Anchor } from "./types.ts";
 
 function createAnchor(overrides: Partial<Anchor> & { selectedText: string }): Anchor {
   const {
