@@ -3,7 +3,7 @@ import { signal } from "@preact/signals";
 import { assertEquals } from "@std/assert";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
-import { createCaretSpanIds, EditorSelectionModel } from "./editorSelection.ts";
+import { EditorSelectionModel } from "./editorSelection.ts";
 import { LayoutModel } from "./layout.ts";
 import { LinesModel } from "./lines.ts";
 import type { Spans } from "./spans.ts";
@@ -23,7 +23,7 @@ function createLines() {
   const lines = new LinesModel({
     reviewed,
     spans,
-    caretSpanIds: createCaretSpanIds(selection),
+    caretSpanIds: selection.spanIds,
     layout: new LayoutModel(),
   });
   return { lines, caret: selection.spanIds, active: () => [...lines.activeIds.value] };
@@ -41,7 +41,6 @@ test("LinesModel -- a clicked line stays active until the caret leaves it", () =
   const { lines, caret, active } = createLines();
   caret.value = ["L2"];
   lines.clickedId.value = "L1";
-  caret.value = ["L2"]; // the editor publishes the old caret once more before it jumps
   caret.value = ["L1"];
   caret.value = ["mark", "L1"];
   assertEquals(active(), ["L1"]);

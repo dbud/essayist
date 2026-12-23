@@ -9,6 +9,7 @@ import {
 
 import { defaultEditorSelection } from "#/models/editorSelection.ts";
 
+import { setIfChanged } from "./setIfChanged.ts";
 import { $spanIdsAtSelectionAnchor } from "./spanSelection.ts";
 import type { SelectionExtensionConfig } from "./toolbarStateExtension.ts";
 
@@ -21,7 +22,7 @@ export const SpansAtCursorExtension = defineExtension({
     // element stays transparent.
     const read = (editorState: EditorState) => {
       editorState.read(() => {
-        selection.spanIds.value = $spanIdsAtSelectionAnchor();
+        setIfChanged(selection.spanIds, $spanIdsAtSelectionAnchor());
       });
     };
 

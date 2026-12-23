@@ -1,7 +1,7 @@
 import { buildEditorFromExtensions } from "@lexical/extension";
 import { $createMarkNode, $isMarkNode, $wrapSelectionInMarkNode, MarkNode } from "@lexical/mark";
 import { RichTextExtension } from "@lexical/rich-text";
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertStrictEquals } from "@std/assert";
 import {
   $createParagraphNode,
   $createRangeSelection,
@@ -107,4 +107,16 @@ test("spansAtCursor -- lists the ids of a segment innermost first", () => {
   caretIn(editor, (n) => n.getParent() !== null && $isMarkNode(n.getParent()));
 
   assertEquals(selection.spanIds.value, ["inner", "outer"]);
+});
+
+test("spansAtCursor -- keeps the same ids while the caret moves within a span", () => {
+  selection.spanIds.value = [];
+  const editor = createEditor();
+  buildMarkedEditor(editor, "t3");
+  const inSpan = (n: LexicalNode) => n.getParent() !== null && $isMarkNode(n.getParent());
+  caretIn(editor, inSpan);
+  const ids = selection.spanIds.value;
+  editor.update(() => $getRoot().getAllTextNodes().find(inSpan)?.select(2, 2), { discrete: true });
+
+  assertStrictEquals(selection.spanIds.value, ids);
 });

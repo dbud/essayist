@@ -1,8 +1,6 @@
-import { createModel, type ReadonlySignal, signal } from "@preact/signals";
+import { createModel, signal } from "@preact/signals";
 
 import type { BlockType } from "#/editor/blockFormat.ts";
-
-import { deepComputed } from "./utils/deepComputed.ts";
 
 export interface CaretRect {
   left: number;
@@ -18,7 +16,7 @@ function editorSelection() {
   const strikethrough = signal(false);
   const code = signal(false);
   const inCodeBlock = signal(false);
-  const spanIds = signal<readonly string[]>([]);
+  const spanIds = signal<readonly string[]>([]); // at the caret, innermost first; replaced only when they change
   const caretRect = signal<CaretRect | null>(null);
   const selectionActive = signal(false);
   const emptyParagraph = signal(false);
@@ -47,8 +45,3 @@ export type EditorSelection = InstanceType<typeof EditorSelectionModel>;
 
 /** Sink used as the default config for extensions when no model is injected. */
 export const defaultEditorSelection: EditorSelection = new EditorSelectionModel();
-
-/** The span ids at the caret of the open editor, innermost first. Changes only when the ids do. */
-export function createCaretSpanIds(selection: EditorSelection): ReadonlySignal<readonly string[]> {
-  return deepComputed(() => selection.spanIds.value);
-}
