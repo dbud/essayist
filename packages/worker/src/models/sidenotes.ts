@@ -43,7 +43,7 @@ export interface SidenoteView extends PlacedSidenote {
 
 // An offscreen ghost pinned to a viewport edge by the CSS in GhostSidenote.
 export interface GhostSidenoteView extends SidenoteViewBase {
-  ghost: Edge;
+  edge: Edge;
   trueTop: number; // scroll target on click
   occlusion: number; // the fraction (0..1) of the ghost covered by the panel
 }
@@ -149,7 +149,7 @@ function sidenotes({ marks, layout }: SidenotesDeps) {
       key: `${sidenote.key}:ghost-${edge}`,
       entry: sidenote.entry,
       trueTop: sidenote.top,
-      ghost: edge,
+      edge,
       occlusion,
     };
   };

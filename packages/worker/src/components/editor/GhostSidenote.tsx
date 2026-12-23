@@ -17,9 +17,9 @@ interface GhostSidenoteProps {
 }
 
 export default function GhostSidenote({ view, scrollContainerRef, color }: GhostSidenoteProps) {
-  const { entry, ghost, trueTop, occlusion } = view;
+  const { entry, edge, trueTop, occlusion } = view;
   const { mark, ordinal } = entry;
-  const Icon = ghost === "bottom" ? MoveDown : MoveUp;
+  const Icon = edge === "bottom" ? MoveDown : MoveUp;
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   return (
     // Full-height slot with a flow origin at the column top so the sticky card is always in the
@@ -27,7 +27,7 @@ export default function GhostSidenote({ view, scrollContainerRef, color }: Ghost
     <div class="ghost-slot">
       <div
         class={`sidenote is-ghost ${entry.active ? "is-active" : ""}${
-          ghost === "bottom" ? " ghost-bottom" : ""
+          edge === "bottom" ? " ghost-bottom" : ""
         }`}
         style={{
           "--mark-color": color,
