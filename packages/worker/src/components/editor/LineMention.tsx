@@ -10,8 +10,10 @@ import { activeEditor } from "#/signals/activeEditor.ts";
  * line has no text in the editor.
  */
 export function LineMention({ line }: { line: number }) {
-  const { spans, hoveredId, clickedId } = useEditorModels().lines;
+  const { spans, numbers, hoveredId, clickedId } = useEditorModels().lines;
   const id = lineSpanId(line);
+  // A line past the end of the text keeps the number from the comment.
+  const number = numbers.value.get(line) ?? String(line);
   const enter = () => {
     hoveredId.value = id;
   };
@@ -22,12 +24,12 @@ export function LineMention({ line }: { line: number }) {
   useEffect(() => leave, [id]);
 
   const length = spans.value.get(id)?.length ?? 0;
-  if (length === 0) return <>§{line}</>;
+  if (length === 0) return <>§{number}</>;
   return (
     <button
       type="button"
       class="cursor-pointer text-accent underline"
-      title={`Jump to line ${line}`}
+      title={`Jump to section ${number}`}
       onMouseEnter={enter}
       onMouseLeave={leave}
       onFocus={enter}
@@ -39,7 +41,7 @@ export function LineMention({ line }: { line: number }) {
         activeEditor.value?.dispatchCommand(SELECT_SPAN_COMMAND, id);
       }}
     >
-      §{line}
+      §{number}
     </button>
   );
 }

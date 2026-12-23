@@ -26,16 +26,16 @@ export function LineHighlights({ rects, labels, activeIds }: LineHighlightsProps
       </div>
       {/* Above the text, unlike the bands. */}
       <div class="pointer-events-none absolute inset-0">
-        {labels.map(({ id, line, left, top }) => (
+        {labels.map(({ id, number, left, top }) => (
           <span
             key={id}
             class={`line-label absolute${activeIds.has(id) ? " is-active" : ""}`}
             style={{ left, top }}
           >
             <span aria-hidden class="mark-badge-stroke">
-              §{line}
+              §{number}
             </span>
-            <span class="relative">§{line}</span>
+            <span class="relative">§{number}</span>
           </span>
         ))}
       </div>

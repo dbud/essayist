@@ -61,8 +61,13 @@ test("computeLineLabels -- a label at the first line box of each line with rects
     bandCount: 1,
   });
   const rects = [rect("L3", 50, 10), rect("L3", 0, 30), rect("L5", 0, 60)];
-  assertEquals(computeLineLabels(rects, [3, 4, 5]), [
-    { id: "L3", line: 3, left: 50, top: 10 },
-    { id: "L5", line: 5, left: 0, top: 60 },
+  const numbers = new Map([
+    [3, "2"],
+    [4, "2a"],
+    [5, "3"],
+  ]);
+  assertEquals(computeLineLabels(rects, numbers), [
+    { id: "L3", number: "2", left: 50, top: 10 },
+    { id: "L5", number: "3", left: 0, top: 60 },
   ]);
 });

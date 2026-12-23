@@ -1,4 +1,4 @@
-import { type Anchor, anchorLines, splitLineMentions } from "@essayist/core";
+import { anchorLines, splitLineMentions } from "@essayist/core";
 import { computed, createModel, effect, type ReadonlySignal, signal } from "@preact/signals";
 
 import { computeSpanFragmentRects, type Layout, type SpanFragmentRect } from "./layout.ts";
@@ -12,21 +12,24 @@ export const lineSpanId = (line: number): string => `L${line}`;
 /** A `§N` label at the start of a mentioned line. */
 export interface LineLabel {
   readonly id: string;
-  readonly line: number;
+  readonly number: string;
   readonly left: number;
   readonly top: number;
 }
 
-/** Labels at the start of each of `lines`. `rects` are in document order. */
+/**
+ * Labels with the display `numbers` at the start of the lines with rects. `rects` are in document
+ * order.
+ */
 export function computeLineLabels(
   rects: readonly SpanFragmentRect[],
-  lines: Iterable<number>,
+  numbers: ReadonlyMap<number, string>,
 ): LineLabel[] {
   const firstRects = new Map<string, SpanFragmentRect>();
   for (const rect of rects) if (!firstRects.has(rect.id)) firstRects.set(rect.id, rect);
-  return Array.from(lines).flatMap((line) => {
+  return Array.from(numbers).flatMap(([line, number]) => {
     const rect = firstRects.get(lineSpanId(line));
-    return rect === undefined ? [] : [{ id: rect.id, line, left: rect.left, top: rect.top }];
+    return rect === undefined ? [] : [{ id: rect.id, number, left: rect.left, top: rect.top }];
   });
 }
 
@@ -38,25 +41,26 @@ interface LinesDeps {
 }
 
 function editorLines({ reviewed, spans, caretSpanIds, layout }: LinesDeps) {
-  // Anchors of the mentioned lines, by line number.
-  const anchored = computed((): ReadonlyMap<number, Anchor> => {
+  // Anchors of the mentioned lines, by `lineSpanId`.
+  const anchors = computed((): SpanAnchors => {
     if (reviewed.value === null) return new Map();
     const { marks, text } = reviewed.value;
     const lines = marks.flatMap(({ comment }) =>
       splitLineMentions(comment).flatMap((part) => (typeof part === "string" ? [] : [part.line])),
     );
-    return anchorLines(text, lines);
+    return new Map(
+      Array.from(anchorLines(text, lines), ([line, anchor]) => [lineSpanId(line), anchor]),
+    );
   });
-  const anchors = computed(
-    (): SpanAnchors =>
-      new Map(Array.from(anchored.value, ([line, anchor]) => [lineSpanId(line), anchor])),
-  );
   const lineSpans = spans.track(anchors);
+  const numbers = computed(
+    (): ReadonlyMap<number, string> => reviewed.value?.text.lines.displayNumbers() ?? new Map(),
+  );
 
   const rects = deepComputed(() =>
     computeSpanFragmentRects(layout.fragments.value, new Set(lineSpans.value.keys())),
   );
-  const labels = deepComputed(() => computeLineLabels(rects.value, anchored.value.keys()));
+  const labels = deepComputed(() => computeLineLabels(rects.value, numbers.value));
 
   // Span ids of the line whose mention is hovered or focused, and of the line last jumped to.
   const hoveredId = signal<string | null>(null);
@@ -75,7 +79,7 @@ function editorLines({ reviewed, spans, caretSpanIds, layout }: LinesDeps) {
     });
   }
 
-  return { spans: lineSpans, rects, labels, activeIds, hoveredId, clickedId };
+  return { spans: lineSpans, numbers, rects, labels, activeIds, hoveredId, clickedId };
 }
 
 /**
