@@ -32,6 +32,8 @@ test("computeDiff -- empty old content produces single insert hunk", () => {
       oldEnd: 0,
       newStart: 0,
       newEnd: 11,
+      minOldStart: 0,
+      maxOldStart: 0,
       oldText: "",
       newText: "hello world",
     },
@@ -46,6 +48,8 @@ test("computeDiff -- empty new content produces single delete hunk", () => {
       oldEnd: 11,
       newStart: 0,
       newEnd: 0,
+      minOldStart: 0,
+      maxOldStart: 0,
       oldText: "hello world",
       newText: "",
     },
@@ -193,6 +197,8 @@ test("computeDiff -- text appended to the last word is a pure insert", () => {
       oldEnd: 8,
       newStart: 8,
       newEnd: 15,
+      minOldStart: 7,
+      maxOldStart: 8,
       oldText: "",
       newText: "\n\nMore.",
     },
@@ -258,6 +264,8 @@ test("computeDiff -- change hunk has correct offsets", () => {
       oldEnd: 9,
       newStart: 4,
       newEnd: 8,
+      minOldStart: 4,
+      maxOldStart: 4,
       oldText: "quick",
       newText: "slow",
     },
@@ -272,6 +280,8 @@ test("computeDiff -- delete hunk has correct offsets", () => {
       oldEnd: 10,
       newStart: 4,
       newEnd: 4,
+      minOldStart: 3,
+      maxOldStart: 4,
       oldText: "quick ",
       newText: "",
     },
@@ -300,6 +310,8 @@ test("computeDiff -- insert at the start has correct offsets", () => {
       oldEnd: 0,
       newStart: 0,
       newEnd: 4,
+      minOldStart: 0,
+      maxOldStart: 0,
       oldText: "",
       newText: "The ",
     },
@@ -314,6 +326,8 @@ test("computeDiff -- insert at the end has correct offsets", () => {
       oldEnd: 10,
       newStart: 10,
       newEnd: 13,
+      minOldStart: 10,
+      maxOldStart: 10,
       oldText: "",
       newText: "fox",
     },
@@ -329,6 +343,8 @@ test("computeDiff -- two changes have correct offsets", () => {
       oldEnd: 10,
       newStart: 6,
       newEnd: 14,
+      minOldStart: 6,
+      maxOldStart: 6,
       oldText: "Beta",
       newText: "Modified",
     },
@@ -338,8 +354,29 @@ test("computeDiff -- two changes have correct offsets", () => {
       oldEnd: 22,
       newStart: 21,
       newEnd: 28,
+      minOldStart: 17,
+      maxOldStart: 17,
       oldText: "Delta",
       newText: "Altered",
     },
   ]);
+});
+
+test("computeDiff -- an insert in repeated text can slide across the repeats", () => {
+  const result = compute("a b c", "a b b c");
+  assertEquals(result.length, 1);
+  assertObjectMatch(result[0], { type: "insert", oldStart: 4, minOldStart: 1, maxOldStart: 4 });
+});
+
+test("computeDiff -- a delete in repeated text can slide across the repeats", () => {
+  const result = compute("a b b c", "a b c");
+  assertEquals(result.length, 1);
+  assertObjectMatch(result[0], { type: "delete", oldStart: 4, minOldStart: 1, maxOldStart: 4 });
+});
+
+test("computeDiff -- a hunk slides no further than the hunk next to it", () => {
+  const result = compute("b a ", " b b a a");
+  assertEquals(result.length, 3);
+  assertObjectMatch(result[0], { newText: " ", minOldStart: 0, maxOldStart: 0 });
+  assertObjectMatch(result[1], { newText: "b ", oldStart: 2, minOldStart: 0, maxOldStart: 2 });
 });

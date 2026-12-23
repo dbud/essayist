@@ -8,6 +8,12 @@ export interface DiffHunk {
   oldEnd: number;
   newStart: number;
   newEnd: number;
+  /**
+   * Bounds of `oldStart` within repeated text: an insert or delete can move anywhere between them
+   * with the same result. Both equal `oldStart` for a replace.
+   */
+  minOldStart: number;
+  maxOldStart: number;
   oldText: string;
   newText: string;
 }
@@ -75,8 +81,8 @@ export class DiffTokens {
 DiffTokens satisfies TextIndex<DiffTokens>;
 
 /**
- * Diffs `before` against `after`, aligned by tokens. Each hunk covers only the characters that
- * changed, without the text its old and new sides share at the start and end.
+ * Diffs `before` against `after`, aligned by tokens. Each hunk covers only the changed characters:
+ * the shared start and end of its old and new sides are left out.
  */
 export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[] {
   const oldText = before.text;
@@ -90,6 +96,8 @@ export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[]
         oldEnd: 0,
         newStart: 0,
         newEnd: newText.length,
+        minOldStart: 0,
+        maxOldStart: 0,
         oldText: "",
         newText,
       },
@@ -103,6 +111,8 @@ export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[]
         oldEnd: oldText.length,
         newStart: 0,
         newEnd: 0,
+        minOldStart: 0,
+        maxOldStart: 0,
         oldText,
         newText: "",
       },
@@ -274,7 +284,7 @@ function buildHunks(
 ): DiffHunk[] {
   const oldTokens = before.diffTokens;
   const newTokens = after.diffTokens;
-  const hunks: DiffHunk[] = [];
+  const hunks: Omit<DiffHunk, "minOldStart" | "maxOldStart">[] = [];
   let oldIndex = head;
   let newIndex = head;
   let i = 0;
@@ -322,5 +332,39 @@ function buildHunks(
       newText: after.text.slice(newStart, newEnd),
     });
   }
-  return hunks;
+  return hunks.map((hunk, k) => {
+    const prev = k > 0 ? hunks[k - 1] : undefined;
+    const next = k < hunks.length - 1 ? hunks[k + 1] : undefined;
+    const [left, right] =
+      hunk.type === "insert"
+        ? slack(
+            after.text,
+            hunk.newStart,
+            hunk.newEnd,
+            prev?.newEnd ?? 0,
+            next?.newStart ?? after.text.length,
+          )
+        : hunk.type === "delete"
+          ? slack(
+              before.text,
+              hunk.oldStart,
+              hunk.oldEnd,
+              prev?.oldEnd ?? 0,
+              next?.oldStart ?? before.text.length,
+            )
+          : [0, 0];
+    return { ...hunk, minOldStart: hunk.oldStart - left, maxOldStart: hunk.oldStart + right };
+  });
+}
+
+/**
+ * Returns the left and right slide distances of the edit at `[from, to)` of `text`, between `min`
+ * and `max`. The edit can pass a character equal to the character at its other end.
+ */
+function slack(text: string, from: number, to: number, min: number, max: number): [number, number] {
+  let left = 0;
+  while (from - left > min && text[from - left - 1] === text[to - left - 1]) left++;
+  let right = 0;
+  while (to + right < max && text[from + right] === text[to + right]) right++;
+  return [left, right];
 }
