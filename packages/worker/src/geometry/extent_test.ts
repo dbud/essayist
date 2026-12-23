@@ -1,15 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { test } from "vitest";
 
-import {
-  coveredFraction,
-  firstAfterEdge,
-  hull,
-  lastBeforeEdge,
-  outsideOf,
-  type Extent,
-  extentOf,
-} from "./extent.ts";
+import { coveredFraction, hull, splitByBounds, type Extent, extentOf } from "./extent.ts";
 
 const extent = (top: number, bottom: number): Extent => ({ top, bottom });
 
@@ -29,43 +21,28 @@ test("hull -- a single zero-length extent is kept", () => {
   assertEquals(hull([extent(20, 20)]), extent(20, 20));
 });
 
-test("firstAfterEdge -- strictly past the edge", () => {
-  const extents = [extent(0, 40), extent(50, 120)];
-  assertEquals(
-    firstAfterEdge(extents, (s) => s, 40),
-    extent(50, 120),
-  );
-  assertEquals(
-    firstAfterEdge(extents, (s) => s, 39),
-    extent(0, 40),
-  );
-  assertEquals(
-    firstAfterEdge(extents, (s) => s, 120),
-    undefined,
-  );
+test("splitByBounds -- touching an edge is inside, and each part keeps the order", () => {
+  const bounds = extent(100, 400);
+  const items = [
+    extent(0, 90),
+    extent(50, 150),
+    extent(100, 200),
+    extent(300, 400),
+    extent(350, 450),
+  ];
+  assertEquals(splitByBounds(items, bounds), {
+    before: [extent(0, 90), extent(50, 150)],
+    inside: [extent(100, 200), extent(300, 400)],
+    after: [extent(350, 450)],
+  });
 });
 
-test("lastBeforeEdge -- strictly before the edge", () => {
-  const extents = [extent(0, 40), extent(50, 120)];
-  assertEquals(
-    lastBeforeEdge(extents, (s) => s, 50),
-    extent(0, 40),
-  );
-  assertEquals(
-    lastBeforeEdge(extents, (s) => s, 51),
-    extent(50, 120),
-  );
-  assertEquals(
-    lastBeforeEdge(extents, (s) => s, 0),
-    undefined,
-  );
-});
-
-test("outsideOf -- boundary alignment counts as inside", () => {
-  const window = extent(100, 400);
-  assertEquals(outsideOf(extent(100, 400), window), false);
-  assertEquals(outsideOf(extent(99, 400), window), true);
-  assertEquals(outsideOf(extent(100, 401), window), true);
+test("splitByBounds -- an item past both edges is before", () => {
+  assertEquals(splitByBounds([extent(50, 450)], extent(100, 400)), {
+    before: [extent(50, 450)],
+    inside: [],
+    after: [],
+  });
 });
 
 test("coveredFraction -- none, partial, full, degenerate", () => {

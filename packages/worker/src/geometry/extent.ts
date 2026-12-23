@@ -21,24 +21,23 @@ export function hull(extents: readonly Extent[]): Extent | undefined {
   return top <= bottom ? { top, bottom } : undefined;
 }
 
-// First item whose extent reaches past an edge. Strict: an extent ending exactly at the edge does
-// not cross it.
-export const firstAfterEdge = <T>(
+// Splits `items` by `bounds` into `before` (starting above it), `after` (ending below it) and
+// `inside`, each in the order of `items`. Touching an edge counts as inside, and an item past both
+// edges goes in `before`.
+export function splitByBounds<T extends Extent>(
   items: readonly T[],
-  extent: (item: T) => Extent,
-  edge: number,
-): T | undefined => items.find((item) => extent(item).bottom > edge);
-
-// Last item whose extent starts before an edge. Strict: an extent starting exactly at the edge is
-// not before it.
-export const lastBeforeEdge = <T>(
-  items: readonly T[],
-  extent: (item: T) => Extent,
-  edge: number,
-): T | undefined => items.findLast((item) => extent(item).top < edge);
-
-export const outsideOf = (extent: Extent, bounds: Extent): boolean =>
-  extent.top < bounds.top || extent.bottom > bounds.bottom;
+  bounds: Extent,
+): { before: T[]; inside: T[]; after: T[] } {
+  const before: T[] = [];
+  const inside: T[] = [];
+  const after: T[] = [];
+  for (const item of items) {
+    if (item.top < bounds.top) before.push(item);
+    else if (item.bottom > bounds.bottom) after.push(item);
+    else inside.push(item);
+  }
+  return { before, inside, after };
+}
 
 // The fraction (0..1) of `extent` that `cover` covers.
 export function coveredFraction(extent: Extent, cover: Extent): number {

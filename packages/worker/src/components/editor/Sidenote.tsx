@@ -7,12 +7,11 @@ import { MarkComment } from "./MarkComment.tsx";
 
 interface SidenoteProps {
   view: SidenoteView;
-  hidden: boolean;
   color: string;
 }
 
-export default function Sidenote({ view, hidden, color }: SidenoteProps) {
-  const { entry, top } = view;
+export default function Sidenote({ view, color }: SidenoteProps) {
+  const { entry, top, hidden } = view;
   const { mark, ordinal, active } = entry;
   return (
     <div

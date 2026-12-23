@@ -2,6 +2,7 @@ import { computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
+import { type Extent, extentOf, splitByBounds } from "#/geometry/extent.ts";
 import {
   SidenoteLayout,
   type SidenoteLayoutMode,
@@ -31,9 +32,12 @@ interface SidenoteViewBase {
   entry: SidenoteEntry;
 }
 
-export interface SidenoteView extends SidenoteViewBase {
-  top: number;
-  height: number; // measured height, 0 while unmeasured
+// A sidenote with its extent in the column; `bottom` equals `top` until its height is measured.
+interface PlacedSidenote extends SidenoteViewBase, Extent {}
+
+export interface SidenoteView extends PlacedSidenote {
+  // Unmeasured, or past a viewport edge in aside mode.
+  hidden: boolean;
 }
 
 // An offscreen ghost pinned to a viewport edge by the CSS in GhostSidenote.
@@ -100,34 +104,49 @@ function sidenotes({ marks, layout }: SidenotesDeps) {
     });
   });
 
-  const views = deepComputed((): SidenoteView[] =>
+  const placed = deepComputed((): PlacedSidenote[] =>
     entries.value.flatMap((entry) => {
       const top = sidenoteTops.value.get(entry.mark.id);
       if (top === undefined) return [];
-      return [{ key: entry.mark.id, entry, top, height: heights.value.get(entry.mark.id) ?? 0 }];
+      const bottom = top + (heights.value.get(entry.mark.id) ?? 0);
+      return [{ key: entry.mark.id, entry, top, bottom }];
     }),
   );
 
-  // The nearest sidenote extending past this viewport edge, with a measured height. Strict:
-  // at exact alignment the real sidenote wins and no ghost mounts. Ghosts render beneath real
-  // sidenotes, which hide them where they overlap. In stacked mode, sidenotes scroll with the text,
-  // so there are no ghosts.
-  const edgeGhost = (direction: "top" | "bottom"): GhostSidenoteView | undefined => {
-    if (layoutMode.value === "stacked") return undefined;
-    const vh = viewportHeight.value;
-    if (vh <= 0) return undefined;
-    const vTop = scrollTop.value;
-    const vBottom = vTop + vh;
-    const candidate =
-      direction === "bottom"
-        ? views.value.find((v) => v.top + v.height > vBottom)
-        : views.value.findLast((v) => v.top < vTop);
-    if (!candidate || candidate.height <= 0) return undefined;
-    const { entry, top } = candidate;
+  // The visible part of the scroll container, in content coordinates; null until measured.
+  const viewport = computed((): Extent | null =>
+    viewportHeight.value > 0
+      ? extentOf({ top: scrollTop.value, height: viewportHeight.value })
+      : null,
+  );
+
+  // In aside mode, the measured sidenotes split by the viewport. A sidenote touching an edge is in
+  // view and gets no ghost. Null in stacked mode, where sidenotes scroll with the text, and until
+  // the viewport is measured.
+  const split = computed(() => {
+    if (layoutMode.value === "stacked" || viewport.value === null) return null;
+    const withHeights = placed.value.filter(({ key }) => heights.value.has(key));
+    return splitByBounds(withHeights, viewport.value);
+  });
+
+  const views = deepComputed((): SidenoteView[] => {
+    const { before = [], after = [] } = split.value ?? {};
+    const outside = new Set([...before, ...after].map(({ key }) => key));
+    return placed.value.map((view) => ({
+      ...view,
+      hidden: !heights.value.has(view.key) || outside.has(view.key),
+    }));
+  });
+
+  // The nearest sidenote past this viewport edge. Ghosts render beneath real sidenotes, which hide
+  // them where they overlap.
+  const edgeGhost = (direction: "top" | "bottom"): GhostSidenoteView | null => {
+    const view = direction === "top" ? split.value?.before.at(-1) : split.value?.after.at(0);
+    if (view === undefined) return null;
     return {
-      key: `${entry.mark.id}:ghost-${direction}`,
-      entry,
-      trueTop: top,
+      key: `${view.key}:ghost-${direction}`,
+      entry: view.entry,
+      trueTop: view.top,
       ghost: direction,
     };
   };

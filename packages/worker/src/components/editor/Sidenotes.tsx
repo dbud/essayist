@@ -1,7 +1,6 @@
 import { useElementHeights } from "#/hooks/useElementHeights.ts";
 import type { ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
 import { usePreferences } from "#/models/preferences.ts";
-import type { SidenoteView } from "#/models/sidenotes.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
 import GhostSidenote from "./GhostSidenote.tsx";
@@ -29,15 +28,6 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
     deps: [entries.value, viewerFont.value],
   });
 
-  // Sidenotes stay invisible until measured. In aside mode they are also invisible whenever they
-  // extend past a viewport edge, where the pinned ghost takes over. At exact edge alignment the
-  // regular sidenote wins: visible, with no ghost -- so a ghost click lands on the solid note.
-  const isHidden = (v: SidenoteView) =>
-    !heights.value.has(v.entry.mark.id) ||
-    (!stacked &&
-      viewportHeight.value > 0 &&
-      (v.top < scrollTop.value || v.top + v.height > scrollTop.value + viewportHeight.value));
-
   // Ghost boxes in content coordinates; absent ghosts fall outside the panel derivation via
   // infinities.
   const topGhostHeight = topGhost.value
@@ -57,14 +47,11 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
   // head of the bottom ghost, when it pokes above) to the last visible note (or the tail of the top
   // ghost, when it hangs below), and occludes the ghost parts in between. The edge-anchored parts
   // of the ghosts outside the panel stay visible.
-  const visible = views.value.filter((v) => !isHidden(v));
+  const visible = views.value.filter((v) => !v.hidden);
   const first = visible.at(0);
   const last = visible.at(-1);
   const panelTop = Math.min(first ? first.top : Number.POSITIVE_INFINITY, bottomGhostTop);
-  const panelBottom = Math.max(
-    last ? last.top + last.height : Number.NEGATIVE_INFINITY,
-    topGhostBottom,
-  );
+  const panelBottom = Math.max(last ? last.bottom : Number.NEGATIVE_INFINITY, topGhostBottom);
   const hasPanel = !stacked && panelTop < panelBottom;
 
   // The panel casts a shadow onto a ghost only while its edge sits inside the box of that ghost
@@ -114,7 +101,7 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
         />
       )}
       {views.value.map((v) => (
-        <Sidenote key={v.key} view={v} hidden={isHidden(v)} color={v.entry.color} />
+        <Sidenote key={v.key} view={v} color={v.entry.color} />
       ))}
     </div>
   );
