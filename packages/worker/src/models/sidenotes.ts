@@ -2,7 +2,8 @@ import { computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
-import { coveredFraction, type Extent, extentOf, hull, splitByBounds } from "#/geometry/extent.ts";
+import { asideView, type Edge } from "#/geometry/asideView.ts";
+import { type Extent, extentOf } from "#/geometry/extent.ts";
 import {
   SidenoteLayout,
   type SidenoteLayoutMode,
@@ -34,15 +35,6 @@ interface SidenoteViewBase {
 
 // A sidenote with its extent in the column; `bottom` equals `top` until its height is measured.
 interface PlacedSidenote extends SidenoteViewBase, Extent {}
-
-type Edge = "top" | "bottom";
-
-// The nearest sidenote past a viewport edge, and its extent when pinned to that edge.
-interface EdgeSidenote {
-  sidenote: PlacedSidenote;
-  edge: Edge;
-  pinned: Extent;
-}
 
 export interface SidenoteView extends PlacedSidenote {
   // Unmeasured, or past a viewport edge in aside mode.
@@ -130,68 +122,39 @@ function sidenotes({ marks, layout }: SidenotesDeps) {
       : null,
   );
 
-  // In aside mode, the measured sidenotes split by the viewport. A sidenote touching an edge is in
-  // view and gets no ghost. Null in stacked mode, where sidenotes scroll with the text, and until
-  // the viewport is measured.
-  const split = computed(() => {
+  // The aside view of the measured sidenotes; null in stacked mode, where sidenotes scroll with the
+  // text, and until the viewport is measured.
+  const aside = computed(() => {
     if (layoutMode.value === "stacked" || viewport.value === null) return null;
     const withHeights = placed.value.filter(({ key }) => heights.value.has(key));
-    return splitByBounds(withHeights, viewport.value);
+    return asideView(withHeights, viewport.value);
   });
 
   const views = deepComputed((): SidenoteView[] => {
-    const { before = [], after = [] } = split.value ?? {};
-    const outside = new Set([...before, ...after].map(({ key }) => key));
+    const inside = aside.value && new Set(aside.value.inside.map(({ key }) => key));
     return placed.value.map((view) => ({
       ...view,
-      hidden: !heights.value.has(view.key) || outside.has(view.key),
+      hidden: !heights.value.has(view.key) || (inside !== null && !inside.has(view.key)),
     }));
   });
 
-  const atEdge = (edge: Edge): EdgeSidenote | null => {
-    const bounds = viewport.value;
-    const sidenote = edge === "top" ? split.value?.before.at(-1) : split.value?.after.at(0);
-    if (sidenote === undefined || bounds === null) return null;
-    const height = sidenote.bottom - sidenote.top;
-    const pinned: Extent =
-      edge === "top"
-        ? { top: bounds.top, bottom: bounds.top + height }
-        : { top: bounds.bottom - height, bottom: bounds.bottom };
-    return { sidenote, edge, pinned };
-  };
-  const topEdge = computed(() => atEdge("top"));
-  const bottomEdge = computed(() => atEdge("bottom"));
-
-  // The paper panel behind the sidenotes in view: from the first of them, or the top of the bottom
-  // ghost if higher, to the last of them, or the bottom of the top ghost if lower.
-  const panel = computed((): Extent | null => {
-    if (split.value === null) return null;
-    const inView = hull(split.value.inside);
-    const top = Math.min(
-      inView?.top ?? Number.POSITIVE_INFINITY,
-      bottomEdge.value?.pinned.top ?? Number.POSITIVE_INFINITY,
-    );
-    const bottom = Math.max(
-      inView?.bottom ?? Number.NEGATIVE_INFINITY,
-      topEdge.value?.pinned.bottom ?? Number.NEGATIVE_INFINITY,
-    );
-    return top < bottom ? { top, bottom } : null;
-  });
+  const panel = computed(() => aside.value?.panel ?? null);
 
   // Ghosts render beneath real sidenotes and the panel, which hide them where they overlap.
-  const ghost = (at: EdgeSidenote | null): GhostSidenoteView | null => {
-    if (at === null) return null;
-    const { sidenote, edge, pinned } = at;
+  const ghost = (edge: Edge): GhostSidenoteView | null => {
+    const pinned = aside.value?.pinned[edge] ?? null;
+    if (pinned === null) return null;
+    const { sidenote, occlusion } = pinned;
     return {
       key: `${sidenote.key}:ghost-${edge}`,
       entry: sidenote.entry,
       trueTop: sidenote.top,
       ghost: edge,
-      occlusion: panel.value === null ? 0 : coveredFraction(pinned, panel.value),
+      occlusion,
     };
   };
-  const topGhost = computed(() => ghost(topEdge.value));
-  const bottomGhost = computed(() => ghost(bottomEdge.value));
+  const topGhost = computed(() => ghost("top"));
+  const bottomGhost = computed(() => ghost("bottom"));
 
   return {
     heights,
