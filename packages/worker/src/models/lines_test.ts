@@ -5,7 +5,7 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 
 import { EditorSelectionModel } from "./editorSelection.ts";
 import { LayoutModel } from "./layout.ts";
-import { LinesModel } from "./lines.ts";
+import { computeLineLabels, LinesModel } from "./lines.ts";
 import type { Spans } from "./spans.ts";
 
 beforeEach(() => {
@@ -48,4 +48,21 @@ test("LinesModel -- a clicked line stays active until the caret leaves it", () =
   assertEquals(active(), []);
   caret.value = ["L1"];
   assertEquals(active(), []);
+});
+
+test("computeLineLabels -- a label at the first line box of each line with rects", () => {
+  const rect = (id: string, left: number, top: number) => ({
+    id,
+    left,
+    top,
+    width: 100,
+    height: 20,
+    order: 0,
+    bandCount: 1,
+  });
+  const rects = [rect("L3", 50, 10), rect("L3", 0, 30), rect("L5", 0, 60)];
+  assertEquals(computeLineLabels(rects, [3, 4, 5]), [
+    { id: "L3", line: 3, left: 50, top: 10 },
+    { id: "L5", line: 5, left: 0, top: 60 },
+  ]);
 });
