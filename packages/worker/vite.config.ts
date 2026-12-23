@@ -36,10 +36,11 @@ function moduleBindings(environment: string, bindings: Record<string, string>): 
   };
 }
 
+const output = ".cloudflare/output/v1/workers/default";
+
 // Uploads both bundles' source maps to Sentry when the deploy envs the plugin (SENTRY_AUTH_TOKEN,
 // SENTRY_RELEASE, SENTRY_ORG, SENTRY_PROJECT); anything missing logs a warning and skips. Client
 // maps are deleted after upload so the public assets never serve sources.
-const output = ".cloudflare/output/v1/workers/default";
 const sentryMaps = sentryVitePlugin({
   telemetry: false,
   errorHandler: (error) => console.warn(error),

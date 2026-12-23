@@ -33,8 +33,7 @@ interface RuntimeCell {
   readonly runtime: WorkerRuntime;
 }
 
-/** Claude through the model server of `vite dev` when `DEV_MODEL_URL` is set; the stub otherwise.
-/** */
+/** Claude through the model server of `vite dev` when `DEV_MODEL_URL` is set, else the stub. */
 function layerModelClient(e: WorkerEnv): Layer.Layer<ModelClient> {
   if (import.meta.env.DEV && e.devModelUrl !== undefined) {
     return ModelClient.layer.pipe(
