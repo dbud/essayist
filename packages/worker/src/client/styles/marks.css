@@ -103,6 +103,18 @@
     inset: 0;
     -webkit-text-stroke: 1.5px var(--color-paper);
   }
+  /* A mirrored badge, ending just before the start of the line. */
+  .line-label {
+    @apply font-semibold text-accent;
+    font-size: 0.7em;
+    line-height: 1;
+    transform: translate(calc(-100% - 0.3em), -0.3em);
+    opacity: 0;
+    transition: opacity 200ms ease;
+    &.is-active {
+      opacity: 1;
+    }
+  }
   .sidenote-panel {
     @apply pointer-events-none absolute inset-x-0 bg-paper;
     --panel-bleed: -1.5rem;
