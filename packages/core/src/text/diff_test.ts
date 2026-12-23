@@ -61,8 +61,8 @@ test("computeDiff -- single word replaced", () => {
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
     type: "replace",
-    oldText: "quick ",
-    newText: "slow ",
+    oldText: "quick",
+    newText: "slow",
   });
 });
 
@@ -91,8 +91,8 @@ test("computeDiff -- two separate changes", () => {
   assertEquals(result.length, 2);
   assertObjectMatch(result[0], {
     type: "replace",
-    oldText: "Beta ",
-    newText: "Modified ",
+    oldText: "Beta",
+    newText: "Modified",
   });
   assertObjectMatch(result[1], {
     type: "replace",
@@ -106,8 +106,8 @@ test("computeDiff -- change at beginning", () => {
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
     type: "replace",
-    oldText: "Hello ",
-    newText: "Goodbye ",
+    oldText: "Hello",
+    newText: "Goodbye",
   });
 });
 
@@ -118,8 +118,8 @@ test("computeDiff -- prose: one word changed in paragraph", () => {
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
     type: "replace",
-    oldText: "dedication.",
-    newText: "commitment.",
+    oldText: "dedication",
+    newText: "commitment",
   });
 });
 
@@ -171,18 +171,32 @@ The third paragraph is about publishing.`,
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
     type: "replace",
-    oldText: "editing.\n",
-    newText: "revising.\n",
+    oldText: "edit",
+    newText: "revis",
   });
 });
 
-test("computeDiff -- punctuation attached to words", () => {
+test("computeDiff -- a hunk leaves out the punctuation both sides share", () => {
   const result = compute("Hello, world!", "Hello, universe!");
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    oldText: "world!",
-    newText: "universe!",
+    oldText: "world",
+    newText: "universe",
   });
+});
+
+test("computeDiff -- text appended to the last word is a pure insert", () => {
+  assertEquals(compute("can run.", "can run.\n\nMore."), [
+    {
+      type: "insert",
+      oldStart: 8,
+      oldEnd: 8,
+      newStart: 8,
+      newEnd: 15,
+      oldText: "",
+      newText: "\n\nMore.",
+    },
+  ]);
 });
 
 test("computeDiff -- multiple spaces between words", () => {
@@ -198,8 +212,8 @@ test("computeDiff -- newlines are preserved in tokens", () => {
   const result = compute("Line one.\nLine two.", "Line one.\nLine three.");
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
-    oldText: "two.",
-    newText: "three.",
+    oldText: "wo",
+    newText: "hree",
   });
 });
 
@@ -218,8 +232,8 @@ test("computeDiff -- single character difference", () => {
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
     type: "replace",
-    oldText: "cat",
-    newText: "car",
+    oldText: "t",
+    newText: "r",
   });
 });
 
@@ -231,8 +245,8 @@ test("computeDiff -- long prose with single word change", () => {
   assertEquals(result.length, 1);
   assertObjectMatch(result[0], {
     type: "replace",
-    oldText: "emotions ",
-    newText: "feelings ",
+    oldText: "emotion",
+    newText: "feeling",
   });
 });
 
@@ -241,11 +255,11 @@ test("computeDiff -- change hunk has correct offsets", () => {
     {
       type: "replace",
       oldStart: 4,
-      oldEnd: 10,
+      oldEnd: 9,
       newStart: 4,
-      newEnd: 9,
-      oldText: "quick ",
-      newText: "slow ",
+      newEnd: 8,
+      oldText: "quick",
+      newText: "slow",
     },
   ]);
 });
@@ -312,11 +326,11 @@ test("computeDiff -- two changes have correct offsets", () => {
     {
       type: "replace",
       oldStart: 6,
-      oldEnd: 11,
+      oldEnd: 10,
       newStart: 6,
-      newEnd: 15,
-      oldText: "Beta ",
-      newText: "Modified ",
+      newEnd: 14,
+      oldText: "Beta",
+      newText: "Modified",
     },
     {
       type: "replace",

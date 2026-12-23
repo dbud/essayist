@@ -74,7 +74,10 @@ export class DiffTokens {
 
 DiffTokens satisfies TextIndex<DiffTokens>;
 
-/** Compute a token-level diff from `before` to `after`. */
+/**
+ * Diffs `before` against `after`, aligned by tokens. Each hunk covers only the characters that
+ * changed, without the text its old and new sides share at the start and end.
+ */
 export function computeDiff(before: IndexedText, after: IndexedText): DiffHunk[] {
   const oldText = before.text;
   const newText = after.text;
@@ -289,10 +292,26 @@ function buildHunks(
       else if (ops[i] === INS) newIndex++;
       else unreachable(`buildHunks: unknown op type ${ops[i]}`);
     }
-    const oldStart = oldTokens.start(oldFrom);
-    const oldEnd = oldTokens.start(oldIndex);
-    const newStart = newTokens.start(newFrom);
-    const newEnd = newTokens.start(newIndex);
+    let oldStart = oldTokens.start(oldFrom);
+    let oldEnd = oldTokens.start(oldIndex);
+    let newStart = newTokens.start(newFrom);
+    let newEnd = newTokens.start(newIndex);
+    while (
+      oldStart < oldEnd &&
+      newStart < newEnd &&
+      before.text[oldStart] === after.text[newStart]
+    ) {
+      oldStart++;
+      newStart++;
+    }
+    while (
+      oldStart < oldEnd &&
+      newStart < newEnd &&
+      before.text[oldEnd - 1] === after.text[newEnd - 1]
+    ) {
+      oldEnd--;
+      newEnd--;
+    }
     hunks.push({
       type: oldStart === oldEnd ? "insert" : newStart === newEnd ? "delete" : "replace",
       oldStart,
