@@ -3,7 +3,7 @@ import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
 import { asideView, type Edge } from "#/geometry/asideView.ts";
-import { type Extent, extentOf } from "#/geometry/extent.ts";
+import { type Extent, extentOf, hull } from "#/geometry/extent.ts";
 import {
   SidenoteLayout,
   type SidenoteLayoutMode,
@@ -115,6 +115,8 @@ function sidenotes({ marks, layout }: SidenotesDeps) {
     }),
   );
 
+  const bottom = computed(() => hull(placed.value)?.bottom ?? 0);
+
   // The visible part of the scroll container, in content coordinates; null until measured.
   const viewport = computed((): Extent | null =>
     viewportHeight.value > 0
@@ -164,6 +166,7 @@ function sidenotes({ marks, layout }: SidenotesDeps) {
     topGhost,
     bottomGhost,
     panel,
+    bottom,
     scrollTop,
     viewportHeight,
     viewportWidthRem,

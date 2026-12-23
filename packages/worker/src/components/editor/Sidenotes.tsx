@@ -13,7 +13,8 @@ interface SidenotesProps {
 export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
   const { sidenotes } = useEditorModels();
   const { viewerFont } = usePreferences();
-  const { viewportHeight, heights, entries, views, topGhost, bottomGhost, panel } = sidenotes;
+  const { viewportHeight, heights, entries, views, topGhost, bottomGhost, panel, bottom } =
+    sidenotes;
   // Measure rendered sidenote heights for stacking. Re-measure when the entries or the font change
   // and on marks-column width changes. `entries` is independent of `heights`, so this can't cycle
   // with its own output. Sidenotes stay visibility:hidden until measured so the unstacked first
@@ -28,7 +29,14 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
   const bottomOcclusion = bottomGhost.value?.occlusion ?? 0;
 
   return (
-    <div class="relative h-full" ref={innerRef} style={{ "--vp-h": `${viewportHeight.value}px` }}>
+    <div
+      class="relative h-full"
+      ref={innerRef}
+      style={{
+        "--vp-h": `${viewportHeight.value}px`,
+        minHeight: `calc(${bottom.value}px + var(--content-pad-bottom))`,
+      }}
+    >
       {/* Ghost slots render first, so real sidenotes paint over them. */}
       {bottomGhost.value && (
         <GhostSidenote

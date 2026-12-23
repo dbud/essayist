@@ -85,3 +85,8 @@ test("SidenotesModel -- stacked sidenotes have no ghosts or panel", () => {
   assertEquals(ghostKeys(sidenotes), [undefined, undefined]);
   assertEquals(sidenotes.panel.value, null);
 });
+
+test("SidenotesModel -- the bottom is the bottom of the lowest sidenote", () => {
+  const sidenotes = createSidenotes();
+  assertEquals(sidenotes.bottom.value, 1000);
+});

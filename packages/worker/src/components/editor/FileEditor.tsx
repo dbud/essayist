@@ -147,7 +147,7 @@ function FileSurface({
 
   return (
     <div
-      class={`isolate content-layout relative bg-paper min-h-full${
+      class={`isolate file-surface content-layout relative bg-paper min-h-full${
         withSidePane && layoutMode === "aside" ? " content-layout--side" : ""
       }`}
       data-sidenote-layout={layoutMode}
@@ -165,7 +165,7 @@ function FileSurface({
               versionId={versionId}
               initialState={file.state.value}
               onChange={file.setModifiedState}
-              className="content-main pt-28 pb-32"
+              className="content-main pt-28 pb-(--content-pad-bottom)"
             />
             <LineHighlights rects={lines.rects.value} activeIds={lines.activeIds.value} />
             <MarkHighlights
@@ -178,7 +178,7 @@ function FileSurface({
             <Caret rect={selection.caretRect} />
           </>
         ) : (
-          <div class="content-main pt-28 pb-32">
+          <div class="content-main pt-28 pb-(--content-pad-bottom)">
             <p class="text-ink/70">{file.loading.value ? "loading" : "empty"}</p>
           </div>
         )}

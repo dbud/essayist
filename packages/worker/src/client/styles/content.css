@@ -32,3 +32,7 @@
     @apply pr-10;
   }
 }
+
+@utility file-surface {
+  --content-pad-bottom: calc(var(--spacing) * 32);
+}
