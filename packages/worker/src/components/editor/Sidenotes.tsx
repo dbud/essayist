@@ -6,8 +6,6 @@ import { useEditorModels } from "#/pages/editor/models.ts";
 import GhostSidenote from "./GhostSidenote.tsx";
 import Sidenote from "./Sidenote.tsx";
 
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-
 interface SidenotesProps {
   scrollContainerRef: ScrollContainerRef;
 }
@@ -15,9 +13,7 @@ interface SidenotesProps {
 export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
   const { sidenotes } = useEditorModels();
   const { viewerFont } = usePreferences();
-  const { scrollTop, viewportHeight, layoutMode, heights, entries, views, topGhost, bottomGhost } =
-    sidenotes;
-  const stacked = layoutMode.value === "stacked";
+  const { viewportHeight, heights, entries, views, topGhost, bottomGhost, panel } = sidenotes;
   // Measure rendered sidenote heights for stacking. Re-measure when the entries or the font change
   // and on marks-column width changes. `entries` is independent of `heights`, so this can't cycle
   // with its own output. Sidenotes stay visibility:hidden until measured so the unstacked first
@@ -28,43 +24,8 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
     deps: [entries.value, viewerFont.value],
   });
 
-  // Ghost boxes in content coordinates; absent ghosts fall outside the panel derivation via
-  // infinities.
-  const topGhostHeight = topGhost.value
-    ? (heights.value.get(topGhost.value.entry.mark.id) ?? 0)
-    : 0;
-  const bottomGhostHeight = bottomGhost.value
-    ? (heights.value.get(bottomGhost.value.entry.mark.id) ?? 0)
-    : 0;
-  const topGhostBottom = topGhost.value
-    ? scrollTop.value + topGhostHeight
-    : Number.NEGATIVE_INFINITY;
-  const bottomGhostTop = bottomGhost.value
-    ? scrollTop.value + viewportHeight.value - bottomGhostHeight
-    : Number.POSITIVE_INFINITY;
-
-  // Paper panel behind the fully-visible sidenotes: it spans from the first visible note (or the
-  // head of the bottom ghost, when it pokes above) to the last visible note (or the tail of the top
-  // ghost, when it hangs below), and occludes the ghost parts in between. The edge-anchored parts
-  // of the ghosts outside the panel stay visible.
-  const visible = views.value.filter((v) => !v.hidden);
-  const first = visible.at(0);
-  const last = visible.at(-1);
-  const panelTop = Math.min(first ? first.top : Number.POSITIVE_INFINITY, bottomGhostTop);
-  const panelBottom = Math.max(last ? last.bottom : Number.NEGATIVE_INFINITY, topGhostBottom);
-  const hasPanel = !stacked && panelTop < panelBottom;
-
-  // The panel casts a shadow onto a ghost only while its edge sits inside the box of that ghost
-  // (partial coverage).
-  const coversTopGhost = hasPanel && panelTop < topGhostBottom;
-  const coversBottomGhost = hasPanel && panelBottom > bottomGhostTop;
-
-  // Partial occlusion of each ghost (0..1): drives the fade of the ghost and the panel shadow
-  // intensity.
-  const topOcclusion =
-    topGhost.value && hasPanel ? clamp((topGhostBottom - panelTop) / topGhostHeight) : 0;
-  const bottomOcclusion =
-    bottomGhost.value && hasPanel ? clamp((panelBottom - bottomGhostTop) / bottomGhostHeight) : 0;
+  const topOcclusion = topGhost.value?.occlusion ?? 0;
+  const bottomOcclusion = bottomGhost.value?.occlusion ?? 0;
 
   return (
     <div class="relative h-full" ref={innerRef} style={{ "--vp-h": `${viewportHeight.value}px` }}>
@@ -74,7 +35,6 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
           key={bottomGhost.value.key}
           view={bottomGhost.value}
           scrollContainerRef={scrollContainerRef}
-          occlusion={bottomOcclusion}
           color={bottomGhost.value.entry.color}
         />
       )}
@@ -83,18 +43,18 @@ export default function Sidenotes({ scrollContainerRef }: SidenotesProps) {
           key={topGhost.value.key}
           view={topGhost.value}
           scrollContainerRef={scrollContainerRef}
-          occlusion={topOcclusion}
           color={topGhost.value.entry.color}
         />
       )}
-      {hasPanel && (
+      {/* The panel casts a shadow onto overlapping ghosts. */}
+      {panel.value && (
         <div
-          class={`sidenote-panel${coversTopGhost ? " is-covered-top" : ""}${
-            coversBottomGhost ? " is-covered-bottom" : ""
+          class={`sidenote-panel${topOcclusion > 0 ? " is-covered-top" : ""}${
+            bottomOcclusion > 0 ? " is-covered-bottom" : ""
           }`}
           style={{
-            top: panelTop,
-            height: panelBottom - panelTop,
+            top: panel.value.top,
+            height: panel.value.bottom - panel.value.top,
             "--occlusion-top": String(topOcclusion),
             "--occlusion-bottom": String(bottomOcclusion),
           }}

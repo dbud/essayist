@@ -13,17 +13,11 @@ import { MarkComment } from "./MarkComment.tsx";
 interface GhostSidenoteProps {
   view: GhostSidenoteView;
   scrollContainerRef: ScrollContainerRef;
-  occlusion: number;
   color: string;
 }
 
-export default function GhostSidenote({
-  view,
-  scrollContainerRef,
-  occlusion,
-  color,
-}: GhostSidenoteProps) {
-  const { entry, ghost, trueTop } = view;
+export default function GhostSidenote({ view, scrollContainerRef, color }: GhostSidenoteProps) {
+  const { entry, ghost, trueTop, occlusion } = view;
   const { mark, ordinal } = entry;
   const Icon = ghost === "bottom" ? MoveDown : MoveUp;
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");

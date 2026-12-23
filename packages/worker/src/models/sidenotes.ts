@@ -2,7 +2,7 @@ import { computed, createModel, signal } from "@preact/signals";
 import type { NodeKey } from "lexical";
 
 import { FALLBACK_COLOR } from "#/editor/markColors.ts";
-import { type Extent, extentOf, splitByBounds } from "#/geometry/extent.ts";
+import { coveredFraction, type Extent, extentOf, hull, splitByBounds } from "#/geometry/extent.ts";
 import {
   SidenoteLayout,
   type SidenoteLayoutMode,
@@ -35,6 +35,15 @@ interface SidenoteViewBase {
 // A sidenote with its extent in the column; `bottom` equals `top` until its height is measured.
 interface PlacedSidenote extends SidenoteViewBase, Extent {}
 
+type Edge = "top" | "bottom";
+
+// The nearest sidenote past a viewport edge, and its extent when pinned to that edge.
+interface EdgeSidenote {
+  sidenote: PlacedSidenote;
+  edge: Edge;
+  pinned: Extent;
+}
+
 export interface SidenoteView extends PlacedSidenote {
   // Unmeasured, or past a viewport edge in aside mode.
   hidden: boolean;
@@ -42,8 +51,9 @@ export interface SidenoteView extends PlacedSidenote {
 
 // An offscreen ghost pinned to a viewport edge by the CSS in GhostSidenote.
 export interface GhostSidenoteView extends SidenoteViewBase {
-  ghost: "top" | "bottom";
+  ghost: Edge;
   trueTop: number; // scroll target on click
+  occlusion: number; // the fraction (0..1) of the ghost covered by the panel
 }
 
 // Editor width in rem below which sidenotes are stacked.
@@ -138,21 +148,50 @@ function sidenotes({ marks, layout }: SidenotesDeps) {
     }));
   });
 
-  // The nearest sidenote past this viewport edge. Ghosts render beneath real sidenotes, which hide
-  // them where they overlap.
-  const edgeGhost = (direction: "top" | "bottom"): GhostSidenoteView | null => {
-    const view = direction === "top" ? split.value?.before.at(-1) : split.value?.after.at(0);
-    if (view === undefined) return null;
+  const atEdge = (edge: Edge): EdgeSidenote | null => {
+    const bounds = viewport.value;
+    const sidenote = edge === "top" ? split.value?.before.at(-1) : split.value?.after.at(0);
+    if (sidenote === undefined || bounds === null) return null;
+    const height = sidenote.bottom - sidenote.top;
+    const pinned: Extent =
+      edge === "top"
+        ? { top: bounds.top, bottom: bounds.top + height }
+        : { top: bounds.bottom - height, bottom: bounds.bottom };
+    return { sidenote, edge, pinned };
+  };
+  const topEdge = computed(() => atEdge("top"));
+  const bottomEdge = computed(() => atEdge("bottom"));
+
+  // The paper panel behind the sidenotes in view: from the first of them, or the top of the bottom
+  // ghost if higher, to the last of them, or the bottom of the top ghost if lower.
+  const panel = computed((): Extent | null => {
+    if (split.value === null) return null;
+    const inView = hull(split.value.inside);
+    const top = Math.min(
+      inView?.top ?? Number.POSITIVE_INFINITY,
+      bottomEdge.value?.pinned.top ?? Number.POSITIVE_INFINITY,
+    );
+    const bottom = Math.max(
+      inView?.bottom ?? Number.NEGATIVE_INFINITY,
+      topEdge.value?.pinned.bottom ?? Number.NEGATIVE_INFINITY,
+    );
+    return top < bottom ? { top, bottom } : null;
+  });
+
+  // Ghosts render beneath real sidenotes and the panel, which hide them where they overlap.
+  const ghost = (at: EdgeSidenote | null): GhostSidenoteView | null => {
+    if (at === null) return null;
+    const { sidenote, edge, pinned } = at;
     return {
-      key: `${view.key}:ghost-${direction}`,
-      entry: view.entry,
-      trueTop: view.top,
-      ghost: direction,
+      key: `${sidenote.key}:ghost-${edge}`,
+      entry: sidenote.entry,
+      trueTop: sidenote.top,
+      ghost: edge,
+      occlusion: panel.value === null ? 0 : coveredFraction(pinned, panel.value),
     };
   };
-
-  const topGhost = computed(() => edgeGhost("top"));
-  const bottomGhost = computed(() => edgeGhost("bottom"));
+  const topGhost = computed(() => ghost(topEdge.value));
+  const bottomGhost = computed(() => ghost(bottomEdge.value));
 
   return {
     heights,
@@ -161,6 +200,7 @@ function sidenotes({ marks, layout }: SidenotesDeps) {
     views,
     topGhost,
     bottomGhost,
+    panel,
     scrollTop,
     viewportHeight,
     viewportWidthRem,
