@@ -13,25 +13,25 @@ minimumReleaseAgeExclude:
   - "@effect/sql-d1"
   - "@effect/vitest"
 catalog:
-  "@cloudflare/workers-types": ^5.20261203.1
-  "@effect/ai-openrouter": ~4.2.0
-  "@effect/platform-node": ~4.2.0
-  "@effect/sql-d1": ~4.2.0
-  "@effect/vitest": ~4.2.0
+  "@cloudflare/workers-types": ^5.20261217.1
+  "@effect/ai-openrouter": ~4.2.2
+  "@effect/platform-node": ~4.2.2
+  "@effect/sql-d1": ~4.2.2
+  "@effect/vitest": ~4.2.2
   "@std/assert": npm:@jsr/std__assert@^1.0.19
   "@std/collections": npm:@jsr/std__collections@^1.4.0
   "@std/encoding": npm:@jsr/std__encoding@^1.0.11
   "@std/text": npm:@jsr/std__text@^1.1.0
   "@types/google.accounts": ^0.0.18
-  "@types/node": ^26.6.11
-  effect: ~4.2.0
-  jose: ^6.3.0
-  oxfmt: ^0.81.0
-  oxlint: ^1.96.0
-  typescript: ^7.0.2
-  vite: ^8.4.1
+  "@types/node": ^26.6.12
+  effect: ~4.2.2
+  jose: ^6.3.1
+  oxfmt: ^0.84.0
+  oxlint: ^1.99.0
+  typescript: ^7.1.2
+  vite: ^8.4.5
   vitest: ^5.1.2
-  wrangler: ^4.171.0
+  wrangler: ^4.176.2
   yaml: ^2.9.1
 overrides:
   # @tailwindcss/typography pins 6.0.10 (GHSA-rj75-hqrm-r3gf)
