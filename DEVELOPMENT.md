@@ -198,22 +198,26 @@ share fixtures in `src/reviews/testing.ts`.
 ## Workers App
 
 `packages/worker` is a pnpm workspace package depending on `@essayist/core` via
-`workspace:*` (a live source symlink). Its wrangler config sits next to its vite config
-(`packages/worker/wrangler.jsonc`, main points to `./src/main.ts`); no celld compatibility
+`workspace:*` (a live source symlink). Its Cloudflare config sits next to its vite config
+(`packages/worker/cloudflare.config.ts`, the entrypoint is `./src/main.ts`); no celld compatibility
 requirement: Cloudflare-only keys (assets, bindings) are fine to add as the migration needs them.
 
 ```
-pnpm -C packages/worker dev       # vite dev (wrangler dev with HMR)
+pnpm -C packages/worker dev       # vite dev with the Cloudflare plugin and HMR
 pnpm -C packages/worker preview   # preview the built bundle
-pnpm -C packages/worker typegen   # regenerate Workers types from wrangler
+pnpm -C packages/worker typegen   # regenerate the Workers types
 pnpm -C packages/worker deploy    # live environment; CI deploys on main pushes
 ```
 
-Typegen writes `worker-configuration.d.ts` (committed): the env and the runtime types of
-the installed workerd. The Durable Object needs the runtime types (`cloudflare:workers`,
-`DurableObjectState`), and a workerd update rewrites much of the file. Rerun typegen after changing
-`wrangler.jsonc` or the `.dev.vars` key set. `.dev.vars` must define `SENTRY_DSN`: the worker
-refuses to serve without it, and CI's deploy job fails the same way before deploying.
+Typegen writes `.cloudflare/types/index.d.ts` (not committed): the env, inferred from
+`cloudflare.config.ts`, and the runtime types of the installed workerd. The Durable Object needs the
+runtime types (`cloudflare:workers`, `DurableObjectState`). `vite dev`, `vite build` and the check
+of the worker write it again. The local state, with the dev database, is in `.cloudflare/state`.
+
+The worker gets only the bindings declared in `cloudflare.config.ts`. `.dev.vars` sets the secrets,
+and in development also `LOG_LEVEL`, `DEV_MODEL_URL` and `DEV_MODEL`; a new key needs a line in
+the config. `.dev.vars` must define `SENTRY_DSN`: the worker refuses to serve without it, and CI's
+deploy job fails the same way before deploying.
 
 With `DEV_MODEL_URL=http://localhost:5173/__dev/model` in `.dev.vars`, reviews in `vite dev` ask
 Claude through `claude -p`, within the limits of your Claude plan: the dev server answers the model

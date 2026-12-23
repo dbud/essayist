@@ -8,6 +8,7 @@
 .worktrees/
 dist/
 .wrangler/
+.cloudflare/
 
 node_modules/
 vendor/

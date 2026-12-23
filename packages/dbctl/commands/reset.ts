@@ -28,24 +28,17 @@ export const reset = Command.make(
     );
     const applied = yield* ChildProcessSpawner.ChildProcessSpawner.use((spawner) =>
       spawner.exitCode(
-        ChildProcess.make(
-          "pnpm",
-          [
-            "exec",
-            "wrangler",
-            "d1",
-            "migrations",
-            "apply",
-            "essayist-db",
-            remote ? "--remote" : "--local",
-          ],
-          // without a terminal, wrangler applies them without asking
-          { cwd: workerDir, stdin: "ignore", stdout: "inherit", stderr: "inherit" },
-        ),
+        ChildProcess.make("pnpm", ["run", remote ? "db:migrate" : "db:migrate:local"], {
+          // without a terminal, cf applies them without asking
+          cwd: workerDir,
+          stdin: "ignore",
+          stdout: "inherit",
+          stderr: "inherit",
+        }),
       ),
     );
     if (applied !== 0)
-      return yield* new CommandError({ message: "wrangler could not apply the migrations" });
+      return yield* new CommandError({ message: "could not apply the migrations" });
     yield* Console.log(
       `recreated the database; add the review config, your user and the demo with: pnpm dbctl seed${remote ? " --remote" : ""}`,
     );

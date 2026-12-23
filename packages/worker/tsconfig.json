@@ -16,5 +16,12 @@
     ]
   },
   "exclude": ["src/client"],
-  "include": ["src", "scripts", "tests", "worker-configuration.d.ts", "vite.config.ts"]
+  "include": [
+    "src",
+    "scripts",
+    "tests",
+    ".cloudflare/types",
+    "cloudflare.config.ts",
+    "vite.config.ts"
+  ]
 }

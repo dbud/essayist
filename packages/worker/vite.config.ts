@@ -39,17 +39,18 @@ function moduleBindings(environment: string, bindings: Record<string, string>): 
 // Uploads both bundles' source maps to Sentry when the deploy envs the plugin (SENTRY_AUTH_TOKEN,
 // SENTRY_RELEASE, SENTRY_ORG, SENTRY_PROJECT); anything missing logs a warning and skips. Client
 // maps are deleted after upload so the public assets never serve sources.
+const output = ".cloudflare/output/v1/workers/default";
 const sentryMaps = sentryVitePlugin({
   telemetry: false,
   errorHandler: (error) => console.warn(error),
   sourcemaps: {
     assets: [
-      "dist/worker/**/*.js",
-      "dist/worker/**/*.js.map",
-      "dist/client/assets/*.js",
-      "dist/client/assets/*.js.map",
+      `${output}/bundle/**/*.js`,
+      `${output}/bundle/**/*.js.map`,
+      `${output}/assets/assets/*.js`,
+      `${output}/assets/assets/*.js.map`,
     ],
-    filesToDeleteAfterUpload: "dist/client/assets/*.js.map",
+    filesToDeleteAfterUpload: `${output}/assets/assets/*.js.map`,
   },
 });
 
