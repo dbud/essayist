@@ -6,7 +6,6 @@
   /* The offset and the scale of a closed panel. */
   --panel-hidden-y: 0rem;
   --panel-hidden-scale: 0.16;
-  --dropdown-right-x: 1rem;
 }
 
 @utility panel {
@@ -67,16 +66,6 @@
     --dropdown-origin-x: 0%;
   }
 
-  &:where(.dropdown--right) {
-    --panel-origin-x: 0%;
-    left: calc(100% + var(--dropdown-right-x));
-    top: 0;
-  }
-
-  &:where(.dropdown--bridged) {
-    --dropdown-right-x: 1.5rem;
-  }
-
   &:where(.dropdown--detached) {
     --panel-gap: 0.8rem;
     --panel-hidden-y: -0.8rem;
@@ -88,21 +77,6 @@
     bottom: calc(100% + var(--panel-gap));
     transform-origin: var(--panel-origin-x, 50%) bottom;
   }
-
-  &:where(.dropdown--fit) {
-    min-width: 100%;
-  }
-}
-
-/* Joins a bridged panel to the menu it opens from. An element rather than a pseudo-element, so
-   the melt canvas can measure it. */
-@utility dropdown-bridge {
-  @apply absolute melt-shape melt-shadow-lifted;
-  --melt-fill: var(--color-solid);
-  right: 100%;
-  top: 0.25rem;
-  width: calc(var(--dropdown-right-x) - 0.5rem);
-  height: 1.5rem;
 }
 
 /* Unlayered, so it outranks a z-* utility on the same element. */

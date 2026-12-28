@@ -37,8 +37,8 @@ import Melt from "#/components/ui/Melt.tsx";
 ```
 
 Shapes are found by the CSS marker that `melt-shape` sets, even while their fill is transparent.
-Pseudo-elements can't be measured, so a shape has to be a real element: the dropdown bridge and the
-toggle knob are spans for that reason.
+Pseudo-elements can't be measured, so a shape has to be a real element: the toggle knob is a span
+for that reason.
 
 ## Effects
 
