@@ -1,5 +1,5 @@
 import { FIELD_REACH, type MeltFrame, type MeltShape, MAX_SHAPES } from "./layout.ts";
-import { FIELD_SCALE } from "./targets.ts";
+import { fieldScaleOf } from "./targets.ts";
 
 export { MAX_SHAPES };
 // Keeps the shader from dividing by zero when sigma is set to 0.
@@ -48,8 +48,6 @@ export interface PackedFrame {
   readonly groupList: readonly PackedGroup[];
   /** Outlines the measured box of each shape over the melt. */
   readonly debug: boolean;
-  /** The fraction of the canvas resolution the field passes of the multi-pass renderer draw at. */
-  readonly fieldScale: number;
 }
 
 /** A group of a packed frame: its shapes, from start up to end, and the area they reach, in whole
@@ -59,6 +57,8 @@ export interface PackedGroup {
   readonly end: number;
   /** In device pixels. */
   readonly sigma: number;
+  /** The fraction of the canvas resolution its field passes draw at. */
+  readonly fieldScale: number;
   readonly left: number;
   readonly top: number;
   readonly right: number;
@@ -117,7 +117,7 @@ export function packFrame(
     };
     const last = groupList.at(-1);
     if (last === undefined || starts) {
-      groupList.push({ start: i, end: i + 1, sigma, ...bounds });
+      groupList.push({ start: i, end: i + 1, sigma, fieldScale: fieldScaleOf(sigma), ...bounds });
     } else {
       groupList[groupList.length - 1] = {
         ...last,
@@ -164,6 +164,5 @@ export function packFrame(
     count,
     groupList,
     debug,
-    fieldScale: FIELD_SCALE,
   };
 }

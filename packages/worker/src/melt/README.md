@@ -129,9 +129,10 @@ overlap. The rim, shade and stroke are measured from that outline.
 
 ## Rendering
 
-Each shape is drawn only where it reaches, and the field, the expensive part, at a quarter of
-the resolution of the canvas (`FIELD_SCALE` in `targets.ts`), while the edges are cut at full
-resolution, so they stay sharp. For each group in order, in its area only (its shapes and their
+Each shape is drawn only where it reaches, and the field, the expensive part, at a quarter of the
+resolution of the canvas, while the edges are cut at full resolution, so they stay sharp. A group
+with a small sigma draws its field finer, so its sigma never spans less than a texel and a half
+(`fieldScaleOf` in `targets.ts`). For each group in order, in its area only (its shapes and their
 reach, scissored):
 
 1. Field passes, at the lower resolution (`field.frag`). Each shape is a quad over its box and its

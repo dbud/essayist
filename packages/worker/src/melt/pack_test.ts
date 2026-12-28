@@ -127,3 +127,11 @@ test("each group has the sigma of its shapes", () => {
   );
   expect(packed.groupList.map(({ sigma }) => sigma)).toEqual([18, 4]);
 });
+
+test("the field of a group is finer the smaller its sigma", () => {
+  const packed = packFrame(
+    frame([shape(0), { ...shape(1), sigma: 2 }, { ...shape(2), sigma: 0 }]),
+    2,
+  );
+  expect(packed.groupList.map(({ fieldScale }) => fieldScale)).toEqual([0.25, 0.375, 1]);
+});

@@ -11,7 +11,7 @@ import RESOLVE_FRAGMENT from "./resolve.frag?raw";
 import RESOLVE_VERTEX from "./resolve.vert?raw";
 import SHAPE from "./shape.vert?raw";
 import { createShapeTexture } from "./shapeTexture.ts";
-import { fieldSize, type MeltTargets } from "./targets.ts";
+import { FIELD_SCALE, fieldSize, type MeltTargets } from "./targets.ts";
 
 const VERSION = "#version 300 es";
 const vertexSource = (body: string) => [VERSION, COMMON, body].join("\n");
@@ -122,9 +122,9 @@ export function createMultiPassRenderer(
   }
 
   function draw(frame: PackedFrame) {
-    targets.ensure(frame.width, frame.height, frame.fieldScale);
+    const scales = frame.groupList.map(({ fieldScale }) => fieldScale);
+    targets.ensure(frame.width, frame.height, Math.max(FIELD_SCALE, ...scales));
     const full = [frame.width, frame.height] as const;
-    const field = fieldSize(frame.width, frame.height, frame.fieldScale);
 
     gl.bindVertexArray(vertexArray);
     shapes.upload(frame, SHAPES_UNIT);
@@ -140,6 +140,7 @@ export function createMultiPassRenderer(
     for (const group of frame.groupList) {
       const count = group.end - group.start;
       if (group.right <= group.left || group.bottom <= group.top) continue;
+      const field = fieldSize(frame.width, frame.height, group.fieldScale);
 
       // The field passes add up the shapes.
       gl.blendFunc(gl.ONE, gl.ONE);

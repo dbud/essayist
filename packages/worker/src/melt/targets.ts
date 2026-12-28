@@ -1,8 +1,15 @@
 import { createTarget, deleteTarget, type Format, type Target } from "#/gl/targets.ts";
 
-/** The field passes draw at this fraction of the canvas resolution by default: the field is a blur,
-    so it scales up without visible loss. */
+/** The lowest fraction of the canvas resolution the field passes draw at: the field is a blur, so
+    it scales up without visible loss. */
 export const FIELD_SCALE = 0.25;
+// The fewest field texels a sigma spans. With fewer, the outline shows the texels.
+const MIN_SIGMA_TEXELS = 1.5;
+
+/** The fraction of the canvas resolution to draw the field of a sigma in device pixels at. */
+export function fieldScaleOf(sigma: number): number {
+  return Math.min(Math.max(MIN_SIGMA_TEXELS / sigma, FIELD_SCALE), 1);
+}
 
 /** The size in pixels of the field of a frame of a size, at a scale. */
 export function fieldSize(width: number, height: number, scale: number): [number, number] {
