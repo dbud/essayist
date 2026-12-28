@@ -1,8 +1,16 @@
-/* The file menu: the projects, with the files of the open project under its row. */
+/* The file menu. Below md it is a tree: the projects, with the files of the open project under its
+   row. From md the same markup is a wide panel: the projects in a rail, and the files of the open
+   project in a grid beside it. */
 @layer components {
   .file-nav {
     min-width: min(20rem, calc(100vw - 3rem));
     max-width: min(24rem, calc(100vw - 3rem));
+
+    @variant md {
+      @apply p-4;
+      width: min(56rem, calc(100vw - 3rem));
+      max-width: none;
+    }
 
     & .menu-btn {
       @apply text-start whitespace-normal;
@@ -16,13 +24,61 @@
     @apply flex flex-col gap-2;
   }
 
-  .file-nav-project > [aria-current] .chevron {
-    transform: rotate(90deg);
+  /* The rail is the first column, a row to each of its --rail-rows buttons. The last row is
+     empty and takes the height the content needs below the rail. */
+  .file-nav-projects {
+    @variant md {
+      @apply grid gap-x-6;
+      grid-template-columns: 14rem minmax(0, 1fr);
+      grid-template-rows: repeat(var(--rail-rows), auto) 1fr;
+    }
   }
 
-  /* By an icon and the gap after it, so the names start under the label of the first action. */
+  .file-nav-project {
+    @variant md {
+      @apply contents;
+    }
+  }
+
+  .file-nav-projects > *,
+  .file-nav-project > * {
+    @variant md {
+      grid-column: 1;
+    }
+  }
+
+  .file-nav-content {
+    @variant md {
+      @apply gap-6;
+      grid-column: 2;
+      grid-row: 1 / -1;
+    }
+  }
+
+  /* In the tree the chevron of the open project points down at its files. In the rail it stays
+     pointing at them, and the project is marked as selected. */
+  .file-nav-project > [aria-current] {
+    @variant max-md {
+      & .chevron {
+        transform: rotate(90deg);
+      }
+    }
+
+    @variant md {
+      @apply menu-selected;
+    }
+  }
+
   .file-nav-files {
-    padding-inline-start: 1.25rem;
+    /* By an icon and the gap after it, so the names start under the label of the first action. */
+    @variant max-md {
+      padding-inline-start: 1.25rem;
+    }
+
+    @variant md {
+      @apply grid gap-3;
+      grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    }
   }
 
   .file-nav-actions {

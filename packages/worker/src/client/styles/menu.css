@@ -1,3 +1,13 @@
+@utility menu-selected {
+  @apply melt-rim-white/70;
+  --btn-bg: var(--color-accent);
+  --btn-bg-hover: var(--btn-accent-hover);
+
+  &:hover {
+    --btn-bg: var(--btn-bg-hover);
+  }
+}
+
 @layer components {
   .menu {
     @apply melt-shape melt-shadow-lifted rounded-lg py-2 px-2 text-solid-ink;
@@ -43,20 +53,14 @@
     }
 
     &.is-selected {
-      @apply melt-rim-white/70;
-      --btn-bg: var(--color-accent);
-      --btn-bg-hover: var(--btn-accent-hover);
-
-      &:hover {
-        --btn-bg: var(--btn-bg-hover);
-      }
+      @apply menu-selected;
     }
   }
 
   /* A row with icon buttons over its end. They are siblings of the row button, so the row is not
      hovered or pressed with them, and its content has to leave them room. */
   .menu-item {
-    @apply relative;
+    @apply relative flex;
 
     /* As tall as with an icon, so the icon buttons are level with a line of text. */
     & > .menu-btn {

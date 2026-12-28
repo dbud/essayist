@@ -219,7 +219,11 @@ export default function FileNavigation() {
 
       <div class={`dropdown dropdown--origin-start ${showNav ? "is-open" : ""}`}>
         <div class="menu file-nav">
-          <ul class="file-nav-projects" data-stagger>
+          <ul
+            class="file-nav-projects"
+            style={{ "--rail-rows": workspaces.list.value.length + 1 }}
+            data-stagger
+          >
             {workspacesList}
             <li>
               <button
