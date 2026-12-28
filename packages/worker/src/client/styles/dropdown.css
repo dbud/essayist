@@ -2,16 +2,14 @@
   --dropdown-x: 0.7rem;
   --dropdown-gap: 1rem;
   --dropdown-origin-x: 50%;
-  --panel-gap: 0rem;
-  /* The offset and the scale of a closed panel. */
-  --panel-hidden-y: 0rem;
+  /* The scale of a closed panel. */
   --panel-hidden-scale: 0.16;
 }
 
 @utility panel {
   @apply absolute -z-1 flex flex-col opacity-0 invisible pointer-events-none;
   transform-origin: var(--panel-origin-x, 50%) top;
-  transform: translateY(var(--panel-hidden-y)) scale(var(--panel-hidden-scale));
+  transform: scale(var(--panel-hidden-scale));
   transition:
     transform var(--close-tf) var(--spring),
     opacity var(--close-op) ease-in,
@@ -24,7 +22,7 @@
 
 @utility panel--open {
   @apply opacity-100 visible pointer-events-auto;
-  transform: translateY(0) scale(1);
+  transform: scale(1);
   transition:
     transform var(--open-tf) var(--spring),
     opacity var(--open-op) ease-out,
@@ -39,7 +37,7 @@
   @apply panel;
   --panel-origin-x: var(--dropdown-origin-x);
   left: var(--dropdown-x);
-  top: calc(100% + var(--panel-gap));
+  top: 100%;
   width: max-content;
   align-items: stretch;
   gap: var(--dropdown-gap);
@@ -51,7 +49,7 @@
   @starting-style {
     &.is-open {
       opacity: 0;
-      transform: translateY(var(--panel-hidden-y)) scale(var(--panel-hidden-scale));
+      transform: scale(var(--panel-hidden-scale));
     }
   }
 
@@ -66,15 +64,9 @@
     --dropdown-origin-x: 0%;
   }
 
-  &:where(.dropdown--detached) {
-    --panel-gap: 0.8rem;
-    --panel-hidden-y: -0.8rem;
-    transform-origin: var(--panel-origin-x, 50%) var(--panel-hidden-y);
-  }
-
   &:where(.dropdown--up) {
     top: auto;
-    bottom: calc(100% + var(--panel-gap));
+    bottom: 100%;
     transform-origin: var(--panel-origin-x, 50%) bottom;
   }
 }
