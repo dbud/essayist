@@ -13,10 +13,10 @@ import { formatRelativeTime } from "#/utils/format.ts";
 import Breadcrumb from "./Breadcrumb.tsx";
 import CreateFileDialog from "./CreateFileDialog.tsx";
 import CreateWorkspaceDialog from "./CreateWorkspaceDialog.tsx";
+import DeleteFileDialog from "./DeleteFileDialog.tsx";
 import DeleteWorkspaceDialog from "./DeleteWorkspaceDialog.tsx";
 import FileUploader from "./FileUploader.tsx";
 import GoogleDocImporter from "./GoogleDocImporter.tsx";
-import RemoveFileDialog from "./RemoveFileDialog.tsx";
 import RenameFileDialog from "./RenameFileDialog.tsx";
 
 interface PathPart {
@@ -71,7 +71,7 @@ type Dialog =
   | { kind: "deleteWorkspace" }
   | { kind: "createFile" }
   | { kind: "renameFile"; fileId: string }
-  | { kind: "removeFile"; fileId: string };
+  | { kind: "deleteFile"; fileId: string };
 
 export default function FileNavigation() {
   const open = useSignal(false);
@@ -176,8 +176,8 @@ export default function FileNavigation() {
                 <button
                   type="button"
                   class="menu-item-action"
-                  aria-label={`Remove ${path}`}
-                  onClick={() => (dialog.value = { kind: "removeFile", fileId })}
+                  aria-label={`Delete ${path}`}
+                  onClick={() => (dialog.value = { kind: "deleteFile", fileId })}
                 >
                   <Trash2 />
                 </button>
@@ -278,10 +278,10 @@ export default function FileNavigation() {
         onClose={dismiss}
         onDeleted={close}
       />
-      <RemoveFileDialog
-        fileId={shown?.kind === "removeFile" ? shown.fileId : null}
+      <DeleteFileDialog
+        fileId={shown?.kind === "deleteFile" ? shown.fileId : null}
         onClose={dismiss}
-        onRemoved={close}
+        onDeleted={close}
       />
       <RenameFileDialog
         fileId={shown?.kind === "renameFile" ? shown.fileId : null}
