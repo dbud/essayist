@@ -31,7 +31,7 @@
       @apply flex-1 min-w-0;
     }
 
-    /* Icon buttons next to a row, like remove or rename. Outranks .menu--wrap. */
+    /* Icon buttons next to a row, like remove or rename. */
     li > &.menu-action {
       @apply grid place-items-center self-center w-auto min-w-0 shrink-0 px-2;
     }
@@ -53,6 +53,41 @@
     }
   }
 
+  /* A row with icon buttons over its end. They are siblings of the row button, so the row is not
+     hovered or pressed with them, and its content has to leave them room. */
+  .menu-item {
+    @apply relative;
+
+    /* As tall as with an icon, so the icon buttons are level with a line of text. */
+    & > .menu-btn {
+      min-height: calc(1rem + 2 * var(--btn-py));
+    }
+  }
+
+  .menu-item-actions {
+    @apply absolute flex;
+    top: calc(var(--btn-py) - 0.25rem);
+    inset-inline-end: 0.25rem;
+  }
+
+  /* A fill under about 40% opacity draws no melt shape, so the hover fill is opaque. */
+  .menu-item-action {
+    @apply btn-base rounded-sm;
+    @apply melt-group melt-rim-transparent melt-shadow-none;
+    padding: 0.25rem 0.5rem;
+    --btn-ease: var(--smooth);
+    --melt-sigma: var(--melt-sigma-control);
+    --melt-fill: transparent;
+
+    &:hover {
+      --melt-fill: color-mix(in oklch, var(--btn-bg-hover), white 25%);
+    }
+  }
+
+  .menu-btn.is-selected + .menu-item-actions {
+    --btn-bg-hover: var(--btn-accent-hover);
+  }
+
   .avatar {
     @apply relative w-full h-full rounded-md;
     @apply melt-group melt-shape melt-shadow-none;
@@ -62,16 +97,6 @@
 
   .avatar-picture {
     @apply absolute -inset-px grid place-items-center rounded-[13px] overflow-hidden text-solid-ink;
-  }
-
-  .menu--wrap {
-    & .menu-btn {
-      @apply block text-start whitespace-normal;
-
-      & > span + span {
-        padding-left: 0.25rem;
-      }
-    }
   }
 
   .menu--small {

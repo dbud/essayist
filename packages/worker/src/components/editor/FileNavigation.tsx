@@ -153,47 +153,49 @@ export default function FileNavigation() {
     >
       <span class="dropdown-bridge" aria-hidden="true" />
       {fileEntries.length > 0 && (
-        <div class="menu menu--wrap">
+        <div class="menu">
           <ul class="menu-rows" data-stagger>
             {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => (
-              <li key={fileId} class="flex gap-2">
+              <li key={fileId} class="menu-item">
                 <button
                   type="button"
-                  class={`menu-btn group ${fileSelected ? "is-selected" : ""}`}
+                  class={`menu-btn group text-start whitespace-normal ${fileSelected ? "is-selected pe-18" : ""}`}
                   onClick={() => {
                     files?.select(fileId);
                     close();
                   }}
                 >
-                  <span class="flex gap-1">
-                    {parts.map((p, i) => (
-                      <span
-                        key={i}
-                        class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
-                      >
-                        {p.segment}
-                        <span class="pl-1">/</span>
-                      </span>
-                    ))}
-                    <span class="break-words min-w-0">{fileName}</span>
-                  </span>
+                  {parts.map((p, i) => (
+                    <span
+                      key={i}
+                      class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
+                    >
+                      {p.segment}
+                      <span class="pl-1">/</span>
+                    </span>
+                  ))}
+                  <span class="break-words min-w-0">{fileName}</span>
                 </button>
-                <button
-                  type="button"
-                  class="menu-btn menu-action"
-                  aria-label={`Rename ${path}`}
-                  onClick={() => (dialog.value = { kind: "renameFile", fileId })}
-                >
-                  <Pencil />
-                </button>
-                <button
-                  type="button"
-                  class="menu-btn menu-action"
-                  aria-label={`Remove ${path}`}
-                  onClick={() => (dialog.value = { kind: "removeFile", fileId })}
-                >
-                  <Trash2 />
-                </button>
+                {fileSelected && (
+                  <div class="menu-item-actions">
+                    <button
+                      type="button"
+                      class="menu-item-action"
+                      aria-label={`Rename ${path}`}
+                      onClick={() => (dialog.value = { kind: "renameFile", fileId })}
+                    >
+                      <Pencil />
+                    </button>
+                    <button
+                      type="button"
+                      class="menu-item-action"
+                      aria-label={`Remove ${path}`}
+                      onClick={() => (dialog.value = { kind: "removeFile", fileId })}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
