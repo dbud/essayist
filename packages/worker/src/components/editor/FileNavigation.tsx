@@ -112,7 +112,7 @@ export default function FileNavigation() {
         ) : (
           <Breadcrumb path={`${selectedWorkspace} / ${folder}`} name={stemOf(selectedName)} />
         )}
-        <ChevronDown class="shrink-0" data-static />
+        <ChevronDown class="chevron shrink-0" data-static />
       </button>
     </Swap>
   );
