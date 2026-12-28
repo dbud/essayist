@@ -1,10 +1,15 @@
 import { IndexedText } from "@essayist/core";
-import { computed, createModel, signal } from "@preact/signals";
+import { batch, computed, createModel, signal } from "@preact/signals";
 import type { EditorState } from "lexical";
 
 import { editorStateToMarkdown, markdownToEditorState } from "#/editor/markdown.ts";
 
-import type { FileContentData, FileDraftData, FileSnapshotData } from "./fileContent.data.ts";
+import type {
+  FileContentData,
+  FileDraftData,
+  FileDraftWriteData,
+  FileSnapshotData,
+} from "./fileContent.data.ts";
 import type { VersionKey } from "./fileSelection.ts";
 import type { FileTree } from "./fileTree.ts";
 import type { FileVersionData } from "./fileVersions.data.ts";
@@ -17,8 +22,8 @@ export const PENDING_VERSION_ID = "pending";
 export const FileContentModel = createModel(
   (
     { wsId, fileId, versionId }: VersionKey,
-    // the tree of the file, which creates a new file on its first save
-    tree: Pick<FileTree, "create">,
+    // a first save creates the file in the tree, and a saved draft updates its entry there
+    tree: Pick<FileTree, "create" | "setEntry">,
     data?: FileContentData,
   ) => {
     const version = signal<FileSnapshotData | null>(data?.version ?? null);
@@ -72,7 +77,7 @@ export const FileContentModel = createModel(
         if (content === "") return;
         await runSave(async () => {
           const created = await tree.create(fileId, content, options);
-          version.value = { ...created.version, content, brief: {} };
+          version.value = { ...created.latest, content, brief: {} };
         });
         return;
       }
@@ -80,13 +85,18 @@ export const FileContentModel = createModel(
       if (base === null) return;
       // a newer version saved elsewhere refuses the draft, with its reason in saveError
       const result = await runSave(async () =>
-        putJson<FileDraftData>(
+        putJson<FileDraftWriteData>(
           "/api/workspaces/files/draft",
           { wsId, fileId, baseVersionId: base.id, content },
           options,
         ),
       );
-      if (result) draft.value = result;
+      if (result) {
+        batch(() => {
+          draft.value = result.draft;
+          tree.setEntry(result.entry);
+        });
+      }
     }
 
     const [runPromote, { loading: promoting, error: promoteError }] = createAsyncState();

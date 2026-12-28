@@ -178,7 +178,8 @@ export const workspaceHandlers = HttpApiBuilder.group(
           const { user } = yield* UserSession;
           const { wsId, fileId, baseVersionId, content } = req.payload;
           yield* requireAccess(wsId, user.id);
-          return yield* files.writeDraftContent(fileId, baseVersionId, content);
+          const draft = yield* files.writeDraftContent(fileId, baseVersionId, content);
+          return { draft, entry: yield* files.getEntry(fileId) };
         }).pipe(
           Effect.provideService(WorkspaceId, { wsId: req.payload.wsId }),
           Effect.catchTags({
@@ -203,8 +204,9 @@ export const workspaceHandlers = HttpApiBuilder.group(
           const { user } = yield* UserSession;
           const { wsId, path, content, fileId } = req.payload;
           yield* requireAccess(wsId, user.id);
-          const created = yield* files.createAt(path, content, fileId);
-          return { ...created, created: true };
+          const { file } = yield* files.createAt(path, content, fileId);
+          // the file was just created, so it exists
+          return yield* Effect.orDie(files.getEntry(file.id));
         }).pipe(
           Effect.provideService(WorkspaceId, { wsId: req.payload.wsId }),
           Effect.catchTags({

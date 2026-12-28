@@ -1,10 +1,10 @@
-import { File, FileDraft, FileVersion, ReviewRun, Workspace } from "@essayist/core";
+import { File, FileVersion, ReviewRun, Workspace } from "@essayist/core";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
-import { FileContentData, FileWriteData } from "#/models/fileContent.data.ts";
+import { FileContentData, FileDraftWriteData, FileWriteData } from "#/models/fileContent.data.ts";
 import { FileReviewData } from "#/models/fileReview.data.ts";
-import { FileTreeData } from "#/models/fileTree.data.ts";
+import { FileEntryData, FileTreeData } from "#/models/fileTree.data.ts";
 import { FileVersionsData } from "#/models/fileVersions.data.ts";
 import { ReviewRunsData } from "#/models/reviewRuns.data.ts";
 import { WorkspacesData } from "#/models/workspaces.data.ts";
@@ -86,7 +86,7 @@ const getFileContent = HttpApiEndpoint.get("getFileContent", "/workspaces/files/
 
 const saveFileDraft = HttpApiEndpoint.put("saveFileDraft", "/workspaces/files/draft", {
   payload: DraftPayload,
-  success: FileDraft.json,
+  success: FileDraftWriteData,
   error: [HttpApiError.Forbidden, HttpApiError.NotFound, ApiConflict, ApiTooLarge],
 });
 
@@ -116,7 +116,7 @@ const CreateFilePayload = Schema.Struct({
 
 const createFile = HttpApiEndpoint.post("createFile", "/workspaces/files/create", {
   payload: CreateFilePayload,
-  success: FileWriteData,
+  success: FileEntryData,
   error: [HttpApiError.Forbidden, ApiBadRequest, ApiConflict, ApiTooLarge],
 });
 

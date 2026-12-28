@@ -117,14 +117,14 @@ export default function FileNavigation() {
     </Swap>
   );
 
-  const savedAt = new Map(
-    files?.files.value.map(({ file, latest }) => [file.id, Date.parse(latest.createdAt)]),
+  const editedAt = new Map(
+    files?.files.value.map((entry) => [entry.file.id, Date.parse(entry.editedAt)]),
   );
 
   const filesList = (
     <ul class="file-nav-files" data-stagger="nested">
       {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => {
-        const saved = savedAt.get(fileId);
+        const edited = editedAt.get(fileId);
         return (
           <li key={fileId} class="menu-item">
             <button
@@ -146,9 +146,9 @@ export default function FileNavigation() {
               ))}
               <span class="break-words min-w-0">{stemOf(fileName)}</span>
               {/* The selected file has its icon buttons there. */}
-              {!fileSelected && saved !== undefined && (
+              {!fileSelected && edited !== undefined && (
                 <span class="shrink-0 ms-auto ps-3 whitespace-nowrap">
-                  {formatRelativeTime(saved)}
+                  {formatRelativeTime(edited)}
                 </span>
               )}
             </button>

@@ -4,7 +4,6 @@ import { toKebabCase } from "@std/text/to-kebab-case";
 
 import type { UploadedFile } from "#/utils/fileUpload.ts";
 
-import type { FileWriteData } from "./fileContent.data.ts";
 import { PENDING_VERSION_ID } from "./fileContent.ts";
 import type { FileData, FileEntryData, FileTreeData } from "./fileTree.data.ts";
 import createAsyncState from "./utils/asyncState.ts";
@@ -83,16 +82,23 @@ export const FileTreeModel = createModel((wsId: string, data?: FileTreeData) => 
     });
   }
 
+  function setEntry(entry: FileEntryData): void {
+    const current = files.peek();
+    files.value = current.some(({ file }) => file.id === entry.file.id)
+      ? current.map((old) => (old.file.id === entry.file.id ? entry : old))
+      : [...current, entry];
+  }
+
   /** Create a pending file with its first content, which makes it a saved file. */
   async function create(
     fileId: string,
     content: string,
     options?: { readonly keepalive?: boolean },
-  ): Promise<FileWriteData> {
+  ): Promise<FileEntryData> {
     const entry = pending.peek().find(({ id }) => id === fileId);
     assertExists(entry, "only a new file is created");
     const { path } = entry;
-    const res = await requestJson<FileWriteData>(
+    const res = await requestJson<FileEntryData>(
       "POST",
       "/api/workspaces/files/create",
       { wsId, fileId, path, content },
@@ -105,10 +111,10 @@ export const FileTreeModel = createModel((wsId: string, data?: FileTreeData) => 
     }
     const created = res.data;
     batch(() => {
-      files.value = [...files.peek(), { file: created.file, latest: created.version }];
+      setEntry(created);
       pending.value = pending.peek().filter(({ id }) => id !== fileId);
       // the save of a file left behind keeps the selection where it is
-      if (selectedFileId.peek() === fileId) selectedVersionId.value = created.version.id;
+      if (selectedFileId.peek() === fileId) selectedVersionId.value = created.latest.id;
     });
     return created;
   }
@@ -244,6 +250,7 @@ export const FileTreeModel = createModel((wsId: string, data?: FileTreeData) => 
     uploadFiles,
     startPending,
     create,
+    setEntry,
     remove,
     rename,
   };

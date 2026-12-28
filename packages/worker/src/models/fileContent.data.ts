@@ -1,6 +1,8 @@
 import { File, FileDraft, FileSnapshot, FileVersion } from "@essayist/core";
 import { Schema } from "effect";
 
+import { FileEntryData } from "./fileTree.data.ts";
+
 export const FileSnapshotData = FileSnapshot.json;
 export type FileSnapshotData = typeof FileSnapshotData.Encoded;
 
@@ -14,6 +16,9 @@ export const FileContentData = Schema.Struct({
 });
 
 export type FileContentData = typeof FileContentData.Encoded;
+
+export const FileDraftWriteData = Schema.Struct({ draft: FileDraftData, entry: FileEntryData });
+export type FileDraftWriteData = typeof FileDraftWriteData.Encoded;
 
 /** The file a write landed on and the version it saved; `created` when the path was new. */
 export const FileWriteData = Schema.Struct({
