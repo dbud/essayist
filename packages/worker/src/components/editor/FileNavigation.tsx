@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-preact";
 
 import Melt from "#/components/ui/Melt.tsx";
 import Swap from "#/components/ui/Swap.tsx";
+import Tip from "#/components/ui/Tip.tsx";
 import WaveBars from "#/components/ui/WaveBars.tsx";
 import { useClickOutside } from "#/hooks/useClickOutside.ts";
 import type { TreeNode } from "#/models/fileTree.ts";
@@ -190,15 +191,17 @@ export default function FileNavigation() {
 
   const projectActions = (
     <div class="file-nav-actions">
-      <button
-        type="button"
-        class="menu-btn"
-        onClick={() => (dialog.value = { kind: "createFile" })}
-        data-tooltip="Start writing from scratch"
-      >
-        <Plus />
-        <span>New file&hellip;</span>
-      </button>
+      <Melt class="flex">
+        <button
+          type="button"
+          class="menu-btn"
+          onClick={() => (dialog.value = { kind: "createFile" })}
+        >
+          <Plus />
+          <span>New file&hellip;</span>
+          <Tip>Start from a blank page.</Tip>
+        </button>
+      </Melt>
       <FileUploader />
       <GoogleDocImporter onImported={close} />
       {ownsSelected && (

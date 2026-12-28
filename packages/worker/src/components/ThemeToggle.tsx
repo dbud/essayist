@@ -5,6 +5,7 @@ import { usePreferences } from "#/models/preferences.ts";
 
 import Melt from "./ui/Melt.tsx";
 import Swap from "./ui/Swap.tsx";
+import Tip from "./ui/Tip.tsx";
 
 export function useDarkTheme(): boolean {
   const { theme, themeOverride } = usePreferences();
@@ -27,10 +28,10 @@ export default function ThemeToggle() {
           type="button"
           class="btn"
           aria-label={`Switch to ${dark ? "light" : "dark"} theme`}
-          data-tooltip="Switch theme"
           onClick={toggleTheme}
         >
           {dark ? <Moon class="swap--rotate" /> : <Sun class="swap--rotate" />}
+          <Tip end>Read and write on a {dark ? "light" : "dark"} page.</Tip>
         </button>
       </Swap>
     </Melt>

@@ -1,0 +1,79 @@
+@layer components {
+  /* Square corners and a shared edge without overlap make the melt draw a straight side from the
+     button to the card. */
+  :has(> .tip) {
+    --melt-radius: 0;
+  }
+
+  .tip {
+    --tip-delay: 500ms;
+    --tip-duration: var(--close-tf);
+
+    @apply absolute -z-1 flex items-start melt-shape;
+    @apply overflow-clip pointer-events-none;
+    interpolate-size: allow-keywords;
+    top: 100%;
+    inset-inline-start: 0;
+    width: 100%;
+    min-width: 100%;
+    height: 0;
+    --melt-fill: inherit;
+    --melt-stroke: inherit;
+    --melt-rim: inherit;
+    --melt-shade: inherit;
+    --melt-shadow: inherit;
+    --melt-height: inherit;
+    transition-property: width, min-width, height, --melt-shadow, --melt-height;
+    transition-duration: var(--tip-duration);
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+      --tip-duration: 0s;
+    }
+  }
+
+  .tip--end {
+    @apply justify-end;
+    inset-inline: auto 0;
+  }
+
+  .tip-text {
+    @apply shrink-0 text-xs leading-snug whitespace-normal text-pretty text-start opacity-0;
+    width: max-content;
+    max-width: 15rem;
+    /* The space at the top is for the mouse pointer. */
+    padding: 0.75rem var(--btn-px) 0.625rem;
+    transition: opacity calc(var(--tip-duration) / 2) ease-in-out;
+  }
+
+  :is(:hover, :focus-visible):not([aria-expanded="true"]) > .tip {
+    @apply melt-shadow-lifted;
+    width: max-content;
+    /* Leaves room beside the button for the curve of the melt. */
+    min-width: calc(100% + 2rem);
+    height: max-content;
+    transition-delay: var(--tip-delay);
+
+    & > .tip-text {
+      @apply opacity-100;
+      transition-delay: calc(var(--tip-delay) + var(--tip-duration) / 2);
+    }
+  }
+}
+
+/* An open card covers the buttons nearby, and stays above them while it closes. Unlayered, to
+   outrank the utilities of the melt root; the :where keeps an open dropdown above it. */
+.melt-root:where(:has(> * > .tip)) {
+  z-index: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity calc(150ms * var(--tempo, 1)) ease-in,
+      z-index 0s var(--close-tf);
+  }
+}
+
+.melt-root:where(:has(> :is(:hover, :focus-visible, [aria-expanded="true"]) > .tip)) {
+  z-index: 1;
+  transition-delay: 0s;
+}

@@ -2,6 +2,8 @@ import { useSignal } from "@preact/signals";
 import { Download } from "lucide-preact";
 import { useEffect, useRef } from "preact/hooks";
 
+import Melt from "#/components/ui/Melt.tsx";
+import Tip from "#/components/ui/Tip.tsx";
 import WaveBars from "#/components/ui/WaveBars.tsx";
 import type { FileTree, PickerDoc } from "#/models/fileTree.ts";
 import { batchFailureMessage, formatBatchResult } from "#/models/utils/batch.ts";
@@ -72,18 +74,19 @@ export default function GoogleDocImporter({ onImported }: GoogleDocImporterProps
   }
 
   return (
-    <button
-      type="button"
-      class="menu-btn"
-      onClick={handleImport}
-      disabled={importing.value}
-      aria-label="Import from Google Docs"
-      data-tooltip="Import documents from my Google Drive"
-    >
-      <Download />
-      <span class="max-md:hidden">Import from Google Docs&hellip;</span>
-      {/*{!importing.value && <span class="note">opens in a new tab</span>}*/}
-      <WaveBars fill amplitude={importing.value ? 1 : 0} />
-    </button>
+    <Melt class="flex">
+      <button
+        type="button"
+        class="menu-btn"
+        onClick={handleImport}
+        disabled={importing.value}
+        aria-label="Import from Google Docs"
+      >
+        <Download />
+        <span class="max-md:hidden">Import from Google Docs&hellip;</span>
+        <WaveBars fill amplitude={importing.value ? 1 : 0} />
+        <Tip>Choose from your Google Drive in a new tab.</Tip>
+      </button>
+    </Melt>
   );
 }

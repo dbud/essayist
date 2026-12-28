@@ -155,7 +155,7 @@
       @apply px-1;
     }
 
-    & > .menu-btn {
+    & .menu-btn {
       @apply w-auto min-w-0;
     }
   }

@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-preact";
 
 import Melt from "#/components/ui/Melt.tsx";
 import Swap from "#/components/ui/Swap.tsx";
+import Tip from "#/components/ui/Tip.tsx";
 import { useClickOutside } from "#/hooks/useClickOutside.ts";
 import { usePreferences } from "#/models/preferences.ts";
 
@@ -27,13 +28,14 @@ export default function FontSelect() {
           type="button"
           class="btn"
           aria-expanded={open.value}
-          data-tooltip="Reading font"
+          aria-label={`Reading font: ${current.label}`}
           onClick={() => (open.value = !open.value)}
         >
           <span class="inline-flex gap-1">
             <span class={current.value}>Aa</span>
           </span>
           <ChevronDown class="chevron" data-static />
+          <Tip end>Read and write in a different typeface.</Tip>
         </button>
       </Swap>
       <div class={`dropdown dropdown--origin-start ${open.value ? "is-open" : ""}`}>

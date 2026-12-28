@@ -1,6 +1,8 @@
 import { useSignal } from "@preact/signals";
 import { Upload } from "lucide-preact";
 
+import Melt from "#/components/ui/Melt.tsx";
+import Tip from "#/components/ui/Tip.tsx";
 import { batchFailureMessage, formatBatchResult } from "#/models/utils/batch.ts";
 import { showToast, showTaskToast } from "#/models/utils/toast.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
@@ -59,10 +61,13 @@ export default function FileUploader() {
   }
 
   return (
-    <label class="menu-btn" data-tooltip="Upload a file from my computer">
-      <Upload />
-      <span class="max-md:hidden">Upload file&hellip;</span>
-      <input type="file" multiple class="hidden" onChange={onInputChange} />
-    </label>
+    <Melt class="flex">
+      <label class="menu-btn">
+        <Upload />
+        <span class="max-md:hidden">Upload file&hellip;</span>
+        <Tip>Add plain text or Markdown files from your computer.</Tip>
+        <input type="file" multiple class="hidden" onChange={onInputChange} />
+      </label>
+    </Melt>
   );
 }
