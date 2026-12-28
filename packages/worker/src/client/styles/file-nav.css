@@ -55,6 +55,37 @@
     }
   }
 
+  /* The files and the projects are tiles in the wide panel, a little lighter than it and roomier
+     than rows. The buttons that add or delete something stay ordinary rows. */
+  .file-nav-files,
+  .file-nav-project > .menu-btn {
+    @variant md {
+      --menu-row-bg: color-mix(in oklch, var(--color-solid), white 7%);
+    }
+  }
+
+  .file-nav-project > .menu-btn {
+    @variant md {
+      --btn-py: 0.75rem;
+    }
+  }
+
+  .file-nav-files .menu-btn {
+    @variant md {
+      --btn-py: 1rem;
+      --btn-px: 1rem;
+    }
+  }
+
+  /* In a tile the icon buttons are at the bottom. */
+  .file-nav-files .menu-item-actions {
+    @variant md {
+      top: auto;
+      bottom: 0.75rem;
+      inset-inline-end: 0.5rem;
+    }
+  }
+
   /* In the tree the chevron of the open project points down at its files. In the rail it stays
      pointing at them, and the project is marked as selected. */
   .file-nav-project > [aria-current] {
@@ -83,6 +114,11 @@
 
   .file-nav-actions {
     @apply flex flex-wrap gap-1;
+
+    /* Lines the text of the buttons up with the text of the tiles. */
+    @variant md {
+      @apply px-1;
+    }
 
     & > .menu-btn {
       @apply w-auto min-w-0;
