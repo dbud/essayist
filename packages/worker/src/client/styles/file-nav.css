@@ -34,14 +34,7 @@
     }
   }
 
-  .file-nav-project {
-    @variant md {
-      @apply contents;
-    }
-  }
-
-  .file-nav-projects > *,
-  .file-nav-project > * {
+  .file-nav-projects > * {
     @variant md {
       grid-column: 1;
     }

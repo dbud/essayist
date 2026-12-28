@@ -215,9 +215,9 @@ export default function FileNavigation() {
     </div>
   );
 
-  const workspacesList = workspaces.list.value.map(({ workspace: { id, name } }) => {
+  const workspacesList = workspaces.list.value.flatMap(({ workspace: { id, name } }) => {
     const isCurrent = id === workspaces.selectedId.value;
-    return (
+    return [
       <li key={id} class="file-nav-project">
         <button
           type="button"
@@ -233,14 +233,14 @@ export default function FileNavigation() {
             class="text-surface"
           />
         </button>
-        {isCurrent && (
-          <div class="file-nav-content">
-            {fileEntries.length > 0 && filesList}
-            {projectActions}
-          </div>
-        )}
-      </li>
-    );
+      </li>,
+      isCurrent && (
+        <li key="content" class="file-nav-content">
+          {fileEntries.length > 0 && filesList}
+          {projectActions}
+        </li>
+      ),
+    ];
   });
 
   return (
