@@ -71,18 +71,61 @@
   }
 
   .file-nav-files .menu-btn {
+    @apply flex-col items-stretch gap-2;
+
     @variant md {
+      @apply gap-3;
       --btn-py: 1rem;
       --btn-px: 1rem;
     }
   }
 
-  /* In a tile the icon buttons are at the bottom. */
+  /* The icon buttons are level with the name of the file, the last line of its cell. */
   .file-nav-files .menu-item-actions {
+    top: auto;
+    bottom: calc(var(--btn-py) - 0.25rem);
+
     @variant md {
-      top: auto;
       bottom: 0.75rem;
       inset-inline-end: 0.5rem;
+    }
+  }
+
+  .file-nav-preview {
+    @apply flex flex-col gap-2 font-serif leading-snug;
+
+    @variant max-md {
+      &:empty {
+        display: none;
+      }
+    }
+
+    /* A short or empty preview takes the same height, so the tiles of the grid are level. */
+    @variant md {
+      min-height: 6rem;
+    }
+  }
+
+  .file-nav-title {
+    @apply text-lg leading-snug line-clamp-2;
+  }
+
+  .file-nav-opening {
+    @apply whitespace-pre-line line-clamp-1;
+
+    @variant md {
+      @apply line-clamp-4;
+    }
+  }
+
+  /* Under a title the opening is shorter, and hidden in the tree. */
+  .file-nav-title + .file-nav-opening {
+    @variant max-md {
+      display: none;
+    }
+
+    @variant md {
+      @apply line-clamp-2;
     }
   }
 

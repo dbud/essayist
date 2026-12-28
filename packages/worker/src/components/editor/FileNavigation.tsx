@@ -117,40 +117,50 @@ export default function FileNavigation() {
     </Swap>
   );
 
-  const editedAt = new Map(
-    files?.files.value.map((entry) => [entry.file.id, Date.parse(entry.editedAt)]),
-  );
+  const listed = new Map(files?.files.value.map((entry) => [entry.file.id, entry]));
 
   const filesList = (
     <ul class="file-nav-files" data-stagger="nested">
       {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => {
-        const edited = editedAt.get(fileId);
+        const entry = listed.get(fileId);
         return (
           <li key={fileId} class="menu-item">
             <button
               type="button"
-              class={`menu-btn group ${fileSelected ? "is-selected pe-18" : ""}`}
+              class={`menu-btn group ${fileSelected ? "is-selected" : ""}`}
               onClick={() => {
                 files?.select(fileId);
                 close();
               }}
             >
-              {parts.map((p, i) => (
-                <span
-                  key={i}
-                  class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
-                >
-                  {p.segment}
-                  <span class="pl-1">/</span>
-                </span>
-              ))}
-              <span class="break-words min-w-0">{stemOf(fileName)}</span>
-              {/* The selected file has its icon buttons there. */}
-              {!fileSelected && edited !== undefined && (
-                <span class="shrink-0 ms-auto ps-3 whitespace-nowrap">
-                  {formatRelativeTime(edited)}
-                </span>
-              )}
+              <span class="file-nav-preview">
+                {entry?.preview.title != null && (
+                  <span class="file-nav-title">{entry.preview.title}</span>
+                )}
+                {entry?.preview.opening && (
+                  <span class="file-nav-opening">{entry.preview.opening}</span>
+                )}
+              </span>
+              <span
+                class={`flex items-center gap-1 min-w-0 min-h-4 mt-auto ${fileSelected ? "pe-18" : ""}`}
+              >
+                {parts.map((p, i) => (
+                  <span
+                    key={i}
+                    class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
+                  >
+                    {p.segment}
+                    <span class="pl-1">/</span>
+                  </span>
+                ))}
+                <span class="break-words min-w-0">{stemOf(fileName)}</span>
+                {/* The selected file has its icon buttons there. */}
+                {!fileSelected && entry !== undefined && (
+                  <span class="shrink-0 ms-auto ps-3 whitespace-nowrap">
+                    {formatRelativeTime(Date.parse(entry.editedAt))}
+                  </span>
+                )}
+              </span>
             </button>
             {fileSelected && (
               <div class="menu-item-actions">
