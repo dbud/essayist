@@ -45,6 +45,8 @@
 
 :root {
   --melt-sigma: 9;
+  /* For the rows of a panel and the buttons in them. */
+  --melt-sigma-control: 4.5;
   --melt-light-angle: -30deg;
   --melt-light-elevation: 10deg;
   --melt-rim-width: 0;
