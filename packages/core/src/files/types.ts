@@ -1,7 +1,8 @@
-import { ErrorReporter, Schema } from "effect";
+import { type DateTime, ErrorReporter, Schema } from "effect";
 import { Model } from "effect/schema";
 
 import { Brief } from "./brief.ts";
+import type { FilePreview } from "./preview.ts";
 
 /** The document size cap, in UTF-8 bytes; the tables enforce it too. */
 export const MAX_DOCUMENT_BYTES = 1_000_000;
@@ -26,6 +27,14 @@ export class FileVersion extends Model.Class<FileVersion>("FileVersion")({
   seq: Schema.Int,
   createdAt: Model.DateTimeInsert,
 }) {}
+
+/** `preview` and `editedAt` come from the draft of the file, or from `latest` if it has none. */
+export interface FileEntry {
+  readonly file: File;
+  readonly latest: FileVersion;
+  readonly preview: FilePreview;
+  readonly editedAt: DateTime.Utc;
+}
 
 export class FileSnapshot extends Model.Class<FileSnapshot>("FileSnapshot")({
   ...Model.fields(FileVersion),

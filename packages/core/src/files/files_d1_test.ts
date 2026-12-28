@@ -50,6 +50,26 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     }),
   );
 
+  it.effect("Files -- listFiles previews the draft of a file, or its latest version", () =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const { file, version } = yield* files.createAt("essay.md", "# Walking\n\nI walk.");
+      const [saved] = yield* files.listFiles();
+      assertEquals(saved.preview, { title: "Walking", opening: "I walk." });
+      assertEquals(saved.editedAt, version.createdAt);
+
+      const draft = yield* files.writeDraftContent(file.id, version.id, "# Running\n\nI run.");
+      const [edited] = yield* files.listFiles();
+      assertEquals(edited.preview, { title: "Running", opening: "I run." });
+      assertEquals(edited.editedAt, draft.updatedAt);
+
+      yield* files.promoteDraft(file.id);
+      const [promoted] = yield* files.listFiles();
+      assertEquals(promoted.preview, { title: "Running", opening: "I run." });
+      assertEquals(promoted.editedAt, promoted.latest.createdAt);
+    }),
+  );
+
   it.effect("Files -- a taken path cannot be created again", () =>
     Effect.gen(function* () {
       const files = yield* Files;

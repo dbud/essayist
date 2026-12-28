@@ -13,6 +13,7 @@ import type {
   DraftStaleError,
   File,
   FileDraft,
+  FileEntry,
   FileExistsError,
   FileMissingError,
   FilePathError,
@@ -22,8 +23,8 @@ import type {
 } from "./types.ts";
 
 export interface Interface {
-  /** The files of the workspace and their latest versions, by path. */
-  listFiles(): Effect.Effect<Array<{ file: File; latest: FileVersion }>, never, WorkspaceId>;
+  /** The files of the workspace, sorted by path. */
+  listFiles(): Effect.Effect<Array<FileEntry>, never, WorkspaceId>;
   getFileAt(path: string): Effect.Effect<File, FileMissingError, WorkspaceId>;
   getFile(fileId: string): Effect.Effect<File, FileMissingError, WorkspaceId>;
   /** Create a file at a path, with the given id or a new one. */

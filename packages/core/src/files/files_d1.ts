@@ -14,11 +14,13 @@ import { Ids } from "#/idsRef.ts";
 import { WorkspaceId } from "#/workspace/WorkspaceId.ts";
 
 import type { Brief } from "./brief.ts";
+import { previewOf } from "./preview.ts";
 import { Files } from "./service.ts";
 import {
   DraftStaleError,
   File,
   FileDraft,
+  type FileEntry,
   FileExistsError,
   FileMissingError,
   FilePathError,
@@ -28,6 +30,12 @@ import {
   MAX_DOCUMENT_BYTES,
   FileVersionRef,
 } from "./types.ts";
+
+const LatestEdit = Schema.Struct({
+  fileId: Schema.String,
+  head: Schema.String,
+  editedAt: Schema.DateTimeUtcFromString,
+});
 
 const checkPath = (path: string) =>
   path.split("/").some((segment) => segment === "" || segment === "." || segment === "..")
@@ -191,21 +199,27 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       const [fileRows, versionRows] = yield* Effect.orDie(
         client.batch([
           client`SELECT * FROM files WHERE ${existing(wsId)} ORDER BY path`,
-          client`SELECT v.id, v.fileId, v.seq, v.createdAt FROM file_versions v
+          client`SELECT v.id, v.fileId, v.seq, v.createdAt,
+              coalesce(d.head, v.head) AS head, coalesce(d.updatedAt, v.createdAt) AS editedAt
+            FROM file_versions v LEFT JOIN file_drafts d ON d.fileId = v.fileId
             WHERE v.fileId IN (SELECT id FROM files WHERE ${existing(wsId)})
               AND v.seq = (SELECT max(seq) FROM file_versions WHERE fileId = v.fileId)`,
         ]),
       );
-      const [files, latestVersions] = yield* Effect.orDie(
+      const [files, latestVersions, edits] = yield* Effect.orDie(
         Effect.all([
           Schema.decodeUnknownEffect(Schema.Array(File))(fileRows),
           Schema.decodeUnknownEffect(Schema.Array(FileVersion))(versionRows),
+          Schema.decodeUnknownEffect(Schema.Array(LatestEdit))(versionRows),
         ]),
       );
       const latestByFile = new Map(latestVersions.map((version) => [version.fileId, version]));
-      return files.flatMap((file) => {
-        const version = latestByFile.get(file.id);
-        return version === undefined ? [] : [{ file, latest: version }];
+      const editByFile = new Map(edits.map((edit) => [edit.fileId, edit]));
+      return files.flatMap((file): FileEntry[] => {
+        const latest = latestByFile.get(file.id);
+        const edit = editByFile.get(file.id);
+        if (latest === undefined || edit === undefined) return [];
+        return [{ file, latest, preview: previewOf(edit.head), editedAt: edit.editedAt }];
       });
     });
 

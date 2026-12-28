@@ -54,6 +54,7 @@ CREATE TABLE file_versions (
   -- 1, 2, 3... per file; the highest is the latest
   seq INTEGER NOT NULL CHECK (seq > 0),
   createdAt TEXT NOT NULL CHECK (createdAt IS strftime('%FT%R:%fZ', createdAt)),
+  head TEXT GENERATED ALWAYS AS (substr(content, 1, 1000)) STORED,
   -- the 1 MB document cap
   content TEXT NOT NULL CHECK (length(CAST(content AS BLOB)) <= 1000000),
   -- the brief of the piece, as JSON
@@ -64,6 +65,7 @@ CREATE TABLE file_versions (
 
 CREATE TABLE file_drafts (
   fileId TEXT PRIMARY KEY NOT NULL REFERENCES files (id) ON DELETE CASCADE,
+  head TEXT GENERATED ALWAYS AS (substr(content, 1, 1000)) STORED,
   content TEXT NOT NULL CHECK (length(CAST(content AS BLOB)) <= 1000000),
   brief TEXT NOT NULL,
   updatedAt TEXT NOT NULL CHECK (updatedAt IS strftime('%FT%R:%fZ', updatedAt))
