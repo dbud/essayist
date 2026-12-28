@@ -122,7 +122,7 @@ export default function FileNavigation() {
   );
 
   const filesList = (
-    <ul class="file-nav-files">
+    <ul class="file-nav-files" data-stagger="nested">
       {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => {
         const saved = savedAt.get(fileId);
         return (
