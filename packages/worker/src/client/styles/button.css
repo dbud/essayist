@@ -46,13 +46,13 @@
   --melt-fill: var(--btn-bg);
   transform: scale(var(--btn-lifted));
   transition:
-    --melt-fill calc(200ms * var(--tempo, 1)) var(--btn-ease),
-    --melt-stroke calc(200ms * var(--tempo, 1)) var(--btn-ease),
-    --melt-rim calc(200ms * var(--tempo, 1)) var(--btn-ease),
-    --melt-shade calc(200ms * var(--tempo, 1)) var(--btn-ease),
-    --melt-shadow calc(200ms * var(--tempo, 1)) var(--btn-ease),
+    --melt-fill calc(200ms * var(--tempo, 1)) var(--smooth),
+    --melt-stroke calc(200ms * var(--tempo, 1)) var(--smooth),
+    --melt-rim calc(200ms * var(--tempo, 1)) var(--smooth),
+    --melt-shade calc(200ms * var(--tempo, 1)) var(--smooth),
+    --melt-shadow calc(200ms * var(--tempo, 1)) var(--smooth),
     --melt-height calc(200ms * var(--tempo, 1)) var(--btn-ease),
-    color calc(200ms * var(--tempo, 1)) var(--btn-ease),
+    color calc(200ms * var(--tempo, 1)) var(--smooth),
     --btn-lifted calc(240ms * var(--tempo, 1)) var(--btn-ease);
 
   &:hover {
