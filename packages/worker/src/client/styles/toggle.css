@@ -18,10 +18,10 @@
   }
 
   /* The track and the knob each start a melt group of their own, so the knob is drawn over the track
-     without bleeding into it, which would make the track look lopsided. */
+     without bleeding into it. */
   .toggle {
     @apply absolute top-1/2 -translate-y-1/2 rounded-full melt-group melt-shape;
-    --melt-fill: color-mix(in oklch, var(--color-solid), white 12%);
+    --melt-fill: var(--track-bg);
     right: var(--toggle-right);
     width: var(--toggle-width);
     height: calc(var(--toggle-knob) + 2 * var(--toggle-inset));

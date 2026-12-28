@@ -1,38 +1,31 @@
 @layer components {
+  /* The track and each option start a melt group of their own, so the selected option is drawn over
+     the track without bleeding into it. */
   .segmented {
-    @apply flex items-center gap-1 rounded-full cursor-pointer p-1;
-    @apply relative melt-group melt-shape melt-shadow;
-    --melt-fill: color-mix(in oklab, var(--color-solid) 60%, transparent);
+    @apply flex gap-1 rounded-lg p-1;
+    @apply melt-group melt-shape;
+    --melt-sigma: var(--melt-sigma-control);
+    --melt-fill: var(--track-bg);
 
     & > button {
-      @apply rounded-full px-2 py-1 leading-none cursor-pointer appearance-none
-        border-0 select-none whitespace-nowrap text-sm;
+      @apply flex-auto rounded-sm px-2 py-1 leading-none cursor-pointer appearance-none
+        border-0 select-none whitespace-nowrap text-sm text-center;
 
-      @apply melt-shape;
+      @apply melt-group melt-shape;
       --melt-fill: transparent;
       transition: --melt-fill calc(120ms * var(--tempo, 1)) ease;
 
       &:hover {
-        --melt-fill: color-mix(in oklch, var(--color-solid), white 25%);
+        --melt-fill: var(--btn-solid-bg-hover);
       }
 
       &.is-selected {
         --melt-fill: var(--color-accent);
       }
-    }
-  }
 
-  @media (prefers-reduced-motion: reduce) {
-    .segmented > button {
-      transition: none;
-    }
-  }
-
-  .segmented--vertical {
-    @apply flex-col items-stretch min-w-0;
-
-    & > button {
-      @apply text-left whitespace-normal;
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
     }
   }
 }

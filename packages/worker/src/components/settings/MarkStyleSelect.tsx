@@ -11,8 +11,8 @@ export default function MarkStyleSelect() {
   return (
     <div class="menu">
       <ul class="menu-rows" data-stagger>
-        <li class="flex flex-col gap-1">
-          <span class="shrink-0 px-2">Mark style</span>
+        <li class="flex flex-col gap-2">
+          <span class="shrink-0 px-3">Mark style</span>
           <Segmented value={highlightStyle} options={OPTIONS} label="Mark style" />
         </li>
       </ul>

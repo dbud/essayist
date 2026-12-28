@@ -44,6 +44,8 @@
 }
 
 :root {
+  /* For the tracks of toggles and segmented controls. */
+  --track-bg: color-mix(in oklch, var(--color-solid), white 12%);
   --melt-sigma: 9;
   /* For the rows of a panel and the buttons in them. */
   --melt-sigma-control: 4.5;

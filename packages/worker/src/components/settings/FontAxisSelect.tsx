@@ -29,8 +29,8 @@ export default function FontAxisSelect({ axis, label, class: extra }: FontAxisSe
   return (
     <div class={extra === undefined ? "menu" : `menu ${extra}`}>
       <ul class="menu-rows" data-stagger>
-        <li class="flex flex-col gap-1">
-          <span class="shrink-0 px-2">{label}</span>
+        <li class="flex flex-col gap-2">
+          <span class="shrink-0 px-3">{label}</span>
           <Segmented value={axis.signal} options={axis.options} label={label} />
         </li>
       </ul>

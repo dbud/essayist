@@ -4,18 +4,15 @@ export default function Segmented<T extends number | string>({
   value,
   options,
   label,
-  vertical = false,
   class: extra,
 }: {
   value: Signal<T>;
   options: { value: T; label: string }[];
   label: string;
-  vertical?: boolean;
   class?: string;
 }) {
-  const classes = vertical ? "segmented segmented--vertical" : "segmented";
   return (
-    <div class={extra ? `${classes} ${extra}` : classes} role="radiogroup" aria-label={label}>
+    <div class={extra ? `segmented ${extra}` : "segmented"} role="radiogroup" aria-label={label}>
       {options.map((option) => (
         <button
           key={String(option.value)}
