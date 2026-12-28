@@ -181,6 +181,12 @@
   --melt-glow: calc(--value(integer) / 100);
 }
 
+/* The corner radius of a shape on the canvas, in place of its border radius. */
+@property --melt-radius {
+  syntax: "*";
+  inherits: false;
+}
+
 /* Marks the shapes of a group, so the canvas finds them even while their fill is transparent. */
 @property --melt-shape {
   syntax: "<number>";

@@ -16,7 +16,7 @@ export interface ShapeStyle {
 export function readShapeStyle(element: Element): ShapeStyle {
   const style = getComputedStyle(element);
   return {
-    radius: style.borderTopLeftRadius,
+    radius: style.getPropertyValue("--melt-radius").trim() || style.borderTopLeftRadius,
     fill: parseColor(style.getPropertyValue("--melt-fill")),
     effects: {
       stroke: parseColor(style.getPropertyValue("--melt-stroke")),
