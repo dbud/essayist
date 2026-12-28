@@ -1,0 +1,35 @@
+/* The file menu: the projects, with the files of the open project under its row. */
+@layer components {
+  .file-nav {
+    min-width: min(20rem, calc(100vw - 3rem));
+    max-width: min(24rem, calc(100vw - 3rem));
+
+    & .menu-btn {
+      @apply text-start whitespace-normal;
+    }
+  }
+
+  .file-nav-projects,
+  .file-nav-project,
+  .file-nav-content,
+  .file-nav-files {
+    @apply flex flex-col gap-2;
+  }
+
+  .file-nav-project > [aria-current] .chevron {
+    transform: rotate(90deg);
+  }
+
+  /* By an icon and the gap after it, so the names start under the label of the first action. */
+  .file-nav-files {
+    padding-inline-start: 1.25rem;
+  }
+
+  .file-nav-actions {
+    @apply flex flex-wrap gap-1;
+
+    & > .menu-btn {
+      @apply w-auto min-w-0;
+    }
+  }
+}

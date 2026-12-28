@@ -5,7 +5,6 @@ import Melt from "#/components/ui/Melt.tsx";
 import Swap from "#/components/ui/Swap.tsx";
 import WaveBars from "#/components/ui/WaveBars.tsx";
 import { useClickOutside } from "#/hooks/useClickOutside.ts";
-import { useOutgoing } from "#/hooks/useOutgoing.ts";
 import type { TreeNode } from "#/models/fileTree.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
 
@@ -112,134 +111,104 @@ export default function FileNavigation() {
     </Swap>
   );
 
-  const createFile = (
-    <div class="menu self-start">
-      <ul class="menu-rows" data-stagger>
-        <li>
+  const filesList = (
+    <ul class="file-nav-files">
+      {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => (
+        <li key={fileId} class="menu-item">
           <button
             type="button"
-            class="menu-btn"
-            onClick={() => (dialog.value = { kind: "createFile" })}
-            data-tooltip="Start writing from scratch"
+            class={`menu-btn group ${fileSelected ? "is-selected pe-18" : ""}`}
+            onClick={() => {
+              files?.select(fileId);
+              close();
+            }}
           >
-            <Plus />
-            <span>New file&hellip;</span>
-          </button>
-        </li>
-        <li>
-          <FileUploader />
-        </li>
-        <li>
-          <GoogleDocImporter onImported={close} />
-        </li>
-      </ul>
-    </div>
-  );
-
-  const deleteWorkspace = ownsSelected && (
-    <button
-      type="button"
-      class="btn btn--solid self-start"
-      onClick={() => (dialog.value = { kind: "deleteWorkspace" })}
-    >
-      <Trash2 />
-      <span>Delete project&hellip;</span>
-    </button>
-  );
-
-  const filesList = (isOpen: boolean) => (
-    <div
-      class={`dropdown dropdown--right dropdown--bridged dropdown--fit max-w-96 ${isOpen ? "is-open" : ""}`}
-    >
-      <span class="dropdown-bridge" aria-hidden="true" />
-      {fileEntries.length > 0 && (
-        <div class="menu">
-          <ul class="menu-rows" data-stagger>
-            {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => (
-              <li key={fileId} class="menu-item">
-                <button
-                  type="button"
-                  class={`menu-btn group text-start whitespace-normal ${fileSelected ? "is-selected pe-18" : ""}`}
-                  onClick={() => {
-                    files?.select(fileId);
-                    close();
-                  }}
-                >
-                  {parts.map((p, i) => (
-                    <span
-                      key={i}
-                      class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
-                    >
-                      {p.segment}
-                      <span class="pl-1">/</span>
-                    </span>
-                  ))}
-                  <span class="break-words min-w-0">{fileName}</span>
-                </button>
-                {fileSelected && (
-                  <div class="menu-item-actions">
-                    <button
-                      type="button"
-                      class="menu-item-action"
-                      aria-label={`Rename ${path}`}
-                      onClick={() => (dialog.value = { kind: "renameFile", fileId })}
-                    >
-                      <Pencil />
-                    </button>
-                    <button
-                      type="button"
-                      class="menu-item-action"
-                      aria-label={`Remove ${path}`}
-                      onClick={() => (dialog.value = { kind: "removeFile", fileId })}
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                )}
-              </li>
+            {parts.map((p, i) => (
+              <span
+                key={i}
+                class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
+              >
+                {p.segment}
+                <span class="pl-1">/</span>
+              </span>
             ))}
-          </ul>
-        </div>
+            <span class="break-words min-w-0">{fileName}</span>
+          </button>
+          {fileSelected && (
+            <div class="menu-item-actions">
+              <button
+                type="button"
+                class="menu-item-action"
+                aria-label={`Rename ${path}`}
+                onClick={() => (dialog.value = { kind: "renameFile", fileId })}
+              >
+                <Pencil />
+              </button>
+              <button
+                type="button"
+                class="menu-item-action"
+                aria-label={`Remove ${path}`}
+                onClick={() => (dialog.value = { kind: "removeFile", fileId })}
+              >
+                <Trash2 />
+              </button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
+  const projectActions = (
+    <div class="file-nav-actions">
+      <button
+        type="button"
+        class="menu-btn"
+        onClick={() => (dialog.value = { kind: "createFile" })}
+        data-tooltip="Start writing from scratch"
+      >
+        <Plus />
+        <span>New file&hellip;</span>
+      </button>
+      <FileUploader />
+      <GoogleDocImporter onImported={close} />
+      {ownsSelected && (
+        <button
+          type="button"
+          class="menu-btn ms-auto"
+          onClick={() => (dialog.value = { kind: "deleteWorkspace" })}
+        >
+          <Trash2 />
+          <span>Delete project&hellip;</span>
+        </button>
       )}
-      {createFile}
-      {deleteWorkspace}
     </div>
-  );
-
-  const createWorkspace = (
-    <button
-      type="button"
-      class="btn btn--solid self-start"
-      onClick={() => (dialog.value = { kind: "createWorkspace" })}
-    >
-      <Plus />
-      <span>New project&hellip;</span>
-    </button>
-  );
-
-  // The files of the previous project close while the new ones open.
-  const filesFor = useOutgoing(workspaces.selectedId.value, (current) =>
-    filesList(current && showNav),
   );
 
   const workspacesList = workspaces.list.value.map(({ workspace: { id, name } }) => {
-    const isSelected = id === workspaces.selectedId.value;
+    const isCurrent = id === workspaces.selectedId.value;
     return (
-      <li class="relative flex" key={id}>
+      <li key={id} class="file-nav-project">
         <button
           type="button"
-          class={`menu-btn min-w-48 ${isSelected ? "is-selected" : ""}`}
+          class={`menu-btn ${isCurrent && selectedFileId === null ? "is-selected" : ""}`}
+          aria-current={isCurrent ? "true" : undefined}
           onClick={() => workspaces.select(id)}
         >
-          {name}
-          {isSelected && <ChevronRight class="absolute right-1" />}
+          <span class="min-w-0">{name}</span>
+          <ChevronRight class="chevron shrink-0 ms-auto" />
           <WaveBars
             fill
-            amplitude={isSelected && files?.loading.value ? 0.5 : 0}
+            amplitude={isCurrent && files?.loading.value ? 0.5 : 0}
             class="text-surface"
           />
         </button>
-        {filesFor(id)}
+        {isCurrent && (
+          <div class="file-nav-content">
+            {fileEntries.length > 0 && filesList}
+            {projectActions}
+          </div>
+        )}
       </li>
     );
   });
@@ -248,13 +217,22 @@ export default function FileNavigation() {
     <Melt class="inline-flex min-w-0 z-panel" ref={ref}>
       {breadcrumbsTrigger}
 
-      <div class={`dropdown dropdown--detached ${showNav ? "is-open" : ""}`}>
-        <div class="menu">
-          <ul class="menu-rows" data-stagger>
+      <div class={`dropdown dropdown--origin-start ${showNav ? "is-open" : ""}`}>
+        <div class="menu file-nav">
+          <ul class="file-nav-projects" data-stagger>
             {workspacesList}
+            <li>
+              <button
+                type="button"
+                class="menu-btn"
+                onClick={() => (dialog.value = { kind: "createWorkspace" })}
+              >
+                <Plus />
+                <span>New project&hellip;</span>
+              </button>
+            </li>
           </ul>
         </div>
-        {createWorkspace}
       </div>
 
       <CreateWorkspaceDialog open={shown?.kind === "createWorkspace"} onClose={dismiss} />
