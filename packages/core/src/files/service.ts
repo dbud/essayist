@@ -25,6 +25,8 @@ import type {
 export interface Interface {
   /** The files of the workspace, sorted by path. */
   listFiles(): Effect.Effect<Array<FileEntry>, never, WorkspaceId>;
+  /** The entry of a single file, as in `listFiles`. */
+  getEntry(fileId: string): Effect.Effect<FileEntry, FileMissingError, WorkspaceId>;
   getFileAt(path: string): Effect.Effect<File, FileMissingError, WorkspaceId>;
   getFile(fileId: string): Effect.Effect<File, FileMissingError, WorkspaceId>;
   /** Create a file at a path, with the given id or a new one. */

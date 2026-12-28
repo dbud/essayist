@@ -17,6 +17,7 @@ export {
   DraftStaleError,
   File,
   FileDraft,
+  FileEntry,
   FileExistsError,
   FileMissingError,
   FilePathError,

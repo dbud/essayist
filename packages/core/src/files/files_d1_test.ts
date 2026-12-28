@@ -50,7 +50,7 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
     }),
   );
 
-  it.effect("Files -- listFiles previews the draft of a file, or its latest version", () =>
+  it.effect("Files -- an entry previews the draft of its file, or the latest version", () =>
     Effect.gen(function* () {
       const files = yield* Files;
       const { file, version } = yield* files.createAt("essay.md", "# Walking\n\nI walk.");
@@ -62,6 +62,8 @@ layer(layerTestWorkspace, { buildPerTest: true })((it) => {
       const [edited] = yield* files.listFiles();
       assertEquals(edited.preview, { title: "Running", opening: "I run." });
       assertEquals(edited.editedAt, draft.updatedAt);
+      assertEquals(yield* files.getEntry(file.id), edited);
+      assertInstanceOf(yield* failure(files.getEntry("missing")), FileMissingError);
 
       yield* files.promoteDraft(file.id);
       const [promoted] = yield* files.listFiles();

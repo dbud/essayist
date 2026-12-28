@@ -20,7 +20,7 @@ import {
   DraftStaleError,
   File,
   FileDraft,
-  type FileEntry,
+  FileEntry,
   FileExistsError,
   FileMissingError,
   FilePathError,
@@ -193,16 +193,16 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
     const latestSnapshot = (fileId: string) =>
       required(selectLatestSnapshot({ fileId }), () => new FileMissingError({ fileId }));
 
-    const listFiles = Effect.fn("Files.listFiles")(function* () {
-      const { wsId } = yield* WorkspaceId;
+    /** The entries of the files matching `scope`, a condition on the files table. */
+    const selectEntries = Effect.fnUntraced(function* (scope: Statement.Fragment) {
       // a single batch reads both at once, so every listed file has its latest version
       const [fileRows, versionRows] = yield* Effect.orDie(
         client.batch([
-          client`SELECT * FROM files WHERE ${existing(wsId)} ORDER BY path`,
+          client`SELECT * FROM files WHERE ${scope} ORDER BY path`,
           client`SELECT v.id, v.fileId, v.seq, v.createdAt,
               coalesce(d.head, v.head) AS head, coalesce(d.updatedAt, v.createdAt) AS editedAt
             FROM file_versions v LEFT JOIN file_drafts d ON d.fileId = v.fileId
-            WHERE v.fileId IN (SELECT id FROM files WHERE ${existing(wsId)})
+            WHERE v.fileId IN (SELECT id FROM files WHERE ${scope})
               AND v.seq = (SELECT max(seq) FROM file_versions WHERE fileId = v.fileId)`,
         ]),
       );
@@ -215,12 +215,25 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
       );
       const latestByFile = new Map(latestVersions.map((version) => [version.fileId, version]));
       const editByFile = new Map(edits.map((edit) => [edit.fileId, edit]));
-      return files.flatMap((file): FileEntry[] => {
+      return files.flatMap((file) => {
         const latest = latestByFile.get(file.id);
         const edit = editByFile.get(file.id);
         if (latest === undefined || edit === undefined) return [];
-        return [{ file, latest, preview: previewOf(edit.head), editedAt: edit.editedAt }];
+        const preview = previewOf(edit.head);
+        return [new FileEntry({ file, latest, preview, editedAt: edit.editedAt })];
       });
+    });
+
+    const listFiles = Effect.fn("Files.listFiles")(function* () {
+      const { wsId } = yield* WorkspaceId;
+      return yield* selectEntries(existing(wsId));
+    });
+
+    const getEntry = Effect.fn("Files.getEntry")(function* (fileId: string) {
+      const { wsId } = yield* WorkspaceId;
+      const [entry] = yield* selectEntries(existingById(wsId, fileId));
+      if (entry === undefined) return yield* new FileMissingError({ fileId });
+      return entry;
     });
 
     const getFileAt = Effect.fn("Files.getFileAt")(function* (path: string) {
@@ -437,6 +450,7 @@ export const layerFilesD1: Layer.Layer<Files, never, D1Client.D1Client> = Layer.
 
     return Files.of({
       listFiles,
+      getEntry,
       getFileAt,
       getFile,
       createAt,
