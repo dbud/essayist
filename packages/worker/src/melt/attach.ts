@@ -68,11 +68,17 @@ export function attachMelt(
   // whether to draw the next one; an animation that starts in between wakes the loop by its event.
   let withShapes = new Set<Element>();
   let moving = false;
+  // The style kept from the last frame of an animation is not yet the value it ends at, and on the
+  // next frame the animation is no longer running. So the shapes restyled on a frame are read again
+  // on the frame after it.
+  let restyledLastFrame: readonly Element[] = [];
   const loop = createFrameLoop(
     () => {
       const motionNow = readMotion(root, withShapes);
       moving = motionNow.moving;
-      const measurement = measure(root, nodes, styleOf(motionNow.restyled));
+      const restyled = [...motionNow.restyled, ...restyledLastFrame];
+      restyledLastFrame = motionNow.restyled;
+      const measurement = measure(root, nodes, styleOf(restyled));
       const ratio = devicePixelRatio;
       const frame = layoutFrame(measurement, FRAME_GRID / ratio);
       markLeftOut(frame?.leftOut ?? []);
