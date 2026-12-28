@@ -1,5 +1,5 @@
 :root {
-  --tempo: 3;
+  --tempo: 2;
   --open-tf: calc(250ms * var(--tempo));
   --open-op: calc(130ms * var(--tempo));
   --close-tf: calc(200ms * var(--tempo));

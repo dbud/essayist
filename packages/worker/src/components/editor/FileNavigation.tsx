@@ -97,7 +97,7 @@ export default function FileNavigation() {
     <Swap on={`${selectedWorkspace}/${selectedPath}`}>
       <button
         type="button"
-        class="btn btn--solid min-w-0 max-w-lg"
+        class="btn min-w-0 max-w-lg"
         aria-expanded={open.value}
         onClick={() => (open.value = !open.value)}
       >

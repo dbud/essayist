@@ -1,8 +1,8 @@
 :root {
   --caret-color: var(--color-accent);
-  --caret-thickness: 2px;
-  --caret-extend-top: 6px;
-  --caret-extend-bottom: 4px;
+  --caret-thickness: 2.5px;
+  --caret-extend-top: 8px;
+  --caret-extend-bottom: 6px;
   --caret-blink-period: 1s;
 }
 

@@ -2,7 +2,7 @@
   --color-paper: light-dark(oklch(100% 0 50), oklch(25% 0 50));
   --color-ink: light-dark(oklch(15% 0.01 60), oklch(95% 0.01 60));
   --color-accent: oklch(62% 0.22 29);
-  --color-surface: light-dark(oklch(99% 0 0), oklch(30% 0 0));
+  --color-surface: light-dark(oklch(95% 0 80), oklch(30% 0 0));
   --color-stroke: light-dark(
     color-mix(in oklch, var(--color-ink) 15%, white),
     color-mix(in oklch, var(--color-ink) 80%, black)
@@ -44,17 +44,18 @@
 }
 
 :root {
-  --melt-light-angle: -35deg;
-  --melt-light-elevation: 20deg;
-  --melt-rim-width: 2;
+  --melt-sigma: 9;
+  --melt-light-angle: -30deg;
+  --melt-light-elevation: 10deg;
+  --melt-rim-width: 0;
   --melt-rim-highlight: 4;
   --melt-rim-shine: 10;
   --melt-rim-sheen: 0.5;
-  --melt-light-size: 75deg;
+  --melt-light-size: 80deg;
   --melt-shadow-tint: 0.5;
   --melt-grain: 0.1;
   --melt-light-ambient: 0.3;
-  --melt-shadow-color: rgb(0 0 0 / 0.9);
+  --melt-shadow-color: rgb(0 0 0 / 0.5);
   --melt-height-flat: 0.1px;
   --melt-height-rest: 0.8px;
   --melt-height-lifted: 2.8px;
