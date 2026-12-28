@@ -30,6 +30,11 @@
   initial-value: 1;
 }
 
+@utility btn-disabled {
+  @apply pointer-events-none striped;
+  --btn-bg: color-mix(in oklch, var(--color-solid), white 70%);
+}
+
 @utility btn-base {
   @apply relative inline-flex isolate;
   @apply items-center gap-1;
@@ -93,8 +98,7 @@
   --btn-ink-hover: var(--btn-surface-ink-hover);
 
   &:disabled {
-    @apply pointer-events-none striped;
-    --btn-bg: color-mix(in oklch, var(--color-solid), white 70%);
+    @apply btn-disabled;
   }
   &:focus-visible {
     @apply outline-2 outline-offset-2;
