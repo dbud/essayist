@@ -77,11 +77,11 @@ export default function GoogleDocImporter({ onImported }: GoogleDocImporterProps
       class="menu-btn"
       onClick={handleImport}
       disabled={importing.value}
-      title="Import from Google Docs"
+      aria-label="Import from Google Docs"
       data-tooltip="Import documents from my Google Drive"
     >
       <Download />
-      <span>Import from Google Docs&hellip;</span>
+      <span class="max-md:hidden">Import from Google Docs&hellip;</span>
       {/*{!importing.value && <span class="note">opens in a new tab</span>}*/}
       <WaveBars fill amplitude={importing.value ? 1 : 0} />
     </button>

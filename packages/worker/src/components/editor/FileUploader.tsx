@@ -59,9 +59,9 @@ export default function FileUploader() {
   }
 
   return (
-    <label class="menu-btn" title="Upload files" data-tooltip="Upload a file from my computer">
+    <label class="menu-btn" data-tooltip="Upload a file from my computer">
       <Upload />
-      <span>Upload file&hellip;</span>
+      <span class="max-md:hidden">Upload file&hellip;</span>
       <input type="file" multiple class="hidden" onChange={onInputChange} />
     </label>
   );

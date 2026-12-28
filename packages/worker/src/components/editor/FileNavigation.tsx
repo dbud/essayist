@@ -176,10 +176,11 @@ export default function FileNavigation() {
         <button
           type="button"
           class="menu-btn ms-auto"
+          aria-label="Delete project"
           onClick={() => (dialog.value = { kind: "deleteWorkspace" })}
         >
           <Trash2 />
-          <span>Delete project&hellip;</span>
+          <span class="max-md:hidden">Delete project&hellip;</span>
         </button>
       )}
     </div>
