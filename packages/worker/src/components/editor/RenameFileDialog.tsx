@@ -31,7 +31,9 @@ export default function RenameFileDialog({ fileId, onClose, onRenamed }: RenameF
       }}
       onDone={onRenamed}
     >
-      <label for="rename-file-path">Path</label>
+      <label class="sr-only" for="rename-file-path">
+        Path
+      </label>
       <input
         id="rename-file-path"
         type="text"

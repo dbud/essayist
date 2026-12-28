@@ -4,22 +4,16 @@
     --underline-lift: 0.4rem;
     --underline-thickness: 1.5px;
 
-    @apply rounded-md p-2 min-w-96 w-full text-solid-ink;
+    @apply flex flex-col gap-4 p-2 text-solid-ink;
+    min-width: min(24rem, calc(100vw - 3rem));
     font-size: var(--btn-font-size);
-
-    @apply grid items-stretch;
-    grid-template-columns: max-content minmax(0, 1fr);
-    @apply gap-x-5 gap-y-3;
-
-    & label {
-      @apply py-1.5;
-    }
 
     & input,
     & textarea {
-      @apply select-text outline-none min-w-0 pt-1.5 px-2 pb-2.5 bg-solid text-solid-ink rounded-xs;
+      @apply select-text outline-none min-w-0 w-full pt-1.5 px-2 pb-2.5 text-solid-ink rounded-xs;
       font-size: inherit;
       caret-color: var(--color-accent);
+      background-color: color-mix(in oklch, var(--color-solid), white 10%);
       background-image: linear-gradient(var(--color-accent), var(--color-accent));
       background-position: var(--underline-inset) calc(100% - var(--underline-lift));
       background-size: calc(100% - 2 * var(--underline-inset)) var(--underline-thickness);
@@ -36,6 +30,22 @@
 
     & textarea {
       @apply resize-none;
+    }
+  }
+
+  .form-actions {
+    @apply flex justify-end gap-2;
+
+    & > .menu-btn {
+      @apply w-auto min-w-0;
+    }
+
+    & > .menu-btn:disabled {
+      @apply btn-disabled;
+    }
+
+    & > [type="submit"]:not(:disabled) {
+      @apply menu-selected;
     }
   }
 }

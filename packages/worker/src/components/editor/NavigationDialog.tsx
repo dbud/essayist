@@ -61,7 +61,7 @@ export default function NavigationDialog({
   return (
     <form
       ref={form}
-      class={`dropdown dropdown--detached ${open ? "is-open" : ""}`}
+      class={`dropdown dropdown--origin-start ${open ? "is-open" : ""}`}
       autocomplete="off"
       onSubmit={handleSubmit}
       onKeyDown={(e) => {
@@ -73,28 +73,24 @@ export default function NavigationDialog({
     >
       <div class="menu">
         <div class="form" data-stagger>
-          <div class="col-span-2">{title}</div>
+          <div>{title}</div>
           {children}
           {/* TODO -- rethink how errors surface: dialogs, forms and toasts all differ */}
           {error.value && (
-            <div class="col-span-2 text-[0.8rem] text-red-400" role="alert">
+            <div class="text-[0.8rem] text-red-400" role="alert">
               {error.value}
             </div>
           )}
+          <div class="form-actions">
+            <button type="button" class="menu-btn" onClick={close} disabled={submitting.value}>
+              Cancel
+            </button>
+            <button type="submit" class="menu-btn" disabled={submitting.value || submit.disabled}>
+              {submitting.value ? submit.busy : submit.label}
+              <WaveBars fill amplitude={submitting.value ? 1 : 0} />
+            </button>
+          </div>
         </div>
-      </div>
-      <div class="flex justify-end gap-4">
-        <button type="button" class="btn btn--solid" onClick={close} disabled={submitting.value}>
-          Cancel
-        </button>
-        <button
-          type="submit"
-          class="btn btn--accent relative"
-          disabled={submitting.value || submit.disabled}
-        >
-          {submitting.value ? submit.busy : submit.label}
-          <WaveBars fill amplitude={submitting.value ? 1 : 0} />
-        </button>
       </div>
     </form>
   );

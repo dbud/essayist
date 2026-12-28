@@ -27,7 +27,9 @@ export default function CreateFileDialog({ open, onClose, onCreated }: CreateFil
       onClose={onClose}
       onDone={onCreated}
     >
-      <label for="create-file-name">Name</label>
+      <label class="sr-only" for="create-file-name">
+        Name
+      </label>
       <input
         id="create-file-name"
         type="text"

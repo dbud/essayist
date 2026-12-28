@@ -31,7 +31,9 @@ export default function CreateWorkspaceDialog({
       onClose={onClose}
       onDone={onCreated}
     >
-      <label for="create-project-name">Name</label>
+      <label class="sr-only" for="create-project-name">
+        Name
+      </label>
       <input
         id="create-project-name"
         type="text"
