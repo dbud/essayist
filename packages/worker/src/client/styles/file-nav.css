@@ -5,6 +5,7 @@
   .file-nav {
     min-width: min(20rem, calc(100vw - 3rem));
     max-width: min(24rem, calc(100vw - 3rem));
+    --file-nav-tile: color-mix(in oklch, var(--color-solid), white 7%);
 
     @variant md {
       @apply p-4;
@@ -41,6 +42,10 @@
   }
 
   .file-nav-content {
+    @variant max-md {
+      padding-inline-start: 1.25rem;
+    }
+
     @variant md {
       @apply gap-6;
       grid-column: 2;
@@ -48,17 +53,16 @@
     }
   }
 
-  /* The files and the projects are tiles in the wide panel, a little lighter than it and roomier
-     than rows. The buttons that add or delete something stay ordinary rows. */
-  .file-nav-files,
-  .file-nav-project > .menu-btn {
-    @variant md {
-      --menu-row-bg: color-mix(in oklch, var(--color-solid), white 7%);
-    }
+  /* The files are tiles, a little lighter than the panel. In the wide panel the projects are
+     tiles too, and both are roomier than rows. The buttons that add or delete something stay
+     ordinary rows. */
+  .file-nav-files {
+    --menu-row-bg: var(--file-nav-tile);
   }
 
   .file-nav-project > .menu-btn {
     @variant md {
+      --menu-row-bg: var(--file-nav-tile);
       --btn-py: 0.75rem;
     }
   }
@@ -137,11 +141,6 @@
   }
 
   .file-nav-files {
-    /* By an icon and the gap after it, so the names start under the label of the first action. */
-    @variant max-md {
-      padding-inline-start: 1.25rem;
-    }
-
     @variant md {
       @apply grid gap-3;
       grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
