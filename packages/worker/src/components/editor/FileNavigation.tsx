@@ -7,6 +7,7 @@ import WaveBars from "#/components/ui/WaveBars.tsx";
 import { useClickOutside } from "#/hooks/useClickOutside.ts";
 import type { TreeNode } from "#/models/fileTree.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
+import { formatRelativeTime } from "#/utils/format.ts";
 
 import Breadcrumb from "./Breadcrumb.tsx";
 import CreateFileDialog from "./CreateFileDialog.tsx";
@@ -28,6 +29,11 @@ interface FileEntry {
   path: string;
   fileId: string;
   selected: boolean;
+}
+
+/** The name of a file without the `.md` that every file ends in. */
+function stemOf(name: string): string {
+  return name.replace(/\.md$/, "");
 }
 
 function buildFileEntries(nodes: TreeNode[], selectedFileId: string | null): FileEntry[] {
@@ -104,58 +110,71 @@ export default function FileNavigation() {
         {selectedName === null ? (
           <span class="min-w-0 truncate">{selectedWorkspace}</span>
         ) : (
-          <Breadcrumb path={`${selectedWorkspace} / ${folder}`} name={selectedName} />
+          <Breadcrumb path={`${selectedWorkspace} / ${folder}`} name={stemOf(selectedName)} />
         )}
         <ChevronDown class="shrink-0" data-static />
       </button>
     </Swap>
   );
 
+  const savedAt = new Map(
+    files?.files.value.map(({ file, latest }) => [file.id, Date.parse(latest.createdAt)]),
+  );
+
   const filesList = (
     <ul class="file-nav-files">
-      {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => (
-        <li key={fileId} class="menu-item">
-          <button
-            type="button"
-            class={`menu-btn group ${fileSelected ? "is-selected pe-18" : ""}`}
-            onClick={() => {
-              files?.select(fileId);
-              close();
-            }}
-          >
-            {parts.map((p, i) => (
-              <span
-                key={i}
-                class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
-              >
-                {p.segment}
-                <span class="pl-1">/</span>
-              </span>
-            ))}
-            <span class="break-words min-w-0">{fileName}</span>
-          </button>
-          {fileSelected && (
-            <div class="menu-item-actions">
-              <button
-                type="button"
-                class="menu-item-action"
-                aria-label={`Rename ${path}`}
-                onClick={() => (dialog.value = { kind: "renameFile", fileId })}
-              >
-                <Pencil />
-              </button>
-              <button
-                type="button"
-                class="menu-item-action"
-                aria-label={`Remove ${path}`}
-                onClick={() => (dialog.value = { kind: "removeFile", fileId })}
-              >
-                <Trash2 />
-              </button>
-            </div>
-          )}
-        </li>
-      ))}
+      {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => {
+        const saved = savedAt.get(fileId);
+        return (
+          <li key={fileId} class="menu-item">
+            <button
+              type="button"
+              class={`menu-btn group ${fileSelected ? "is-selected pe-18" : ""}`}
+              onClick={() => {
+                files?.select(fileId);
+                close();
+              }}
+            >
+              {parts.map((p, i) => (
+                <span
+                  key={i}
+                  class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
+                >
+                  {p.segment}
+                  <span class="pl-1">/</span>
+                </span>
+              ))}
+              <span class="break-words min-w-0">{stemOf(fileName)}</span>
+              {/* The selected file has its icon buttons there. */}
+              {!fileSelected && saved !== undefined && (
+                <span class="shrink-0 ms-auto ps-3 whitespace-nowrap">
+                  {formatRelativeTime(saved)}
+                </span>
+              )}
+            </button>
+            {fileSelected && (
+              <div class="menu-item-actions">
+                <button
+                  type="button"
+                  class="menu-item-action"
+                  aria-label={`Rename ${path}`}
+                  onClick={() => (dialog.value = { kind: "renameFile", fileId })}
+                >
+                  <Pencil />
+                </button>
+                <button
+                  type="button"
+                  class="menu-item-action"
+                  aria-label={`Remove ${path}`}
+                  onClick={() => (dialog.value = { kind: "removeFile", fileId })}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 
