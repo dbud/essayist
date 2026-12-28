@@ -29,7 +29,6 @@ export const ROWS = Object.keys(ROW).length;
 export interface PackedFrame {
   readonly width: number;
   readonly height: number;
-  readonly sigma: number;
   readonly gain: number;
   readonly bias: number;
   /** Towards the light, with y pointing up. */
@@ -58,6 +57,8 @@ export interface PackedFrame {
 export interface PackedGroup {
   readonly start: number;
   readonly end: number;
+  /** In device pixels. */
+  readonly sigma: number;
   readonly left: number;
   readonly top: number;
   readonly right: number;
@@ -97,7 +98,6 @@ export function packFrame(
   const put = (row: number, column: number, values: readonly number[]) =>
     shapes.set(values, (row * count + column) * 4);
   const lengths = (values: readonly number[]) => values.map((value) => value * pixelRatio);
-  const sigma = Math.max(frame.settings.sigma * pixelRatio, MIN_SIGMA);
 
   const width = Math.max(1, Math.round(frame.width * pixelRatio));
   const height = Math.max(1, Math.round(frame.height * pixelRatio));
@@ -106,6 +106,7 @@ export function packFrame(
   const groupList: PackedGroup[] = [];
   drawn.forEach((shape, i) => {
     const starts = i === 0 || shape.group !== drawn[i - 1].group;
+    const sigma = Math.max(shape.sigma * pixelRatio, MIN_SIGMA);
     const { effects } = shape;
     const reach = reachOf(shape, sigma, pixelRatio);
     const bounds = {
@@ -116,10 +117,10 @@ export function packFrame(
     };
     const last = groupList.at(-1);
     if (last === undefined || starts) {
-      groupList.push({ start: i, end: i + 1, ...bounds });
+      groupList.push({ start: i, end: i + 1, sigma, ...bounds });
     } else {
       groupList[groupList.length - 1] = {
-        start: last.start,
+        ...last,
         end: i + 1,
         left: Math.min(last.left, bounds.left),
         top: Math.min(last.top, bounds.top),
@@ -147,7 +148,6 @@ export function packFrame(
   return {
     width,
     height,
-    sigma,
     gain: frame.settings.gain,
     bias: frame.settings.bias,
     light: [

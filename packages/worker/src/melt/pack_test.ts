@@ -20,6 +20,7 @@ const shape = (group: number, x = 10): MeltShape => ({
     height: 8,
   },
   cast: { x: 1, y: 8, blur: 6, key: 0.4, ambientBlur: 1, ambient: 0.5 },
+  sigma: 6,
   group,
 });
 
@@ -35,7 +36,8 @@ const frame = (shapes: MeltShape[]): MeltFrame => ({
 
 test("lengths are scaled to device pixels, and the size is rounded", () => {
   const packed = packFrame(frame([shape(0)]), 2);
-  expect([packed.width, packed.height, packed.sigma]).toEqual([201, 100, 12]);
+  expect([packed.width, packed.height]).toEqual([201, 100]);
+  expect(packed.groupList[0].sigma).toBe(12);
   expect(texel(packed, ROW.BOX, 0)).toEqual([20, 40, 10, 8]);
   expect(texel(packed, ROW.COLOR, 0)).toEqual([1, 0.5, 0, 1]);
   expect(texel(packed, ROW.STROKE, 0)).toEqual([0, 0, 1, 0.5]);
@@ -110,9 +112,18 @@ test("the light angle becomes a direction, from straight up and clockwise", () =
 });
 
 test("a sigma of 0 stays above 0", () => {
+  const packed = packFrame(frame([{ ...shape(0), sigma: 0 }]), 1);
+  expect(packed.groupList[0].sigma).toBeGreaterThan(0);
+});
+
+test("each group has the sigma of its shapes", () => {
   const packed = packFrame(
-    { ...frame([shape(0)]), settings: { ...DEFAULT_SETTINGS, sigma: 0 } },
-    1,
+    frame([
+      { ...shape(0), sigma: 9 },
+      { ...shape(0), sigma: 9 },
+      { ...shape(1), sigma: 2 },
+    ]),
+    2,
   );
-  expect(packed.sigma).toBeGreaterThan(0);
+  expect(packed.groupList.map(({ sigma }) => sigma)).toEqual([18, 4]);
 });

@@ -9,6 +9,7 @@ export interface ShapeStyle {
   readonly radius: string;
   readonly fill: Rgba;
   readonly effects: MeltEffects;
+  readonly sigma: number;
   readonly visible: boolean;
 }
 
@@ -26,6 +27,7 @@ export function readShapeStyle(element: Element): ShapeStyle {
       shadow: parseColor(style.getPropertyValue("--melt-shadow")),
       height: parseFloat(style.getPropertyValue("--melt-height")) || 0,
     },
+    sigma: parseFloat(style.getPropertyValue("--melt-sigma")),
     visible: style.visibility !== "hidden",
   };
 }
@@ -62,7 +64,7 @@ export function measure(
   const opacity = nodes.map(({ element }) => opacityOf(element, opacities));
 
   const shapes = nodes.map(({ group }, i): MeasuredShape => {
-    const { radius, fill, effects, visible } = styles[i];
+    const { radius, fill, effects, sigma, visible } = styles[i];
     const { rect, layoutWidth: width } = boxes[i];
     return {
       rect,
@@ -72,13 +74,13 @@ export function measure(
       effects,
       opacity: opacity[i],
       visible,
+      sigma,
       group,
     };
   });
 
   return {
     settings: {
-      sigma: setting("sigma"),
       gain: setting("gain"),
       bias: setting("bias"),
       lightAngle: setting("light-angle"),

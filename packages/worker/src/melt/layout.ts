@@ -8,7 +8,6 @@ export interface Box {
 }
 
 export interface MeltSettings {
-  readonly sigma: number;
   readonly gain: number;
   readonly bias: number;
   /** In degrees clockwise from straight up. */
@@ -34,8 +33,9 @@ export interface MeltSettings {
   readonly grain: number;
 }
 
+const DEFAULT_SIGMA = 6;
+
 export const DEFAULT_SETTINGS: MeltSettings = {
-  sigma: 6,
   gain: 18,
   bias: -6,
   lightAngle: 0,
@@ -137,6 +137,8 @@ export interface MeasuredShape {
   /** Multiplied by the opacity of the ancestors. */
   readonly opacity: number;
   readonly visible: boolean;
+  /** How far the shape reaches to merge, in CSS pixels. NaN where it is unset. */
+  readonly sigma: number;
   /** Shapes merge only with shapes of the same group. Groups are numbered in document order. */
   readonly group: number;
 }
@@ -160,6 +162,8 @@ export interface MeltShape {
       tinted. */
   readonly effects: MeltEffects;
   readonly cast: CastShadow;
+  /** That of the first shape of its group: the shapes of a group merge with a single sigma. */
+  readonly sigma: number;
   /** As in MeasuredShape. */
   readonly group: number;
 }
@@ -184,7 +188,6 @@ export function resolveSettings(settings: MeltSettings): MeltSettings {
   const pick = (name: keyof MeltSettings) =>
     Number.isFinite(settings[name]) ? settings[name] : DEFAULT_SETTINGS[name];
   return {
-    sigma: pick("sigma"),
     gain: pick("gain"),
     bias: pick("bias"),
     lightAngle: pick("lightAngle"),
@@ -206,12 +209,12 @@ function sizeOf(box: Box): number {
 }
 
 /** How far past its box a shape draws, in CSS pixels: its field, or its key or ambient shadow. */
-function marginOf({ effects, rect }: MeasuredShape, settings: MeltSettings): number {
-  const field = settings.sigma * FIELD_REACH;
+function marginOf({ effects, rect, sigma }: MeasuredShape, settings: MeltSettings): number {
+  const field = sigma * FIELD_REACH;
   if (effects.shadow[3] <= 0) return field;
   const cast = castShadow(effects.height, sizeOf(rect), settings);
-  const key = Math.hypot(cast.x, cast.y) + FIELD_REACH * Math.hypot(settings.sigma, cast.blur);
-  const ambient = FIELD_REACH * Math.hypot(settings.sigma, cast.ambientBlur);
+  const key = Math.hypot(cast.x, cast.y) + FIELD_REACH * Math.hypot(sigma, cast.blur);
+  const ambient = FIELD_REACH * Math.hypot(sigma, cast.ambientBlur);
   return Math.max(field, key, ambient);
 }
 
@@ -231,7 +234,12 @@ export function layoutFrame(measurement: Measurement, grid = 0): MeltFrame | nul
     )
     .toSorted((a, b) => a.shape.group - b.shape.group);
   if (visible.length === 0) return null;
-  const drawn = visible.slice(0, MAX_SHAPES).map(({ shape }) => shape);
+  const sigmas = new Map<number, number>();
+  const sigmaOf = ({ group, sigma }: MeasuredShape) =>
+    sigmas.getOrInsert(group, Number.isFinite(sigma) ? sigma : DEFAULT_SIGMA);
+  const drawn = visible
+    .slice(0, MAX_SHAPES)
+    .map(({ shape }) => ({ ...shape, sigma: sigmaOf(shape) }));
   const leftOut = visible.slice(MAX_SHAPES).map(({ index }) => index);
 
   const margin = (shape: MeasuredShape) => marginOf(shape, settings);
@@ -277,6 +285,7 @@ export function layoutFrame(measurement: Measurement, grid = 0): MeltFrame | nul
         height: effects.height,
       },
       cast: castShadow(effects.height, sizeOf(rect), settings),
+      sigma: shape.sigma,
       group: shape.group,
     };
   });

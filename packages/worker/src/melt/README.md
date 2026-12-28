@@ -87,8 +87,10 @@ rim-white/50`), `transparent`, or any colour in brackets. `melt-glow-30` is a gl
   `--melt-grain` varies how much light each pixel of a shadow takes by that share (0), so shadows
   read as falling on paper. The shapes stay smooth.
 - All of these are set on `:root` in `tokens.css`, and a root can override them.
-- `--melt-sigma`, `--melt-gain` and `--melt-bias` on a root tune the melt itself: how far shapes
-  reach to merge (6px), and where the outline sits (18 and -6).
+- `--melt-sigma` sets how far shapes reach to merge, and with it how round their corners get (6px).
+  It inherits, so a group can set its own. The shapes of a group merge with the sigma of its first
+  shape.
+- `--melt-gain` and `--melt-bias` on a root set where the outline sits (18 and -6).
 - `meltEnabled` in `Melt.tsx` turns the canvas off for the whole page.
 
 ## Without the canvas

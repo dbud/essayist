@@ -30,12 +30,13 @@ const shape = (fields: Partial<MeasuredShape> = {}): MeasuredShape => ({
   effects: NO_EFFECTS,
   opacity: 1,
   visible: true,
+  sigma: 5,
   group: 0,
   ...fields,
 });
 
-const measurement = (shapes: MeasuredShape[], sigma = 5): Measurement => ({
-  settings: { ...DEFAULT_SETTINGS, sigma },
+const measurement = (shapes: MeasuredShape[]): Measurement => ({
+  settings: DEFAULT_SETTINGS,
   shapes,
 });
 
@@ -51,7 +52,6 @@ test("shapes past the limit are left out of the frame and its bounds", () => {
 
 test("unset settings fall back to the defaults", () => {
   const unset = {
-    sigma: Number.NaN,
     gain: 10,
     bias: Number.NaN,
     lightAngle: Number.NaN,
@@ -189,13 +189,26 @@ test("hidden, transparent and empty shapes are left out", () => {
   expect(frame?.shapes.map(({ group }) => group)).toEqual([1]);
 });
 
+test("the shapes of a group take the sigma of its first shape, or the default where unset", () => {
+  const frame = layoutFrame(
+    measurement([
+      shape({ sigma: 5 }),
+      shape({ sigma: 1, rect: { left: 200, top: 100, width: 40, height: 20 } }),
+      shape({ sigma: Number.NaN, group: 1 }),
+    ]),
+  );
+  expect(frame?.shapes.map(({ sigma }) => sigma)).toEqual([5, 5, 6]);
+  // The field of sigma 5 reaches 15 past the right edge of the second shape at 240.
+  expect(frame && frame.left + frame.width).toBe(255);
+});
+
 test("a frame with nothing to draw is null", () => {
   expect(layoutFrame(measurement([shape({ visible: false })]))).toBeNull();
 });
 
 test("a grid snaps the edges of the frame outwards and keeps the shapes in place", () => {
   // The field of sigma 5 reaches 15 past the box at 100 to 140 by 100 to 120.
-  const frame = layoutFrame(measurement([shape()], 5), 8);
+  const frame = layoutFrame(measurement([shape()]), 8);
   expect(frame).toMatchObject({ left: 80, top: 80, width: 80, height: 56 });
   expect(frame?.shapes[0]).toMatchObject({ x: 40, y: 30 });
 });

@@ -83,7 +83,6 @@ export function createMultiPassRenderer(
     gl.uniform1i(at("u_shapes"), SHAPES_UNIT);
     gl.uniform2f(at("u_size"), frame.width, frame.height);
     gl.uniform2f(at("u_target"), target[0], target[1]);
-    gl.uniform1f(at("u_sigma"), frame.sigma);
     return at;
   }
 
@@ -152,6 +151,7 @@ export function createMultiPassRenderer(
         // slopes, so at the edge of the group it reaches into the texels around it.
         clearArea(target, group, field, frame, FIELD_MARGIN);
         const at = useProgram(program, frame, field);
+        gl.uniform1f(at("u_sigma"), group.sigma);
         gl.uniform1i(at("u_start"), group.start);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
       }
@@ -176,6 +176,7 @@ export function createMultiPassRenderer(
         gl.bindTexture(gl.TEXTURE_2D, texture);
       });
       const at = useProgram(programs.resolve, frame, full);
+      gl.uniform1f(at("u_sigma"), group.sigma);
       gl.uniform2f(at("u_fieldSize"), targets.fieldA.width, targets.fieldA.height);
       // The exact ratio of the field to the frame, as its size is rounded up to whole pixels.
       gl.uniform2f(at("u_fieldScale"), field[0] / frame.width, field[1] / frame.height);
