@@ -16,6 +16,7 @@ pnpm fmt            # oxfmt across the repo
 pnpm lint           # oxlint across the repo
 pnpm test           # vitest across the workspace (core, harness and worker)
 pnpm build          # vite build of the worker package
+pnpm dev            # vite dev of the worker package
 ```
 
 Per-package form: `pnpm -C packages/core <script>` and `pnpm -C packages/worker <script>`. Scripts
@@ -203,7 +204,7 @@ share fixtures in `src/reviews/testing.ts`.
 requirement: Cloudflare-only keys (assets, bindings) are fine to add as the migration needs them.
 
 ```
-pnpm -C packages/worker dev       # vite dev with the Cloudflare plugin and HMR
+pnpm dev                          # vite dev with the Cloudflare plugin and HMR
 pnpm -C packages/worker preview   # preview the built bundle
 pnpm -C packages/worker typegen   # regenerate the Workers types
 pnpm -C packages/worker deploy    # live environment; CI deploys on main pushes
