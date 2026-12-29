@@ -13,13 +13,16 @@
 
       @apply melt-group melt-shape;
       --melt-fill: transparent;
-      transition: --melt-fill calc(120ms * var(--tempo, 1)) ease;
+      transition:
+        --melt-fill calc(120ms * var(--tempo, 1)) ease,
+        --melt-glow calc(120ms * var(--tempo, 1)) ease;
 
       &:hover {
         --melt-fill: var(--btn-solid-bg-hover);
       }
 
       &.is-selected {
+        @apply melt-glow-30;
         --melt-fill: var(--color-accent);
       }
 
