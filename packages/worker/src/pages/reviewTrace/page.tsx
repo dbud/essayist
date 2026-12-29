@@ -325,7 +325,10 @@ export default function ReviewTracePage({
                 </div>
                 <div class="swiss-cell min-w-0 flex-1 truncate">{path}</div>
                 <div class="swiss-cell shrink-0">
-                  {new Date(startedAt).toLocaleString()}
+                  {new Date(startedAt).toLocaleString("en-GB", {
+                    timeZone: "UTC",
+                    timeZoneName: "short",
+                  })}
                   {completedAt !== undefined && ` (${duration(completedAt - startedAt)})`}
                 </div>
                 <div class="swiss-cell shrink-0">
