@@ -35,7 +35,7 @@ export function attachMelt(
   };
   const context = acquireMeltContext({
     lost: () => drawn(false),
-    restored: () => restyle(),
+    ready: () => restyle(),
   });
   if (context === null) return () => {};
   root.insertBefore(canvas, root.firstChild);

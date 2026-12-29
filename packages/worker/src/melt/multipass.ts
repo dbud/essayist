@@ -1,3 +1,4 @@
+import type { GpuTask } from "#/gl/shared.ts";
 import { type Target } from "#/gl/targets.ts";
 
 import COMMON from "./common.glsl?raw";
@@ -7,7 +8,7 @@ import FILL from "./fill.frag?raw";
 import FRAGMENT from "./fragment.glsl?raw";
 import OUTLINE from "./outline.frag?raw";
 import type { PackedFrame, PackedGroup } from "./pack.ts";
-import { compileProgram, type MeltRenderer } from "./renderer.ts";
+import { type MeltRenderer, compileInBackground } from "./renderer.ts";
 import RESOLVE_FRAGMENT from "./resolve.frag?raw";
 import RESOLVE_VERTEX from "./resolve.vert?raw";
 import SHAPE from "./shape.vert?raw";
@@ -33,37 +34,64 @@ const RESOLVE_INPUTS = [
   "u_fill",
 ] as const;
 
+/** Starts to compile the programs of the multi-pass renderer, all at once. */
+export function startMultiPassRenderer(
+  gl: WebGL2RenderingContext,
+  targets: MeltTargets,
+): GpuTask<MeltRenderer> {
+  const shape = vertexSource(SHAPE);
+  const tasks = {
+    field: compileInBackground(gl, shape, fragmentSource(FIELD), { QUAD_REACH: 1 }),
+    edge: compileInBackground(gl, shape, fragmentSource(EDGE), { QUAD_REACH: 1 }),
+    fill: compileInBackground(gl, shape, fragmentSource(FILL), { QUAD_REACH: 0 }),
+    resolve: compileInBackground(
+      gl,
+      vertexSource(RESOLVE_VERTEX),
+      fragmentSource(RESOLVE_FRAGMENT),
+    ),
+  };
+  const allTasks = Object.values(tasks);
+  return {
+    isReady: () => allTasks.every((task) => task.isReady()),
+    finish() {
+      const field = tasks.field.finish();
+      const edge = tasks.edge.finish();
+      const fill = tasks.fill.finish();
+      const resolve = tasks.resolve.finish();
+      if (field === null || edge === null || fill === null || resolve === null) {
+        for (const program of [field, edge, fill, resolve]) gl.deleteProgram(program);
+        return null;
+      }
+      return createRenderer(gl, targets, { field, edge, fill, resolve });
+    },
+    cancel: () => allTasks.forEach((task) => task.cancel()),
+  };
+}
+
+interface Programs {
+  readonly field: WebGLProgram;
+  readonly edge: WebGLProgram;
+  readonly fill: WebGLProgram;
+  readonly resolve: WebGLProgram;
+}
+
 /** Draws a frame group by group, each in its own area: the field pass adds up the fields of its
     shapes, the edge pass their strokes and glows where there are any, the fill pass draws their
     crisp edges, and the resolve pass composes the group over the groups before it. See the
     README. */
-export function createMultiPassRenderer(
+function createRenderer(
   gl: WebGL2RenderingContext,
   targets: MeltTargets,
-): MeltRenderer | null {
-  const field = compileProgram(gl, vertexSource(SHAPE), fragmentSource(FIELD), { QUAD_REACH: 1 });
-  const edge = compileProgram(gl, vertexSource(SHAPE), fragmentSource(EDGE), { QUAD_REACH: 1 });
-  const fill = compileProgram(gl, vertexSource(SHAPE), fragmentSource(FILL), { QUAD_REACH: 0 });
-  const resolve = compileProgram(
-    gl,
-    vertexSource(RESOLVE_VERTEX),
-    fragmentSource(RESOLVE_FRAGMENT),
-  );
-  const outline = compileProgram(gl, vertexSource(SHAPE), fragmentSource(OUTLINE), {
-    QUAD_REACH: 0,
-  });
-  if (field === null || edge === null || fill === null || resolve === null || outline === null) {
-    return null;
-  }
-  // Captured after the check, so the functions below see them compiled.
-  const programs = { field, edge, fill, resolve, outline };
-
+  programs: Programs,
+): MeltRenderer {
+  // Compiled for the first debug frame.
+  let outline: WebGLProgram | null = null;
   const vertexArray = gl.createVertexArray();
   const shapes = createShapeTexture(gl);
 
-  gl.useProgram(resolve);
+  gl.useProgram(programs.resolve);
   RESOLVE_INPUTS.forEach((name, i) => {
-    gl.uniform1i(gl.getUniformLocation(resolve, name), SHAPES_UNIT + 1 + i);
+    gl.uniform1i(gl.getUniformLocation(programs.resolve, name), SHAPES_UNIT + 1 + i);
   });
 
   /** Sets the uniforms every program shares. */
@@ -188,20 +216,26 @@ export function createMultiPassRenderer(
     }
 
     gl.disable(gl.SCISSOR_TEST);
-    if (frame.debug) {
-      // Every shape of the frame, over the canvas.
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const at = useProgram(programs.outline, frame, full);
-      gl.uniform1i(at("u_start"), 0);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, frame.groupList.at(-1)?.end ?? 0);
-    }
+    if (frame.debug) drawOutlines(frame);
     gl.disable(gl.BLEND);
+  }
+
+  /** Outlines every shape of the frame, over the canvas. */
+  function drawOutlines(frame: PackedFrame) {
+    outline ??= compileInBackground(gl, vertexSource(SHAPE), fragmentSource(OUTLINE), {
+      QUAD_REACH: 0,
+    }).finish();
+    if (outline === null) return;
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const at = useProgram(outline, frame, [frame.width, frame.height]);
+    gl.uniform1i(at("u_start"), 0);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, frame.groupList.at(-1)?.end ?? 0);
   }
 
   function dispose() {
     shapes.dispose();
     gl.deleteVertexArray(vertexArray);
-    for (const program of Object.values(programs)) gl.deleteProgram(program);
+    for (const program of [...Object.values(programs), outline]) gl.deleteProgram(program);
   }
 
   return { draw, dispose };

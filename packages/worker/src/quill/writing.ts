@@ -54,7 +54,7 @@ export function createWriting(
   let painted = 0;
   let shown = -1;
   // Ink is used while its context is available; otherwise the nibs are painted flat.
-  const ink = createInk(letters, { lost: () => redraw(false), restored: () => redraw(true) });
+  const ink = createInk(letters, { lost: () => redraw(false), ready: () => redraw(true) });
   let flowing = ink !== null;
 
   const reset = () => {

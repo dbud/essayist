@@ -6,22 +6,35 @@
  * last one leaves.
  */
 
-export interface LossListener {
+/** Work done by the GPU in the background, such as compiling a program. */
+export interface GpuTask<T> {
+  /** Returns whether the result is ready, without blocking the page. */
+  isReady(): boolean;
+  /** Returns the result, or null on failure. Blocks the page until the result is ready. */
+  finish(): T | null;
+  /** Stops the work and deletes its resources. */
+  cancel(): void;
+}
+
+export interface PipelineListener {
   /**
    * Called when the context is lost. Everything drawn through it is gone, and render returns false
-   * until it is restored.
+   * until the pipeline is ready again.
    */
   lost(): void;
-  /** Called when the context is restored and the pipeline has been set up again. */
-  restored(): void;
+  /**
+   * Called at the end of a pending setup, and when the pipeline is set up again after the context
+   * is restored.
+   */
+  ready(): void;
 }
 
 export interface Handle<P> {
   /**
    * Runs `draw` with the context and pipeline on a canvas of at least `width` by `height`, then
-   * copies that bottom-left region into `target`. Returns false while the context is lost. Other
-   * pipelines share the context, so `draw` must set all the state it depends on: framebuffer,
-   * viewport, program, blending and scissor.
+   * copies that bottom-left region into `target`. Returns false while the pipeline is being set up
+   * and while the context is lost. Other pipelines share the context, so `draw` must set all the
+   * state it depends on: framebuffer, viewport, program, blending and scissor.
    */
   render(
     width: number,
@@ -31,7 +44,7 @@ export interface Handle<P> {
   ): boolean;
   /**
    * Runs `work` with the context and pipeline, for example to delete resources the user created.
-   * Returns false while the context is lost, since those resources are already gone.
+   * Returns false in the same cases as `render`.
    */
   run(work: (gl: WebGL2RenderingContext, pipeline: P) => void): boolean;
   release(): void;
@@ -39,10 +52,10 @@ export interface Handle<P> {
 
 export interface Pipeline<P> {
   /**
-   * Joins the shared context. Returns null if the pipeline can't run: without WebGL2, or when its
-   * setup fails. A failed setup is not retried.
+   * Joins the shared context. Returns null without WebGL2 and after a failed setup, as a setup is
+   * only tried once. If a pending setup fails, `render` keeps returning false.
    */
-  acquire(listener: LossListener): Handle<P> | null;
+  acquire(listener: PipelineListener): Handle<P> | null;
 }
 
 interface Registered {
@@ -124,34 +137,66 @@ function leave(state: Shared, user: Registered) {
 }
 
 /**
- * Registers a pipeline. `setUp` creates its programs and resources, or returns null if it can't
- * run; `tearDown` deletes them. The pipeline is set up when its first user joins and again after
- * the context is restored, and torn down when its last user leaves.
+ * Registers a pipeline. `startSetup` starts to create its programs and resources, or returns null
+ * if it can't run; `tearDown` deletes them. The pipeline is set up when its first user joins and
+ * again after the context is restored, and torn down when its last user leaves. A pending setup is
+ * checked on every frame.
  */
 export function sharedPipeline<P>(
-  setUp: (gl: WebGL2RenderingContext) => P | null,
+  startSetup: (gl: WebGL2RenderingContext) => GpuTask<P> | null,
   tearDown: (gl: WebGL2RenderingContext, pipeline: P) => void,
 ): Pipeline<P> {
   let pipeline: P | null = null;
+  let setupTask: GpuTask<P> | null = null;
   let failed = false;
-  const listeners = new Set<LossListener>();
+  const listeners = new Set<PipelineListener>();
+
+  function finishSetup(task: GpuTask<P> | null) {
+    setupTask = null;
+    pipeline = task?.finish() ?? null;
+    failed = pipeline === null;
+  }
+
+  function notifyReady() {
+    if (pipeline === null) return;
+    for (const listener of listeners) listener.ready();
+  }
+
+  function pollSetup(task: GpuTask<P>) {
+    requestAnimationFrame(() => {
+      // The setup was cancelled, or the context was lost.
+      if (setupTask !== task) return;
+      if (!task.isReady()) {
+        pollSetup(task);
+        return;
+      }
+      finishSetup(task);
+      notifyReady();
+    });
+  }
+
   const user: Registered = {
     setUp(gl) {
-      pipeline = setUp(gl);
-      if (pipeline === null) failed = true;
+      const task = startSetup(gl);
+      if (task === null || task.isReady()) {
+        finishSetup(task);
+        return;
+      }
+      setupTask = task;
+      pollSetup(task);
     },
     tearDown(gl) {
+      setupTask?.cancel();
+      setupTask = null;
       if (pipeline !== null) tearDown(gl, pipeline);
       pipeline = null;
     },
     lost() {
+      setupTask = null;
       pipeline = null;
       for (const listener of listeners) listener.lost();
     },
-    restored() {
-      if (pipeline === null) return;
-      for (const listener of listeners) listener.restored();
-    },
+    restored: notifyReady,
   };
 
   return {
@@ -159,7 +204,7 @@ export function sharedPipeline<P>(
       if (failed) return null;
       const state = join(user);
       if (state === null) return null;
-      if (pipeline === null && !state.lost) {
+      if (failed) {
         leave(state, user);
         return null;
       }

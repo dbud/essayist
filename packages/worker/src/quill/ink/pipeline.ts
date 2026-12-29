@@ -1,6 +1,6 @@
 import { enableFloatTargets } from "#/gl/float-targets.ts";
-import { compileProgram } from "#/gl/program.ts";
-import { sharedPipeline } from "#/gl/shared.ts";
+import { compileBlocking } from "#/gl/program.ts";
+import { type GpuTask, sharedPipeline } from "#/gl/shared.ts";
 
 import BLUR from "./blur.frag?raw";
 import QUAD from "./quad.vert?raw";
@@ -30,9 +30,9 @@ export interface Programs {
  */
 function setUp(gl: WebGL2RenderingContext): Programs | null {
   if (!enableFloatTargets(gl) || !targetsWork(gl)) return null;
-  const stamp = compileProgram(gl, "ink", source(STAMP_VERTEX), source(STAMP_FRAGMENT));
-  const blur = compileProgram(gl, "ink", source(QUAD), source(BLUR), { TAPS });
-  const resolve = compileProgram(gl, "ink", source(QUAD), source(RESOLVE));
+  const stamp = compileBlocking(gl, "ink", source(STAMP_VERTEX), source(STAMP_FRAGMENT));
+  const blur = compileBlocking(gl, "ink", source(QUAD), source(BLUR), { TAPS });
+  const resolve = compileBlocking(gl, "ink", source(QUAD), source(RESOLVE));
   if (stamp === null || blur === null || resolve === null) return null;
 
   const nibs = gl.createVertexArray();
@@ -54,7 +54,14 @@ function setUp(gl: WebGL2RenderingContext): Programs | null {
   return { stamp, blur, resolve, nibs, buffer };
 }
 
-export const inkPipeline = sharedPipeline(setUp, (gl, programs) => {
+/** Blocks the page until the programs are ready, so a writing is in ink from the first stroke. */
+const setUpBlocking = (gl: WebGL2RenderingContext): GpuTask<Programs> => ({
+  isReady: () => true,
+  finish: () => setUp(gl),
+  cancel() {},
+});
+
+export const inkPipeline = sharedPipeline(setUpBlocking, (gl, programs) => {
   for (const program of [programs.stamp, programs.blur, programs.resolve]) {
     gl.deleteProgram(program);
   }

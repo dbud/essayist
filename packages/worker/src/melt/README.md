@@ -87,9 +87,9 @@ white/50`), `transparent`, or any colour in brackets. `melt-glow-30` is a glow a
 ## Without the canvas
 
 Every shape paints its fill as an ordinary background and its shadow as a box shadow, so the page
-stays usable without the melt: without WebGL2 or float render targets, and while the context is
-lost. The server renders the same look, so a page shows its controls before hydration. A root adds
-`data-melt-drawn` while its canvas draws, which turns those backgrounds off.
+stays usable without the melt: without WebGL2 or float render targets, while the shaders compile,
+and while the context is lost. The server renders the same look, so a page shows its controls before
+hydration. A root adds `data-melt-drawn` while its canvas draws, which turns those backgrounds off.
 
 The melt draws a shape larger and rounder than its box. To match it, `melt-shape` sets a spread
 and a border radius from `--melt-sigma`, `--melt-growth-per-sigma` and `--melt-rounding-per-sigma`.

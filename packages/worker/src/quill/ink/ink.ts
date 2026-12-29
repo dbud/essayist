@@ -9,7 +9,7 @@
  * so the ink looks the same at any size.
  */
 
-import type { LossListener } from "#/gl/shared.ts";
+import type { PipelineListener } from "#/gl/shared.ts";
 import type { Stamps } from "#/quill/stamps.ts";
 
 import { blurField, clearNibs, cutOutline, layNibs } from "./passes.ts";
@@ -59,7 +59,7 @@ export interface Ink {
  * Creates the ink for a Quill. Returns null if it can't run; in that case, and while the context is
  * lost, the Quill paints flat.
  */
-export function createInk(letters: Path2D, listener: LossListener): Ink | null {
+export function createInk(letters: Path2D, listener: PipelineListener): Ink | null {
   const handle = inkPipeline.acquire(listener);
   if (handle === null) return null;
   let sheet: Sheet | null = null;
