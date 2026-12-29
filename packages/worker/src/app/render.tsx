@@ -6,6 +6,7 @@ import clientEntries, { type ClientEntry } from "virtual:client-entries";
 import { encodeUser } from "#/auth/user.ts";
 import { env } from "#/env.ts";
 import { type Preferences, preferencesFromCookie } from "#/models/preferences.ts";
+import { parseTimeZone } from "#/utils/timeZone.ts";
 
 import { AppProviders } from "./providers.tsx";
 import { AppStateScript, PageDataScript } from "./seeds.tsx";
@@ -82,7 +83,7 @@ export function Document({
         <AppStateScript state={state} />
       </head>
       <body class="h-dvh flex flex-col">
-        <AppProviders state={state ?? {}} preferences={preferences}>
+        <AppProviders state={state} preferences={preferences}>
           {children}
         </AppProviders>
       </body>
@@ -97,6 +98,7 @@ export const pageRenderer: MiddlewareHandler = async (c, next) => {
     const state = {
       user: user === undefined ? undefined : encodeUser(user),
       sessionId: c.get("auth-session-id"),
+      timeZone: parseTimeZone(c.req.raw.cf?.timezone) ?? "UTC",
     };
     const preferences = preferencesFromCookie(c.req.header("cookie"), new URL(c.req.url));
     const sentry = {

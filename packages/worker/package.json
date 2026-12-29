@@ -23,6 +23,7 @@
     "typegen": "cf workers types"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@effect/ai-openrouter": "catalog:",
     "@effect/sql-d1": "catalog:",
     "@essayist/core": "workspace:*",
@@ -86,6 +87,7 @@
   },
   "client": {
     "allow": [
+      "@date-fns/tz",
       "@fontsource/*",
       "@fontsource-variable/*",
       "@jsr/std__assert",

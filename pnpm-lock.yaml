@@ -360,6 +360,9 @@ importers:
 
   packages/worker:
     dependencies:
+      '@date-fns/tz':
+        specifier: ^1.5.0
+        version: 1.5.0
       '@effect/ai-openrouter':
         specifier: 'catalog:'
         version: 4.2.2(effect@4.2.2)
@@ -615,6 +618,9 @@ packages:
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
     engines: {node: '>=12'}
+
+  '@date-fns/tz@1.5.0':
+    resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
 
   '@effect/ai-openrouter@4.2.2':
     resolution: {integrity: sha512-OqnI4FqH3YGLb8fr6rPHbxCXzJOoKVjixtgCiVno5hTBC2XtAMnGX+JxUgS98sPyiOtT4p4UBVRBJkN34MhbSw==}
@@ -2974,6 +2980,8 @@ snapshots:
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
+
+  '@date-fns/tz@1.5.0': {}
 
   '@effect/ai-openrouter@4.2.2(effect@4.2.2)':
     dependencies:

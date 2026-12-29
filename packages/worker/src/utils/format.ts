@@ -1,3 +1,4 @@
+import { tz } from "@date-fns/tz";
 import { pluralize } from "@essayist/core";
 import { format, formatDistance, isSameDay, subDays } from "date-fns";
 
@@ -15,14 +16,14 @@ export function formatRelativeTime(ts: number, now: number = Date.now()) {
   return formatDistance(ts, now, { addSuffix: true });
 }
 
-// Deterministic timestamp shared by SSR and the client: relative day and a 12-hour clock without a
-// leading hour zero. `now` is injectable for tests.
-export function formatDateTime(ts: number, now: number = Date.now()) {
-  const date = new Date(ts);
-  const day = isSameDay(date, now)
+// Formats a time in a time zone, as a relative day and a 12-hour clock. `now` is injectable for
+// tests.
+export function formatDateTime(ts: number, timeZone: string, now: number = Date.now()) {
+  const inZone = { in: tz(timeZone) };
+  const day = isSameDay(ts, now, inZone)
     ? "today"
-    : isSameDay(date, subDays(now, 1))
+    : isSameDay(ts, subDays(now, 1, inZone), inZone)
       ? "yesterday"
-      : format(date, "MMM d, yyyy");
-  return `${day}, ${format(date, "h:mm a").toLowerCase()}`;
+      : format(ts, "MMM d, yyyy", inZone);
+  return `${day}, ${format(ts, "h:mm a", inZone).toLowerCase()}`;
 }

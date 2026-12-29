@@ -3,6 +3,7 @@ import { assertExists } from "@std/assert";
 import { sortBy } from "@std/collections";
 import { ChevronDown, CircleDashed, LockKeyhole, PencilLine } from "lucide-preact";
 
+import { useAppState } from "#/app/state.ts";
 import { CircleCheckIcon, CountdownRingIcon } from "#/components/ui/icons.tsx";
 import Melt from "#/components/ui/Melt.tsx";
 import Swap from "#/components/ui/Swap.tsx";
@@ -26,10 +27,11 @@ function useFileLoading(): boolean {
 }
 
 function VersionChip({ createdAt, lock }: { createdAt: string; lock?: boolean }) {
+  const { timeZone } = useAppState();
   return (
     <span class="inline-flex items-center gap-1">
       {lock && <LockKeyhole />}
-      <span class="leading-none">{formatDateTime(Date.parse(createdAt))}</span>
+      <span class="leading-none">{formatDateTime(Date.parse(createdAt), timeZone)}</span>
     </span>
   );
 }

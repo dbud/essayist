@@ -25,7 +25,7 @@ function renderDocument(values: unknown, client?: string): string {
       client={client}
       data={{ essay: "text" }}
       sentry={{ dsn: "https://dsn.invalid/1" }}
-      state={{}}
+      state={{ timeZone: "UTC" }}
       preferences={preferences}
     >
       <p>content</p>

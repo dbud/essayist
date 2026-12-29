@@ -25,9 +25,22 @@ test("formatRelativeTime -- minutes, hours, days", () => {
 });
 
 test("formatDateTime -- relative day, 12-hour clock", () => {
-  const now = new Date(2026, 8, 17, 17, 49).getTime();
-  assertEquals(formatDateTime(new Date(2026, 8, 17, 9, 49).getTime(), now), "today, 9:49 am");
-  assertEquals(formatDateTime(new Date(2026, 8, 17, 0, 5).getTime(), now), "today, 12:05 am");
-  assertEquals(formatDateTime(new Date(2026, 8, 16, 23, 5).getTime(), now), "yesterday, 11:05 pm");
-  assertEquals(formatDateTime(new Date(2026, 8, 6, 14, 31).getTime(), now), "Sep 6, 2026, 2:31 pm");
+  const at = (time: string) =>
+    formatDateTime(Date.parse(time), "UTC", Date.parse("2026-09-17T17:49:00Z"));
+  assertEquals(at("2026-09-17T09:49:00Z"), "today, 9:49 am");
+  assertEquals(at("2026-09-17T00:05:00Z"), "today, 12:05 am");
+  assertEquals(at("2026-09-16T23:05:00Z"), "yesterday, 11:05 pm");
+  assertEquals(at("2026-09-06T14:31:00Z"), "Sep 6, 2026, 2:31 pm");
+});
+
+test("formatDateTime -- the clock and the day follow the time zone", () => {
+  const at = (timeZone: string) =>
+    formatDateTime(
+      Date.parse("2026-07-29T02:30:00Z"),
+      timeZone,
+      Date.parse("2026-07-29T15:00:00Z"),
+    );
+  assertEquals(at("UTC"), "today, 2:30 am");
+  assertEquals(at("Europe/London"), "today, 3:30 am");
+  assertEquals(at("America/New_York"), "yesterday, 10:30 pm");
 });
