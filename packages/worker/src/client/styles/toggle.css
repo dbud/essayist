@@ -28,7 +28,7 @@
   }
 
   .toggle-knob {
-    @apply absolute rounded-full melt-group melt-shape melt-rim-white/70 size-[var(--toggle-knob)];
+    @apply absolute rounded-full melt-group melt-shape size-[var(--toggle-knob)];
     --melt-fill: color-mix(in oklch, var(--color-solid), white 45%);
     top: var(--toggle-inset);
     left: calc(

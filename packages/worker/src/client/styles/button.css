@@ -46,15 +46,11 @@
   padding: var(--btn-py) var(--btn-px);
   @apply melt-shape melt-shadow;
   --melt-height: var(--btn-shadow-height, var(--melt-height-rest, 1px));
-  --melt-rim: var(--btn-rim, var(--rim-primary));
-  --melt-shade: var(--btn-shade, transparent);
   --melt-fill: var(--btn-bg);
   transform: scale(var(--btn-lifted));
   transition:
     --melt-fill calc(200ms * var(--tempo, 1)) var(--smooth),
     --melt-stroke calc(200ms * var(--tempo, 1)) var(--smooth),
-    --melt-rim calc(200ms * var(--tempo, 1)) var(--smooth),
-    --melt-shade calc(200ms * var(--tempo, 1)) var(--smooth),
     --melt-shadow calc(200ms * var(--tempo, 1)) var(--smooth),
     --melt-height calc(200ms * var(--tempo, 1)) var(--btn-ease),
     color calc(200ms * var(--tempo, 1)) var(--smooth),
@@ -62,16 +58,12 @@
 
   &:hover {
     --melt-height: var(--btn-shadow-height-hover, var(--melt-height-lifted, 3px));
-    --btn-rim: var(--rim-primary);
-    --btn-shade: transparent;
     --btn-bg: var(--btn-bg-hover);
     --btn-ink: var(--btn-ink-hover);
   }
 
   &[aria-expanded="true"] {
     @apply melt-shadow-lifted;
-    --btn-rim: var(--rim-primary);
-    --btn-shade: transparent;
     --btn-bg: var(--btn-solid-bg);
     --btn-ink: var(--btn-solid-ink);
   }
@@ -90,8 +82,6 @@
   @apply rounded-sm;
   --btn-shadow-height: var(--melt-height-flat, 0.5px);
   --btn-shadow-height-hover: var(--melt-height-rest, 1px);
-  --btn-rim: var(--rim-secondary);
-  --btn-shade: color-mix(in oklab, black 5%, transparent);
   --btn-bg: var(--btn-surface-bg);
   --btn-bg-hover: var(--btn-surface-bg-hover);
   --btn-ink: var(--btn-surface-ink);
@@ -110,8 +100,6 @@
   &:where(.btn--solid, .btn--accent) {
     --btn-shadow-height: var(--melt-height-rest, 1px);
     --btn-shadow-height-hover: var(--melt-height-lifted, 3px);
-    --btn-rim: var(--rim-primary);
-    --btn-shade: transparent;
     --btn-bg: var(--btn-solid-bg);
     --btn-bg-hover: var(--btn-solid-bg-hover);
     --btn-ink: var(--btn-solid-ink);
@@ -119,7 +107,6 @@
   }
 
   &:where(.btn--accent) {
-    @apply melt-rim-white/70;
     --btn-shadow-height: var(--melt-height-flat, 0.5px);
     --btn-bg: var(--btn-accent-bg);
     --btn-bg-hover: var(--btn-accent-bg-hover);

@@ -31,7 +31,7 @@ import Melt from "#/components/ui/Melt.tsx";
 
 ```css
 .my-chip {
-  @apply melt-shape melt-rim-white/50 melt-shadow;
+  @apply melt-shape melt-stroke-white/50 melt-shadow;
   --melt-fill: var(--color-float);
 }
 ```
@@ -48,27 +48,17 @@ fill. Along a melted edge, each effect is the average of the shapes nearby.
 | Utility                                               | What it draws                                                          |
 | ----------------------------------------------------- | ---------------------------------------------------------------------- |
 | `melt-stroke-<colour>`                                | A line just inside the edge (`--melt-stroke-width`)                    |
-| `melt-rim-<colour>`                                   | A light line on the edges facing the light                             |
-| `melt-shade-<colour>`                                 | A soft band on the edges facing away from the light                    |
 | `melt-glow-<n>`                                       | A halo outside the edge, in the colour of the shapes                   |
 | `melt-shadow-flat`, `melt-shadow`, `-lifted`, `-none` | A shadow at one of three heights; touching shapes cast a single shadow |
 
-The colour utilities take a theme colour (`melt-rim-white`), a theme colour with an opacity (`melt-
-rim-white/50`), `transparent`, or any colour in brackets. `melt-glow-30` is a glow at 30%.
+The stroke takes a theme colour (`melt-stroke-white`), a theme colour with an opacity (`melt-stroke-
+white/50`), `transparent`, or any colour in brackets. `melt-glow-30` is a glow at 30%.
 
 ## Settings
 
 - `--melt-light-angle` sets where the light comes from, clockwise from straight up, for the whole
   page. It is set on `:root` in `tokens.css`.
 - `--melt-light-elevation` sets how high the light is above the page (45deg).
-- `--melt-rim-width` is half the thickness of each melted shape, lit as a slab with a half-round
-  edge (4 CSS pixels): from above, its surface turns from facing out at the outline to level
-  `--melt-rim-width` inside it. The distance to the outline is searched in the field, so the edge
-  follows the melted outline. 0 makes it flat, with no rim.
-- The rim is what the edge mirrors of the light: a broad glow (`--melt-rim-sheen`, 0.5) round a
-  tight spot (`--melt-rim-highlight`, 1, its size set by `--melt-rim-shine`, 12, higher is smaller).
-  Both fade round the edges that face away from the light. The shade darkens where the edge turns
-  away from the light.
 - A shape floats `--melt-height` above the page and casts two shadows in `--melt-shadow`. The shadow
   utilities set both from `--melt-shadow-color` and from `--melt-height-flat`, `--melt-height-rest`
   and `--melt-height-lifted`, which the page sets on `:root` in `tokens.css`. `--melt-light-ambient`
@@ -127,7 +117,7 @@ everything is still. `attach.ts` wires the pipeline to a root.
 
 Each shape spreads a soft field: its rounded box smoothed with a Gaussian. The fields of a group
 add up, and the outline is where the sum passes a threshold, so close shapes join where their fields
-overlap. The rim, shade and stroke are measured from that outline.
+overlap. The stroke is measured from that outline.
 
 ## Rendering
 
@@ -140,8 +130,7 @@ reach, scissored):
 1. Field passes, at the lower resolution (`field.frag`). Each shape is a quad over its box and its
    reach (`reachOf`), drawn instanced, adding into 16-bit float targets:
 
-   - pass A, four targets: the field weighted by colour, and the rim, shade and stroke colours
-     weighted by it.
+   - pass A, two targets: the field weighted by colour, and the stroke colour weighted by it.
    - pass B, four targets: the stroke width and glow weighted by the field, the key shadow field,
      the key shadow colours, the key shadow blur with the ambient shadow field and blur, and the
      ambient shadow colours.
@@ -154,11 +143,11 @@ reach, scissored):
 
 3. Resolve pass, at full resolution (`resolve.frag`): a quad over the group reads the field targets,
    filtered so they scale up smoothly, and the fills. It cuts the outline, colours the space between
-   shapes, and draws the rim, shade, stroke, glow and shadow, with the slope of the field taken a
-   pixel to either side. It draws the group over the groups before it.
+   shapes, and draws the stroke, glow and shadow, with the slope of the field taken a pixel to
+   either side. It draws the group over the groups before it.
 
-Rim, shade, stroke, glow and shadow blend between shapes where they melt. While debugging, a last
-pass outlines the measured box of every shape (`outline.frag`).
+Stroke, glow and shadow blend between shapes where they melt. While debugging, a last pass outlines
+the measured box of every shape (`outline.frag`).
 
 The field targets are RGBA16F, which can be blended on every platform that renders to float,
 including iOS, where 32-bit float can't be blended; the fill target is RGBA8. They belong to the

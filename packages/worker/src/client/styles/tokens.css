@@ -51,10 +51,6 @@
   --melt-sigma-control: 4.5;
   --melt-light-angle: -30deg;
   --melt-light-elevation: 10deg;
-  --melt-rim-width: 0;
-  --melt-rim-highlight: 4;
-  --melt-rim-shine: 10;
-  --melt-rim-sheen: 0.5;
   --melt-light-size: 80deg;
   --melt-shadow-tint: 0.5;
   --melt-grain: 0.1;
@@ -63,6 +59,4 @@
   --melt-height-flat: 0.1px;
   --melt-height-rest: 0.8px;
   --melt-height-lifted: 2.8px;
-  --rim-primary: color-mix(in oklab, white 60%, transparent);
-  --rim-secondary: color-mix(in oklab, var(--color-stroke) 20%, transparent);
 }

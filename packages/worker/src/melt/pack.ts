@@ -12,15 +12,13 @@ export const ROW = {
   BOX: 0,
   COLOR: 1,
   STROKE: 2,
-  RIM: 3,
-  SHADE: 4,
-  SHADOW: 5,
+  SHADOW: 3,
   /** The offset in x and y and the half penumbra of the key shadow, and how dark it is. */
-  SHADOW_SHAPE: 6,
+  SHADOW_SHAPE: 4,
   /** The corner radius, stroke width, glow, and reach, as reachOf. */
-  SHAPE: 7,
+  SHAPE: 5,
   /** The reach of the ambient shadow and how dark it is, with the last two unused. */
-  SHADOW_AMBIENT: 8,
+  SHADOW_AMBIENT: 6,
 } as const;
 
 export const ROWS = Object.keys(ROW).length;
@@ -31,15 +29,6 @@ export interface PackedFrame {
   readonly height: number;
   readonly gain: number;
   readonly bias: number;
-  /** Towards the light, with y pointing up. */
-  readonly light: readonly [number, number];
-  /** In radians above the page. */
-  readonly lightElevation: number;
-  /** In device pixels. */
-  readonly rimWidth: number;
-  readonly rimHighlight: number;
-  readonly rimShine: number;
-  readonly rimSheen: number;
   readonly grain: number;
   /** The shape texture, ROWS rows of count texels of four numbers. */
   readonly shapes: Float32Array;
@@ -131,8 +120,6 @@ export function packFrame(
     put(ROW.BOX, i, lengths([shape.x, shape.y, shape.halfWidth, shape.halfHeight]));
     put(ROW.COLOR, i, shape.color);
     put(ROW.STROKE, i, effects.stroke);
-    put(ROW.RIM, i, effects.rim);
-    put(ROW.SHADE, i, effects.shade);
     put(ROW.SHADOW, i, effects.shadow);
     const { cast } = shape;
     put(ROW.SHADOW_SHAPE, i, [...lengths([cast.x, cast.y, cast.blur]), cast.key]);
@@ -150,15 +137,6 @@ export function packFrame(
     height,
     gain: frame.settings.gain,
     bias: frame.settings.bias,
-    light: [
-      Math.sin((frame.settings.lightAngle * Math.PI) / 180),
-      Math.cos((frame.settings.lightAngle * Math.PI) / 180),
-    ],
-    lightElevation: (frame.settings.lightElevation * Math.PI) / 180,
-    rimWidth: frame.settings.rimWidth * pixelRatio,
-    rimHighlight: frame.settings.rimHighlight,
-    rimShine: frame.settings.rimShine,
-    rimSheen: frame.settings.rimSheen,
     grain: frame.settings.grain,
     shapes,
     count,

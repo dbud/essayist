@@ -6,8 +6,7 @@
   initial-value: transparent;
 }
 
-/* The angle of the light on the page, clockwise from straight up. Rims face it, shades face
-   away. */
+/* The angle of the light on the page, clockwise from straight up. */
 @property --melt-light-angle {
   syntax: "<angle>";
   inherits: true;
@@ -19,34 +18,6 @@
   syntax: "<angle>";
   inherits: true;
   initial-value: 45deg;
-}
-
-/* Half the thickness of the slab, the radius of its rounded edge, in CSS pixels. */
-@property --melt-rim-width {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 4;
-}
-
-/* How bright the spot of the light is on the rounded edge. */
-@property --melt-rim-highlight {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 1;
-}
-
-/* How small the spot of the light is. Higher is a tighter, glossier spot. */
-@property --melt-rim-shine {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 12;
-}
-
-/* How bright the broad glow round the light is on the rounded edge. */
-@property --melt-rim-sheen {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0.5;
 }
 
 /* The effects of a shape along the melted edge, off by default. They don't inherit, so each shape
@@ -61,18 +32,6 @@
   syntax: "<length>";
   inherits: false;
   initial-value: 1px;
-}
-
-@property --melt-rim {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
-}
-
-@property --melt-shade {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
 }
 
 @property --melt-glow {
@@ -148,29 +107,10 @@
 }
 
 /* melt-stroke-stroke uses --color-stroke, melt-stroke-white/40 white at 40% opacity,
-   melt-stroke-transparent turns it off, and melt-stroke-[...] takes any colour. The rim and the
-   shade take the same values. */
+   melt-stroke-transparent turns it off, and melt-stroke-[...] takes any colour. */
 @utility melt-stroke-* {
   --melt-stroke: --value(--color-*, [color], "transparent");
   --melt-stroke: color-mix(
-    in oklab,
-    --value(--color-*, [color]) calc(--modifier(integer) * 1%),
-    transparent
-  );
-}
-
-@utility melt-rim-* {
-  --melt-rim: --value(--color-*, [color], "transparent");
-  --melt-rim: color-mix(
-    in oklab,
-    --value(--color-*, [color]) calc(--modifier(integer) * 1%),
-    transparent
-  );
-}
-
-@utility melt-shade-* {
-  --melt-shade: --value(--color-*, [color], "transparent");
-  --melt-shade: color-mix(
     in oklab,
     --value(--color-*, [color]) calc(--modifier(integer) * 1%),
     transparent

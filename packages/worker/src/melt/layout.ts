@@ -14,14 +14,6 @@ export interface MeltSettings {
   readonly lightAngle: number;
   /** In degrees above the page. */
   readonly lightElevation: number;
-  /** Half the thickness of the slab, the radius of its rounded edge, in CSS pixels. */
-  readonly rimWidth: number;
-  /** How bright the spot of the light is. */
-  readonly rimHighlight: number;
-  /** How small the spot of the light is. */
-  readonly rimShine: number;
-  /** How bright the broad glow round the light is. */
-  readonly rimSheen: number;
   /** How wide the light is, as the angle from its centre to its edge, in degrees: a wider light
       casts a wider penumbra for the same height. */
   readonly lightSize: number;
@@ -40,10 +32,6 @@ export const DEFAULT_SETTINGS: MeltSettings = {
   bias: -6,
   lightAngle: 0,
   lightElevation: 45,
-  rimWidth: 4,
-  rimHighlight: 1,
-  rimShine: 12,
-  rimSheen: 0.5,
   lightSize: 45,
   shadowTint: 0.25,
   lightAmbient: 0.6,
@@ -112,10 +100,6 @@ export interface MeltEffects {
   readonly stroke: Rgba;
   /** In CSS pixels. */
   readonly strokeWidth: number;
-  /** A band just inside the edge that fades inwards, strongest where the edge faces up. */
-  readonly rim: Rgba;
-  /** The same, strongest where the edge faces down, and a little wider. */
-  readonly shade: Rgba;
   /** The opacity of a halo outside the edge, in the colour of the shapes nearby. */
   readonly glow: number;
   /** The colour of the shadow, which castShadow places on the page from the height. */
@@ -158,8 +142,7 @@ export interface MeltShape {
   readonly radius: number;
   /** With the opacity of the element and of its ancestors in the alpha. */
   readonly color: Rgba;
-  /** With the same opacity in the alpha of the stroke, the rim and the glow, and the shadow
-      tinted. */
+  /** With the same opacity in the alpha of the stroke and in the glow, and the shadow tinted. */
   readonly effects: MeltEffects;
   readonly cast: CastShadow;
   /** That of the first shape of its group: the shapes of a group merge with a single sigma. */
@@ -192,10 +175,6 @@ export function resolveSettings(settings: MeltSettings): MeltSettings {
     bias: pick("bias"),
     lightAngle: pick("lightAngle"),
     lightElevation: pick("lightElevation"),
-    rimWidth: pick("rimWidth"),
-    rimHighlight: pick("rimHighlight"),
-    rimShine: pick("rimShine"),
-    rimSheen: pick("rimSheen"),
     lightSize: pick("lightSize"),
     shadowTint: pick("shadowTint"),
     lightAmbient: pick("lightAmbient"),
@@ -274,8 +253,6 @@ export function layoutFrame(measurement: Measurement, grid = 0): MeltFrame | nul
           effects.stroke[3] * opacity,
         ],
         strokeWidth: effects.strokeWidth,
-        rim: [effects.rim[0], effects.rim[1], effects.rim[2], effects.rim[3] * opacity],
-        shade: [effects.shade[0], effects.shade[1], effects.shade[2], effects.shade[3] * opacity],
         glow: effects.glow * opacity,
         shadow: tintShadow(
           [effects.shadow[0], effects.shadow[1], effects.shadow[2], effects.shadow[3] * opacity],

@@ -13,8 +13,6 @@ const shape = (group: number, x = 10): MeltShape => ({
   effects: {
     stroke: [0, 0, 1, 0.5],
     strokeWidth: 1,
-    rim: [1, 1, 1, 0.3],
-    shade: [0, 0, 0, 0.2],
     glow: 0.2,
     shadow: [0, 0, 0, 0.2],
     height: 8,
@@ -41,8 +39,6 @@ test("lengths are scaled to device pixels, and the size is rounded", () => {
   expect(texel(packed, ROW.BOX, 0)).toEqual([20, 40, 10, 8]);
   expect(texel(packed, ROW.COLOR, 0)).toEqual([1, 0.5, 0, 1]);
   expect(texel(packed, ROW.STROKE, 0)).toEqual([0, 0, 1, 0.5]);
-  expect(texel(packed, ROW.RIM, 0)).toEqual([1, 1, 1, 0.3].map(Math.fround));
-  expect(texel(packed, ROW.SHADE, 0)).toEqual([0, 0, 0, 0.2].map(Math.fround));
   expect(texel(packed, ROW.SHADOW, 0)).toEqual([0, 0, 0, 0.2].map(Math.fround));
   // The offsets, penumbra and reach of the shadows are lengths; how dark each is is not.
   expect(texel(packed, ROW.SHADOW_SHAPE, 0)).toEqual([2, 16, 12, 0.4].map(Math.fround));
@@ -101,14 +97,6 @@ test("a frame with no shapes still has a column", () => {
   const packed = packFrame(frame([]), 1);
   expect(packed.count).toBe(1);
   expect(packed.groupList).toHaveLength(0);
-});
-
-test("the light angle becomes a direction, from straight up and clockwise", () => {
-  const lit = (lightAngle: number) =>
-    packFrame({ ...frame([shape(0)]), settings: { ...DEFAULT_SETTINGS, lightAngle } }, 1).light;
-  expect(lit(0)).toEqual([0, 1]);
-  expect(lit(90)[0]).toBeCloseTo(1);
-  expect(lit(90)[1]).toBeCloseTo(0);
 });
 
 test("a sigma of 0 stays above 0", () => {

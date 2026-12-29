@@ -18,8 +18,6 @@
     height: 0;
     --melt-fill: inherit;
     --melt-stroke: inherit;
-    --melt-rim: inherit;
-    --melt-shade: inherit;
     --melt-shadow: inherit;
     --melt-height: inherit;
     transition-property: width, min-width, height, margin-top, --melt-shadow, --melt-height;

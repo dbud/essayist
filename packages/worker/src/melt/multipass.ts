@@ -24,8 +24,6 @@ const FIELD_MARGIN = 2;
 const SHAPES_UNIT = 0;
 const RESOLVE_INPUTS = [
   "u_field",
-  "u_rim",
-  "u_shade",
   "u_stroke",
   "u_effects",
   "u_shadowColor",
@@ -183,12 +181,6 @@ export function createMultiPassRenderer(
       gl.uniform2f(at("u_fieldScale"), field[0] / frame.width, field[1] / frame.height);
       gl.uniform1f(at("u_gain"), frame.gain);
       gl.uniform1f(at("u_bias"), frame.bias);
-      gl.uniform2fv(at("u_light"), frame.light);
-      gl.uniform1f(at("u_lightElevation"), frame.lightElevation);
-      gl.uniform1f(at("u_rimWidth"), frame.rimWidth);
-      gl.uniform1f(at("u_rimHighlight"), frame.rimHighlight);
-      gl.uniform1f(at("u_rimShine"), frame.rimShine);
-      gl.uniform1f(at("u_rimSheen"), frame.rimSheen);
       gl.uniform1f(at("u_grain"), frame.grain);
       gl.uniform4f(at("u_rect"), group.left, group.top, group.right, group.bottom);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

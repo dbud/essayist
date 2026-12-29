@@ -15,8 +15,6 @@ const BLACK = [0, 0, 0, 1] as const;
 const NO_EFFECTS = {
   stroke: [0, 0, 0, 0],
   strokeWidth: 1,
-  rim: [0, 0, 0, 0],
-  shade: [0, 0, 0, 0],
   glow: 0,
   shadow: [0, 0, 0, 0],
   height: 0,
@@ -56,10 +54,6 @@ test("unset settings fall back to the defaults", () => {
     bias: Number.NaN,
     lightAngle: Number.NaN,
     lightElevation: Number.NaN,
-    rimWidth: Number.NaN,
-    rimHighlight: Number.NaN,
-    rimShine: Number.NaN,
-    rimSheen: Number.NaN,
     lightSize: Number.NaN,
     shadowTint: Number.NaN,
     lightAmbient: Number.NaN,
@@ -158,7 +152,6 @@ test("the opacity of a shape goes into the alpha of its colour and of its effect
     ...NO_EFFECTS,
     stroke: [0, 0, 1, 1],
     strokeWidth: 2,
-    rim: [1, 1, 1, 0.4],
     glow: 0.2,
     shadow: [0, 0, 0, 0.6],
   } as const;
@@ -167,8 +160,6 @@ test("the opacity of a shape goes into the alpha of its colour and of its effect
   expect(frame?.shapes[0].effects).toEqual({
     stroke: [0, 0, 1, 0.5],
     strokeWidth: 2,
-    rim: [1, 1, 1, 0.2],
-    shade: [0, 0, 0, 0],
     glow: 0.1,
     // The default tint mixes in a quarter of the darkened red.
     shadow: [0.125, 0, 0, 0.3],

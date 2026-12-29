@@ -17,7 +17,7 @@ export function fieldSize(width: number, height: number, scale: number): [number
 }
 
 /** The textures each pass draws into, as in the README. */
-const FIELD_A_TARGETS = 4;
+const FIELD_A_TARGETS = 2;
 const FIELD_B_TARGETS = 4;
 
 export interface MeltTargets {
