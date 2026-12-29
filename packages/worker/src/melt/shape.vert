@@ -1,6 +1,6 @@
 // A quad for each shape of a group, drawn instanced from u_start on. With QUAD_REACH set it covers
-// the box and everything the shape draws around it, for the field passes; without, the box and a
-// pixel round it, for the crisp edge of the fill pass.
+// the box and everything the shape draws around it, for the field and edge passes; without, the box
+// and a pixel round it, for the crisp edge of the fill pass.
 
 uniform int u_start;
 

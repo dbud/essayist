@@ -70,3 +70,12 @@ float shapeField(vec2 p, vec2 half_size, float radius, float sigma) {
   }
   return sum * spacing / (SQRT_2PI * sigma);
 }
+
+// The field of a rounded box at p. It is flat at 0 past its reach and at 1 deep inside, so the
+// integral is skipped there.
+float boxField(vec2 p, vec2 half_size, float radius, float sigma) {
+  float toEdge = roundBox(p, half_size, radius);
+  if (toEdge > REACH * sigma) return 0.0;
+  if (toEdge < -REACH * sigma) return 1.0;
+  return shapeField(p, half_size, radius, sigma);
+}

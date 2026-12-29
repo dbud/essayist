@@ -85,6 +85,25 @@ test("the area of a group covers its shapes and their reach, within the frame", 
   expect(group).toMatchObject({ left: 7, top: 0, right: 83, bottom: 42 });
 });
 
+test("a group has an edge when any of its shapes has a stroke or a glow", () => {
+  const { effects } = shape(0);
+  const edge = (group: number, stroke: number, strokeWidth: number, glow: number): MeltShape => ({
+    ...shape(group),
+    effects: { ...effects, stroke: [0, 0, 1, stroke], strokeWidth, glow },
+  });
+  const packed = packFrame(
+    frame([
+      edge(0, 0, 1, 0),
+      edge(1, 1, 0, 0),
+      edge(2, 1, 1, 0),
+      edge(3, 0, 1, 0.3),
+      edge(3, 0, 1, 0),
+    ]),
+    1,
+  );
+  expect(packed.groupList.map(({ hasEdge }) => hasEdge)).toEqual([false, false, true, true]);
+});
+
 test("shapes past the limit are left out", () => {
   const many = frame(Array.from({ length: MAX_SHAPES + 3 }, (_, i) => shape(i, i)));
   const packed = packFrame(many, 1);

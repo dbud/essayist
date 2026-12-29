@@ -46,8 +46,10 @@ export interface PackedGroup {
   readonly end: number;
   /** In device pixels. */
   readonly sigma: number;
-  /** The fraction of the canvas resolution its field passes draw at. */
+  /** The fraction of the canvas resolution its field and edge passes draw at. */
   readonly fieldScale: number;
+  /** Whether any of its shapes has a stroke or a glow. */
+  readonly hasEdge: boolean;
   readonly left: number;
   readonly top: number;
   readonly right: number;
@@ -104,13 +106,16 @@ export function packFrame(
       right: Math.min(width, Math.ceil((shape.x + shape.halfWidth) * pixelRatio + reach)),
       bottom: Math.min(height, Math.ceil((shape.y + shape.halfHeight) * pixelRatio + reach)),
     };
+    const hasEdge = (effects.stroke[3] > 0 && effects.strokeWidth > 0) || effects.glow > 0;
     const last = groupList.at(-1);
     if (last === undefined || starts) {
-      groupList.push({ start: i, end: i + 1, sigma, fieldScale: fieldScaleOf(sigma), ...bounds });
+      const fieldScale = fieldScaleOf(sigma);
+      groupList.push({ start: i, end: i + 1, sigma, fieldScale, hasEdge, ...bounds });
     } else {
       groupList[groupList.length - 1] = {
         ...last,
         end: i + 1,
+        hasEdge: last.hasEdge || hasEdge,
         left: Math.min(last.left, bounds.left),
         top: Math.min(last.top, bounds.top),
         right: Math.max(last.right, bounds.right),

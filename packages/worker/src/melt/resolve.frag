@@ -1,15 +1,17 @@
-// Composes a group from the sums of its field passes and its fills, and draws it over the groups
-// before it: where the field passes its threshold, the outline, with the colour of the shapes or of
-// the shapes nearby between them, the stroke, glow and shadow. Colours are premultiplied.
+// Composes a group from its field, edge and fill passes and draws it over the groups before it. The
+// outline is where the field passes its threshold. Inside it are the colours of the shapes, with
+// their average between them, and the stroke; the glow and the shadows go under it. Colours are
+// premultiplied.
 
-// Field pass A, as field.frag.
+// The field pass, as field.frag.
 uniform highp sampler2D u_field;
-uniform highp sampler2D u_stroke;
-// Field pass B, as field.frag.
-uniform highp sampler2D u_effects;
 uniform highp sampler2D u_shadowColor;
 uniform highp sampler2D u_shadowBlur;
 uniform highp sampler2D u_ambientColor;
+// The edge pass, as edge.frag. Its targets hold this group only when u_hasEdge is set.
+uniform highp sampler2D u_stroke;
+uniform highp sampler2D u_edge;
+uniform bool u_hasEdge;
 // The fill pass, at the resolution of the canvas.
 uniform highp sampler2D u_fill;
 // The allocated size of the field targets, and how many of their pixels a device pixel spans in x
@@ -71,15 +73,12 @@ void main() {
   vec2 dy = vec2(0.0, u_fieldScale.y / u_fieldSize.y);
 
   vec4 field = texture(u_field, at);
-  vec4 strokes = texture(u_stroke, at);
-  vec4 effectsAndShadow = texture(u_effects, at);
-  vec2 effects = effectsAndShadow.xy;
-  float shadowField = effectsAndShadow.z;
   vec4 shadowColors = texture(u_shadowColor, at);
   vec4 shadowBlurs = texture(u_shadowBlur, at);
   float shadowSigmas = shadowBlurs.x;
   float ambientField = shadowBlurs.y;
   float ambientSigmas = shadowBlurs.z;
+  float shadowField = shadowBlurs.w;
   vec4 ambientColors = texture(u_ambientColor, at);
   vec4 shapes = texelFetch(u_fill, ivec2(gl_FragCoord.xy), 0);
 
@@ -99,19 +98,20 @@ void main() {
   // both are cut to the outline.
   vec4 groupColor = shapes * outline + around * (1.0 - shapes.a);
 
-  vec4 stroke = field.a > 0.0 ? strokes / field.a : vec4(0.0);
-  vec2 effect = field.a > 0.0 ? effects / field.a : vec2(0.0);
-  float strokeWidth = effect.x;
-  float glowStrength = effect.y;
+  if (u_hasEdge && field.a > 0.0) {
+    vec4 stroke = texture(u_stroke, at) / field.a;
+    vec4 edge = texture(u_edge, at) / field.a;
+    float strokeWidth = edge.x;
+    float glowStrength = edge.y;
 
-  // The stroke covers the band from the edge to the stroke width inside it.
-  float band = clamp(inside + HALF_PIXEL, 0.0, 1.0)
-      - clamp(inside - strokeWidth + HALF_PIXEL, 0.0, 1.0);
-  groupColor = stroke * band + groupColor * (1.0 - stroke.a * band);
+    // The stroke covers the band from the edge to the stroke width inside it.
+    float band = outline - clamp(inside - strokeWidth + HALF_PIXEL, 0.0, 1.0);
+    groupColor = stroke * band + groupColor * (1.0 - stroke.a * band);
 
-  // The glow sits under the group, and fades with the field from the edge outwards.
-  float glow = glowStrength * clamp(field.a / edgeField, 0.0, 1.0);
-  groupColor += vec4(average * glow, glow) * (1.0 - groupColor.a);
+    // The glow sits under the group, and fades with the field from the edge outwards.
+    float glow = glowStrength * clamp(field.a / edgeField, 0.0, 1.0);
+    groupColor += vec4(average * glow, glow) * (1.0 - groupColor.a);
+  }
 
   // The shadows sit under the group and its glow. Each field is the shifted shape blurred by sigma
   // and the blur of its shadow, so along a straight edge its probit gives how far inside the

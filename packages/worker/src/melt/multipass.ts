@@ -1,6 +1,7 @@
 import { type Target } from "#/gl/targets.ts";
 
 import COMMON from "./common.glsl?raw";
+import EDGE from "./edge.frag?raw";
 import FIELD from "./field.frag?raw";
 import FILL from "./fill.frag?raw";
 import FRAGMENT from "./fragment.glsl?raw";
@@ -24,29 +25,24 @@ const FIELD_MARGIN = 2;
 const SHAPES_UNIT = 0;
 const RESOLVE_INPUTS = [
   "u_field",
-  "u_stroke",
-  "u_effects",
   "u_shadowColor",
   "u_shadowBlur",
   "u_ambientColor",
+  "u_stroke",
+  "u_edge",
   "u_fill",
 ] as const;
 
-/** Draws a frame group by group, each in its own area: the field passes add up the fields of its
-    shapes, the fill pass draws their crisp edges, and the resolve pass composes the group over the
-    groups before it. See the README. */
+/** Draws a frame group by group, each in its own area: the field pass adds up the fields of its
+    shapes, the edge pass their strokes and glows where there are any, the fill pass draws their
+    crisp edges, and the resolve pass composes the group over the groups before it. See the
+    README. */
 export function createMultiPassRenderer(
   gl: WebGL2RenderingContext,
   targets: MeltTargets,
 ): MeltRenderer | null {
-  const fieldA = compileProgram(gl, vertexSource(SHAPE), fragmentSource(FIELD), {
-    QUAD_REACH: 1,
-    FIELD_PASS: 0,
-  });
-  const fieldB = compileProgram(gl, vertexSource(SHAPE), fragmentSource(FIELD), {
-    QUAD_REACH: 1,
-    FIELD_PASS: 1,
-  });
+  const field = compileProgram(gl, vertexSource(SHAPE), fragmentSource(FIELD), { QUAD_REACH: 1 });
+  const edge = compileProgram(gl, vertexSource(SHAPE), fragmentSource(EDGE), { QUAD_REACH: 1 });
   const fill = compileProgram(gl, vertexSource(SHAPE), fragmentSource(FILL), { QUAD_REACH: 0 });
   const resolve = compileProgram(
     gl,
@@ -56,11 +52,11 @@ export function createMultiPassRenderer(
   const outline = compileProgram(gl, vertexSource(SHAPE), fragmentSource(OUTLINE), {
     QUAD_REACH: 0,
   });
-  if (fieldA === null || fieldB === null || fill === null || resolve === null || outline === null) {
+  if (field === null || edge === null || fill === null || resolve === null || outline === null) {
     return null;
   }
   // Captured after the check, so the functions below see them compiled.
-  const programs = { fieldA, fieldB, fill, resolve, outline };
+  const programs = { field, edge, fill, resolve, outline };
 
   const vertexArray = gl.createVertexArray();
   const shapes = createShapeTexture(gl);
@@ -121,7 +117,8 @@ export function createMultiPassRenderer(
 
   function draw(frame: PackedFrame) {
     const scales = frame.groupList.map(({ fieldScale }) => fieldScale);
-    targets.ensure(frame.width, frame.height, Math.max(FIELD_SCALE, ...scales));
+    const withEdge = frame.groupList.some(({ hasEdge }) => hasEdge);
+    targets.ensure(frame.width, frame.height, Math.max(FIELD_SCALE, ...scales), withEdge);
     const full = [frame.width, frame.height] as const;
 
     gl.bindVertexArray(vertexArray);
@@ -138,18 +135,18 @@ export function createMultiPassRenderer(
     for (const group of frame.groupList) {
       const count = group.end - group.start;
       if (group.right <= group.left || group.bottom <= group.top) continue;
-      const field = fieldSize(frame.width, frame.height, group.fieldScale);
+      const size = fieldSize(frame.width, frame.height, group.fieldScale);
 
-      // The field passes add up the shapes.
+      // The field and edge passes add up the shapes.
       gl.blendFunc(gl.ONE, gl.ONE);
       for (const [program, target] of [
-        [programs.fieldA, targets.fieldA],
-        [programs.fieldB, targets.fieldB],
+        [programs.field, targets.field],
+        ...(group.hasEdge ? [[programs.edge, targets.edge] as const] : []),
       ] as const) {
         // The resolve pass reads the field filtered, and a device pixel to each side for the
         // slopes, so at the edge of the group it reaches into the texels around it.
-        clearArea(target, group, field, frame, FIELD_MARGIN);
-        const at = useProgram(program, frame, field);
+        clearArea(target, group, size, frame, FIELD_MARGIN);
+        const at = useProgram(program, frame, size);
         gl.uniform1f(at("u_sigma"), group.sigma);
         gl.uniform1i(at("u_start"), group.start);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
@@ -166,8 +163,8 @@ export function createMultiPassRenderer(
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, frame.width, frame.height);
       const inputs = [
-        ...targets.fieldA.textures,
-        ...targets.fieldB.textures,
+        ...targets.field.textures,
+        ...targets.edge.textures,
         ...targets.fill.textures,
       ];
       inputs.forEach((texture, i) => {
@@ -176,9 +173,10 @@ export function createMultiPassRenderer(
       });
       const at = useProgram(programs.resolve, frame, full);
       gl.uniform1f(at("u_sigma"), group.sigma);
-      gl.uniform2f(at("u_fieldSize"), targets.fieldA.width, targets.fieldA.height);
+      gl.uniform1i(at("u_hasEdge"), group.hasEdge ? 1 : 0);
+      gl.uniform2f(at("u_fieldSize"), targets.field.width, targets.field.height);
       // The exact ratio of the field to the frame, as its size is rounded up to whole pixels.
-      gl.uniform2f(at("u_fieldScale"), field[0] / frame.width, field[1] / frame.height);
+      gl.uniform2f(at("u_fieldScale"), size[0] / frame.width, size[1] / frame.height);
       gl.uniform1f(at("u_gain"), frame.gain);
       gl.uniform1f(at("u_bias"), frame.bias);
       gl.uniform1f(at("u_grain"), frame.grain);

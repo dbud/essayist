@@ -24,7 +24,7 @@ interface Pipeline {
 function setUp(gl: WebGL2RenderingContext): Pipeline | null {
   if (!enableFloatTargets(gl)) return null;
   const targets = createMeltTargets(gl);
-  if (![targets.fieldA, targets.fieldB, targets.fill].every((target) => target.complete)) {
+  if (![targets.field, targets.edge, targets.fill].every((target) => target.complete)) {
     targets.dispose();
     return null;
   }

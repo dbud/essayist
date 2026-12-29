@@ -1,7 +1,7 @@
 import { createTarget, deleteTarget, type Format, type Target } from "#/gl/targets.ts";
 
-/** The lowest fraction of the canvas resolution the field passes draw at: the field is a blur, so
-    it scales up without visible loss. */
+/** The lowest fraction of the canvas resolution for the field and edge passes. The field is a blur,
+    so it scales up without visible loss. */
 export const FIELD_SCALE = 0.25;
 // The fewest field texels a sigma spans. With fewer, the outline shows the texels.
 const MIN_SIGMA_TEXELS = 1.5;
@@ -17,47 +17,50 @@ export function fieldSize(width: number, height: number, scale: number): [number
 }
 
 /** The textures each pass draws into, as in the README. */
-const FIELD_A_TARGETS = 2;
-const FIELD_B_TARGETS = 4;
+const FIELD_TARGETS = 4;
+const EDGE_TARGETS = 2;
 
 export interface MeltTargets {
-  readonly fieldA: Target;
-  readonly fieldB: Target;
+  readonly field: Target;
+  /** As large as the field target after ensure with withEdge. */
+  readonly edge: Target;
   readonly fill: Target;
-  /** Makes the targets at least the size of a frame in device pixels, the field ones scaled down
-      to fieldSize at a scale. They only grow, so roots of different sizes don't reallocate them. */
-  ensure(width: number, height: number, scale: number): void;
+  /** Makes the targets at least the size of a frame in device pixels, the field and edge ones
+      scaled down to fieldSize at a scale, and the edge one only withEdge. They only grow, so roots
+      of different sizes don't reallocate them. */
+  ensure(width: number, height: number, scale: number, withEdge: boolean): void;
   dispose(): void;
 }
 
 /** Creates the off-screen targets of the multi-pass melt. The context needs float targets. */
 export function createMeltTargets(gl: WebGL2RenderingContext): MeltTargets {
   // The field is read filtered, so it scales up smoothly; the fills are read pixel for pixel.
-  const field: Format = { internal: gl.RGBA16F, type: gl.HALF_FLOAT, filter: gl.LINEAR };
+  const float: Format = { internal: gl.RGBA16F, type: gl.HALF_FLOAT, filter: gl.LINEAR };
   const colour: Format = { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, filter: gl.NEAREST };
 
-  let fieldA = createTarget(gl, FIELD_A_TARGETS, field, 1, 1);
-  let fieldB = createTarget(gl, FIELD_B_TARGETS, field, 1, 1);
+  let field = createTarget(gl, FIELD_TARGETS, float, 1, 1);
+  let edge = createTarget(gl, EDGE_TARGETS, float, 1, 1);
   let fill = createTarget(gl, 1, colour, 1, 1);
 
   return {
-    get fieldA() {
-      return fieldA;
+    get field() {
+      return field;
     },
-    get fieldB() {
-      return fieldB;
+    get edge() {
+      return edge;
     },
     get fill() {
       return fill;
     },
-    ensure(width, height, scale) {
+    ensure(width, height, scale, withEdge) {
       const [fieldWidth, fieldHeight] = fieldSize(width, height, scale);
-      fieldA = grown(gl, fieldA, FIELD_A_TARGETS, field, fieldWidth, fieldHeight);
-      fieldB = grown(gl, fieldB, FIELD_B_TARGETS, field, fieldWidth, fieldHeight);
+      field = grown(gl, field, FIELD_TARGETS, float, fieldWidth, fieldHeight);
+      // The resolve pass reads both at the same coordinates, so they have to be the same size.
+      if (withEdge) edge = grown(gl, edge, EDGE_TARGETS, float, field.width, field.height);
       fill = grown(gl, fill, 1, colour, width, height);
     },
     dispose() {
-      for (const target of [fieldA, fieldB, fill]) deleteTarget(gl, target);
+      for (const target of [field, edge, fill]) deleteTarget(gl, target);
     },
   };
 }

@@ -127,21 +127,20 @@ with a small sigma draws its field finer, so its sigma never spans less than a t
 (`fieldScaleOf` in `targets.ts`). For each group in order, in its area only (its shapes and their
 reach, scissored):
 
-1. Field passes, at the lower resolution (`field.frag`). Each shape is a quad over its box and its
-   reach (`reachOf`), drawn instanced, adding into 16-bit float targets:
+1. Field pass, at the lower resolution (`field.frag`). Each shape is a quad over its box and its
+   reach (`reachOf`), drawn instanced, adding into four 16-bit float targets: the field weighted
+   by colour, the key shadow colours, the fields and blurs of both shadows, and the ambient shadow
+   colours. Four targets is the most WebGL2 guarantees in a pass. Each group clears its area of the
+   targets with a margin, as the resolve pass reads past its edge.
 
-   - pass A, two targets: the field weighted by colour, and the stroke colour weighted by it.
-   - pass B, four targets: the stroke width and glow weighted by the field, the key shadow field,
-     the key shadow colours, the key shadow blur with the ambient shadow field and blur, and the
-     ambient shadow colours.
+2. Edge pass, at the lower resolution (`edge.frag`), only for groups with a stroke or a glow. The
+   same quads add into two more float targets: the stroke colour, and the stroke width and glow, all
+   weighted by the field.
 
-   Four targets is the most WebGL2 guarantees in one pass, so the values take two passes. Each group
-   clears its area of the targets with a margin, as the next pass reads past its edge.
-
-2. Fill pass, at full resolution (`fill.frag`): each shape is a quad over its box, drawn
+3. Fill pass, at full resolution (`fill.frag`): each shape is a quad over its box, drawn
    instanced, later shapes over earlier ones. These are the crisp edges.
 
-3. Resolve pass, at full resolution (`resolve.frag`): a quad over the group reads the field targets,
+4. Resolve pass, at full resolution (`resolve.frag`): a quad over the group reads the float targets,
    filtered so they scale up smoothly, and the fills. It cuts the outline, colours the space between
    shapes, and draws the stroke, glow and shadow, with the slope of the field taken a pixel to
    either side. It draws the group over the groups before it.
@@ -149,10 +148,10 @@ reach, scissored):
 Stroke, glow and shadow blend between shapes where they melt. While debugging, a last pass outlines
 the measured box of every shape (`outline.frag`).
 
-The field targets are RGBA16F, which can be blended on every platform that renders to float,
-including iOS, where 32-bit float can't be blended; the fill target is RGBA8. They belong to the
-single WebGL context and only grow, like its canvas, so roots of different sizes don't reallocate
-them.
+The field and edge targets are RGBA16F, which can be blended on every platform that renders to
+float, including iOS, where 32-bit float can't be blended; the fill target is RGBA8. They belong
+to the single WebGL context and only grow, like its canvas, so roots of different sizes don't
+reallocate them.
 
 ## Limits
 
