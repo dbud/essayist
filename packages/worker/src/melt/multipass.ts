@@ -177,8 +177,6 @@ export function createMultiPassRenderer(
       gl.uniform2f(at("u_fieldSize"), targets.field.width, targets.field.height);
       // The exact ratio of the field to the frame, as its size is rounded up to whole pixels.
       gl.uniform2f(at("u_fieldScale"), size[0] / frame.width, size[1] / frame.height);
-      gl.uniform1f(at("u_gain"), frame.gain);
-      gl.uniform1f(at("u_bias"), frame.bias);
       gl.uniform1f(at("u_grain"), frame.grain);
       gl.uniform4f(at("u_rect"), group.left, group.top, group.right, group.bottom);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

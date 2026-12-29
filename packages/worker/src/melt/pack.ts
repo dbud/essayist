@@ -27,8 +27,6 @@ export const ROWS = Object.keys(ROW).length;
 export interface PackedFrame {
   readonly width: number;
   readonly height: number;
-  readonly gain: number;
-  readonly bias: number;
   readonly grain: number;
   /** The shape texture, ROWS rows of count texels of four numbers. */
   readonly shapes: Float32Array;
@@ -140,8 +138,6 @@ export function packFrame(
   return {
     width,
     height,
-    gain: frame.settings.gain,
-    bias: frame.settings.bias,
     grain: frame.settings.grain,
     shapes,
     count,

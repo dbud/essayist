@@ -8,8 +8,6 @@ export interface Box {
 }
 
 export interface MeltSettings {
-  readonly gain: number;
-  readonly bias: number;
   /** In degrees clockwise from straight up. */
   readonly lightAngle: number;
   /** In degrees above the page. */
@@ -28,8 +26,6 @@ export interface MeltSettings {
 const DEFAULT_SIGMA = 6;
 
 export const DEFAULT_SETTINGS: MeltSettings = {
-  gain: 18,
-  bias: -6,
   lightAngle: 0,
   lightElevation: 45,
   lightSize: 45,
@@ -171,8 +167,6 @@ export function resolveSettings(settings: MeltSettings): MeltSettings {
   const pick = (name: keyof MeltSettings) =>
     Number.isFinite(settings[name]) ? settings[name] : DEFAULT_SETTINGS[name];
   return {
-    gain: pick("gain"),
-    bias: pick("bias"),
     lightAngle: pick("lightAngle"),
     lightElevation: pick("lightElevation"),
     lightSize: pick("lightSize"),

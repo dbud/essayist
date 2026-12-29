@@ -82,7 +82,6 @@ white/50`), `transparent`, or any colour in brackets. `melt-glow-30` is a glow a
   shape.
 - `--melt-radius` sets the corner radius of a shape on the canvas, in place of its border radius.
   Two shapes with a radius of 0 and a shared edge, without overlap, melt with straight sides.
-- `--melt-gain` and `--melt-bias` on a root set where the outline sits (18 and -6).
 - `meltEnabled` in `Melt.tsx` turns the canvas off for the whole page.
 
 ## Without the canvas

@@ -50,9 +50,7 @@ test("shapes past the limit are left out of the frame and its bounds", () => {
 
 test("unset settings fall back to the defaults", () => {
   const unset = {
-    gain: 10,
-    bias: Number.NaN,
-    lightAngle: Number.NaN,
+    lightAngle: 10,
     lightElevation: Number.NaN,
     lightSize: Number.NaN,
     shadowTint: Number.NaN,
@@ -61,7 +59,7 @@ test("unset settings fall back to the defaults", () => {
   };
   expect(resolveSettings(unset)).toEqual({
     ...DEFAULT_SETTINGS,
-    gain: 10,
+    lightAngle: 10,
   });
 });
 

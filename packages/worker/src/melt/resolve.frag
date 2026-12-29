@@ -18,11 +18,14 @@ uniform highp sampler2D u_fill;
 // and y.
 uniform vec2 u_fieldSize;
 uniform vec2 u_fieldScale;
-uniform float u_gain;
-uniform float u_bias;
 // How strong the grain in the shadows is, as a share of how dark they are.
 uniform float u_grain;
 
+// At the outline, the field times the gain plus the bias is a half. A lower field at the outline
+// makes the shapes grow and merge from further apart.
+const float GAIN = 18.0;
+const float BIAS = -6.0;
+const float EDGE_FIELD = (0.5 - BIAS) / GAIN;
 const float PI = 3.14159265;
 const float SQRT2 = 1.41421356;
 // The constant of Winitzki's approximation of the inverse error function.
@@ -88,8 +91,7 @@ void main() {
         texture(u_field, at + dy).a - texture(u_field, at - dy).a
       );
   float steepness = max(length(slope), 1e-6);
-  float edgeField = (0.5 - u_bias) / u_gain;
-  float inside = (field.a - edgeField) / steepness;
+  float inside = (field.a - EDGE_FIELD) / steepness;
 
   float outline = clamp(inside + HALF_PIXEL, 0.0, 1.0);
   vec3 average = field.a > 0.0 ? field.rgb / field.a : vec3(0.0);
@@ -109,14 +111,14 @@ void main() {
     groupColor = stroke * band + groupColor * (1.0 - stroke.a * band);
 
     // The glow sits under the group, and fades with the field from the edge outwards.
-    float glow = glowStrength * clamp(field.a / edgeField, 0.0, 1.0);
+    float glow = glowStrength * clamp(field.a / EDGE_FIELD, 0.0, 1.0);
     groupColor += vec4(average * glow, glow) * (1.0 - groupColor.a);
   }
 
   // The shadows sit under the group and its glow. Each field is the shifted shape blurred by sigma
   // and the blur of its shadow, so along a straight edge its probit gives how far inside the
   // shifted outline a pixel is, wherever it is, unlike the slope of the field.
-  float outlineDepth = u_sigma * probit(edgeField);
+  float outlineDepth = u_sigma * probit(EDGE_FIELD);
 
   // The key shadow fades across a penumbra as wide as twice its blur, as an edge hides more and
   // more of the light: dark inside it and clear past it, with no haze beyond.

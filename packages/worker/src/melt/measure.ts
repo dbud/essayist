@@ -79,8 +79,6 @@ export function measure(
 
   return {
     settings: {
-      gain: setting("gain"),
-      bias: setting("bias"),
       lightAngle: setting("light-angle"),
       lightElevation: setting("light-elevation"),
       lightSize: setting("light-size"),
