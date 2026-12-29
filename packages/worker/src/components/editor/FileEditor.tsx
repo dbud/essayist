@@ -1,17 +1,13 @@
-import es from "@essayist/quill/ductus/es";
 import type { ComponentChildren } from "preact";
 
 import { Caret } from "#/components/Caret.tsx";
 import ErrorBoundary from "#/components/ErrorBoundary.tsx";
-import { useDarkTheme } from "#/components/ThemeToggle.tsx";
 import Overlay from "#/components/ui/Overlay.tsx";
-import Quill from "#/components/ui/Quill.tsx";
 import { useAutoSave } from "#/hooks/useAutoSave.ts";
 import { useKeydown } from "#/hooks/useKeydown.ts";
 import { useScrollViewport, type ScrollContainerRef } from "#/hooks/useScrollViewport.ts";
 import type { VersionKey } from "#/models/fileSelection.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
-import type { InkLook } from "#/quill/ink/ink.ts";
 
 import Editor from "./Editor.tsx";
 import EditorToolbar from "./EditorToolbar.tsx";
@@ -24,8 +20,6 @@ import ReviewButton from "./ReviewButton.tsx";
 import SidenoteControls from "./SidenoteControls.tsx";
 import Sidenotes from "./Sidenotes.tsx";
 import VersionPicker from "./VersionPicker.tsx";
-
-const LOGO_LOOK: InkLook = { spread: 5, swell: 12, wobble: 0 };
 
 interface FileEditorProps {
   readonly trailing?: ComponentChildren;
@@ -41,7 +35,6 @@ export default function FileEditor({ trailing }: FileEditorProps) {
     sidenotes.viewportHeight,
     sidenotes.viewportWidthRem,
   );
-  const dark = useDarkTheme();
 
   const selection =
     selected.value !== null && selected.value.fileId !== null ? selected.value : null;
@@ -80,13 +73,6 @@ export default function FileEditor({ trailing }: FileEditorProps) {
           <div class="content-main col-span-full @container/toolbar flex items-start gap-4 py-3 tight:gap-2">
             <ErrorBoundary>
               <div class="relative flex min-w-0 items-start gap-4 tight:gap-2 *:pointer-events-auto vellum-patch">
-                <Quill
-                  key={String(dark)}
-                  ductus={es}
-                  look={LOGO_LOOK}
-                  oversample={2}
-                  class="relative h-8 w-auto shrink-0 text-ink hidden"
-                />
                 <FileNavigation />
                 {file !== null && <VersionPicker />}
                 {file !== null && <ReviewButton />}
