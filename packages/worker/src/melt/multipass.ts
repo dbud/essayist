@@ -1,4 +1,4 @@
-import type { GpuTask } from "#/gl/shared.ts";
+import { compilePrograms, type ProgramSource } from "#/gl/program.ts";
 import { type Target } from "#/gl/targets.ts";
 
 import COMMON from "./common.glsl?raw";
@@ -6,9 +6,10 @@ import EDGE from "./edge.frag?raw";
 import FIELD from "./field.frag?raw";
 import FILL from "./fill.frag?raw";
 import FRAGMENT from "./fragment.glsl?raw";
+import { FIELD_REACH } from "./layout.ts";
 import OUTLINE from "./outline.frag?raw";
-import type { PackedFrame, PackedGroup } from "./pack.ts";
-import { type MeltRenderer, compileInBackground } from "./renderer.ts";
+import { type PackedFrame, type PackedGroup, ROW } from "./pack.ts";
+import type { MeltRenderer } from "./renderer.ts";
 import RESOLVE_FRAGMENT from "./resolve.frag?raw";
 import RESOLVE_VERTEX from "./resolve.vert?raw";
 import SHAPE from "./shape.vert?raw";
@@ -16,8 +17,26 @@ import { createShapeTexture } from "./shapeTexture.ts";
 import { FIELD_SCALE, fieldSize, type MeltTargets } from "./targets.ts";
 
 const VERSION = "#version 300 es";
-const vertexSource = (body: string) => [VERSION, COMMON, body].join("\n");
-const fragmentSource = (body: string) => [VERSION, COMMON, FRAGMENT, body].join("\n");
+const ROWS = Object.fromEntries(Object.entries(ROW).map(([name, row]) => [`ROW_${name}`, row]));
+
+const meltSource = (
+  vertex: string,
+  fragment: string,
+  defines: Record<string, number> = {},
+): ProgramSource => ({
+  vertex: [VERSION, COMMON, vertex].join("\n"),
+  fragment: [VERSION, COMMON, FRAGMENT, fragment].join("\n"),
+  defines: { FIELD_REACH, ...ROWS, ...defines },
+});
+
+const PROGRAM_SOURCES = {
+  field: meltSource(SHAPE, FIELD, { QUAD_REACH: 1 }),
+  edge: meltSource(SHAPE, EDGE, { QUAD_REACH: 1 }),
+  fill: meltSource(SHAPE, FILL, { QUAD_REACH: 0 }),
+  resolve: meltSource(RESOLVE_VERTEX, RESOLVE_FRAGMENT),
+  outline: meltSource(SHAPE, OUTLINE, { QUAD_REACH: 0 }),
+};
+type Programs = Record<keyof typeof PROGRAM_SOURCES, WebGLProgram>;
 
 // The texels cleared round a group in the field targets, past what the resolve pass reads there.
 const FIELD_MARGIN = 2;
@@ -34,45 +53,12 @@ const RESOLVE_INPUTS = [
   "u_fill",
 ] as const;
 
-/** Starts to compile the programs of the multi-pass renderer, all at once. */
-export function startMultiPassRenderer(
+export async function loadMultiPassRenderer(
   gl: WebGL2RenderingContext,
   targets: MeltTargets,
-): GpuTask<MeltRenderer> {
-  const shape = vertexSource(SHAPE);
-  const tasks = {
-    field: compileInBackground(gl, shape, fragmentSource(FIELD), { QUAD_REACH: 1 }),
-    edge: compileInBackground(gl, shape, fragmentSource(EDGE), { QUAD_REACH: 1 }),
-    fill: compileInBackground(gl, shape, fragmentSource(FILL), { QUAD_REACH: 0 }),
-    resolve: compileInBackground(
-      gl,
-      vertexSource(RESOLVE_VERTEX),
-      fragmentSource(RESOLVE_FRAGMENT),
-    ),
-  };
-  const allTasks = Object.values(tasks);
-  return {
-    isReady: () => allTasks.every((task) => task.isReady()),
-    finish() {
-      const field = tasks.field.finish();
-      const edge = tasks.edge.finish();
-      const fill = tasks.fill.finish();
-      const resolve = tasks.resolve.finish();
-      if (field === null || edge === null || fill === null || resolve === null) {
-        for (const program of [field, edge, fill, resolve]) gl.deleteProgram(program);
-        return null;
-      }
-      return createRenderer(gl, targets, { field, edge, fill, resolve });
-    },
-    cancel: () => allTasks.forEach((task) => task.cancel()),
-  };
-}
-
-interface Programs {
-  readonly field: WebGLProgram;
-  readonly edge: WebGLProgram;
-  readonly fill: WebGLProgram;
-  readonly resolve: WebGLProgram;
+  abortSignal: AbortSignal,
+): Promise<MeltRenderer> {
+  return createRenderer(gl, targets, await compilePrograms(gl, PROGRAM_SOURCES, abortSignal));
 }
 
 /** Draws a frame group by group, each in its own area: the field pass adds up the fields of its
@@ -84,8 +70,6 @@ function createRenderer(
   targets: MeltTargets,
   programs: Programs,
 ): MeltRenderer {
-  // Compiled for the first debug frame.
-  let outline: WebGLProgram | null = null;
   const vertexArray = gl.createVertexArray();
   const shapes = createShapeTexture(gl);
 
@@ -222,12 +206,8 @@ function createRenderer(
 
   /** Outlines every shape of the frame, over the canvas. */
   function drawOutlines(frame: PackedFrame) {
-    outline ??= compileInBackground(gl, vertexSource(SHAPE), fragmentSource(OUTLINE), {
-      QUAD_REACH: 0,
-    }).finish();
-    if (outline === null) return;
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const at = useProgram(outline, frame, [frame.width, frame.height]);
+    const at = useProgram(programs.outline, frame, [frame.width, frame.height]);
     gl.uniform1i(at("u_start"), 0);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, frame.groupList.at(-1)?.end ?? 0);
   }
@@ -235,7 +215,7 @@ function createRenderer(
   function dispose() {
     shapes.dispose();
     gl.deleteVertexArray(vertexArray);
-    for (const program of [...Object.values(programs), outline]) gl.deleteProgram(program);
+    for (const program of Object.values(programs)) gl.deleteProgram(program);
   }
 
   return { draw, dispose };

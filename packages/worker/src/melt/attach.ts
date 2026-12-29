@@ -33,10 +33,7 @@ export function attachMelt(
     if (on) root.dataset.meltDrawn = "";
     else delete root.dataset.meltDrawn;
   };
-  const context = acquireMeltContext({
-    lost: () => drawn(false),
-    ready: () => restyle(),
-  });
+  const context = acquireMeltContext();
   if (context === null) return () => {};
   root.insertBefore(canvas, root.firstChild);
 
@@ -74,6 +71,10 @@ export function attachMelt(
   let restyledLastFrame: readonly Element[] = [];
   const loop = createFrameLoop(
     () => {
+      if (!context.ready.peek()) {
+        moving = false;
+        return;
+      }
       const motionNow = readMotion(root, withShapes);
       moving = motionNow.moving;
       const restyled = [...motionNow.restyled, ...restyledLastFrame];
@@ -111,10 +112,12 @@ export function attachMelt(
     restyle();
   });
   mutations.observe(root, { childList: true, attributes: true, subtree: true });
+  const stopWatching = context.ready.subscribe((ready) => (ready ? restyle() : drawn(false)));
   // Draws before the next paint, so a group mounted in the browser never shows unmelted.
   loop.drawNow();
 
   return () => {
+    stopWatching();
     mutations.disconnect();
     motion.dispose();
     loop.dispose();

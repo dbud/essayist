@@ -3,6 +3,7 @@ import type { ReadonlySignal } from "@preact/signals";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 
 import { DEFAULT_LOOK, type InkLook } from "#/quill/ink/ink.ts";
+import { inkPipeline } from "#/quill/ink/pipeline.ts";
 import { stamps } from "#/quill/stamps.ts";
 import { canvasBox, createWriting } from "#/quill/writing.ts";
 
@@ -40,7 +41,15 @@ export default function Quill({
   const all = useMemo(() => stamps(ductus), [ductus]);
   const [, , width, height] = canvasBox(ductus, look);
 
+  // The writing is created after the ink is loaded, so its first stroke is in ink.
+  const inkLoading = inkPipeline.state.value.status === "loading";
   useEffect(() => {
+    const ink = inkPipeline.acquire();
+    return () => ink?.release();
+  }, []);
+
+  useEffect(() => {
+    if (inkLoading) return;
     const element = canvas.current;
     const writing = element && createWriting(element, ductus, all, look, oversample);
     if (!element || !writing) return;
@@ -72,7 +81,7 @@ export default function Quill({
       ratio.removeEventListener("change", rezoomed);
       writing.release();
     };
-  }, [all, clock, tempo, oversample, look.spread, look.swell, look.wobble]);
+  }, [inkLoading, all, clock, tempo, oversample, look.spread, look.swell, look.wobble]);
 
   return (
     <canvas

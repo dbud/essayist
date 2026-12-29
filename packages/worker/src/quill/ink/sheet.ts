@@ -1,17 +1,17 @@
 import { createTarget, deleteTarget, type Format, type Target } from "#/gl/targets.ts";
 
 import type { InkFrame } from "./ink.ts";
-import type { Programs } from "./pipeline.ts";
+import type { InkPipeline } from "./pipeline.ts";
 
 /**
  * The resources of a Quill in the shared context: drawn nibs, the letter mask and the blur targets.
  */
 export interface Sheet {
   /**
-   * The programs of the context the sheet was created in. If they differ from the current ones, the
-   * context was restored and the resources of the sheet are gone.
+   * The pipeline the sheet was created with. If it differs from the current one, the context was
+   * restored and the resources of the sheet are gone.
    */
-  readonly programs: Programs;
+  readonly pipeline: InkPipeline;
   readonly width: number;
   readonly height: number;
   /** Pixels per texel of the blur targets. */
@@ -55,7 +55,7 @@ export function blurSize(width: number, height: number, shrink: number): [number
 
 export function createSheet(
   gl: WebGL2RenderingContext,
-  programs: Programs,
+  pipeline: InkPipeline,
   letters: Path2D,
   frame: InkFrame,
   width: number,
@@ -64,7 +64,7 @@ export function createSheet(
 ): Sheet {
   const small = blurSize(width, height, shrink);
   return {
-    programs,
+    pipeline,
     width,
     height,
     shrink,

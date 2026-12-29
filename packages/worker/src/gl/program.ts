@@ -1,65 +1,70 @@
-import type { GpuTask } from "./shared.ts";
+import { mapValues } from "@std/collections";
 
-/**
- * Starts to compile and link a shader program, with a #define for each entry in `defines`. On
- * failure, `finish` logs the error, prefixed with `label`. Without KHR_parallel_shader_compile,
- * `isReady` is always true and `finish` may block the page.
- */
-export function compileInBackground(
-  gl: WebGL2RenderingContext,
-  label: string,
-  vertex: string,
-  fragment: string,
-  defines: Record<string, number> = {},
-): GpuTask<WebGLProgram> {
-  const parallelCompile = gl.getExtension("KHR_parallel_shader_compile");
-  const program = gl.createProgram();
-  const shaders = (
-    [
-      [gl.VERTEX_SHADER, vertex],
-      [gl.FRAGMENT_SHADER, fragment],
-    ] as const
-  ).flatMap(([type, source]) => {
-    const shader = gl.createShader(type);
-    if (shader === null) return [];
-    gl.shaderSource(shader, withDefines(source, defines));
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-    return [shader];
-  });
-  gl.linkProgram(program);
+import { framesUntil } from "#/utils/frames.ts";
 
-  const cancel = () => {
-    for (const shader of shaders) gl.deleteShader(shader);
-    gl.deleteProgram(program);
-  };
-  return {
-    isReady: () =>
-      parallelCompile === null ||
-      Boolean(gl.getProgramParameter(program, parallelCompile.COMPLETION_STATUS_KHR)),
-    finish() {
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        const logs = shaders.map((shader) => gl.getShaderInfoLog(shader));
-        console.error(`${label} program:`, ...logs, gl.getProgramInfoLog(program));
-        cancel();
-        return null;
-      }
-      for (const shader of shaders) gl.deleteShader(shader);
-      return program;
-    },
-    cancel,
-  };
+export interface ProgramSource {
+  readonly vertex: string;
+  readonly fragment: string;
+  /** Added to both shaders as #defines. */
+  readonly defines?: Readonly<Record<string, number>>;
 }
 
-/** Compiles and links a program as `compileInBackground`, and blocks the page until it is ready. */
-export function compileBlocking(
-  ...args: Parameters<typeof compileInBackground>
-): WebGLProgram | null {
-  return compileInBackground(...args).finish();
+/**
+ * Compiles and links several programs at the same time, in the background where the browser has
+ * KHR_parallel_shader_compile. If any of them fails, or on abort, all are deleted and the promise
+ * rejects.
+ */
+export async function compilePrograms<K extends string>(
+  gl: WebGL2RenderingContext,
+  sources: Readonly<Record<K, ProgramSource>>,
+  abortSignal: AbortSignal,
+): Promise<Record<K, WebGLProgram>> {
+  const parallelCompile = gl.getExtension("KHR_parallel_shader_compile");
+  const isCompiled = (program: WebGLProgram) =>
+    parallelCompile === null ||
+    Boolean(gl.getProgramParameter(program, parallelCompile.COMPLETION_STATUS_KHR));
+
+  const programs = mapValues(sources, (source: ProgramSource) => startCompiling(gl, source));
+  const entries = Object.entries<WebGLProgram>(programs);
+  const shaders = entries.flatMap(([, program]) => gl.getAttachedShaders(program) ?? []);
+  try {
+    await framesUntil(() => entries.every(([, program]) => isCompiled(program)), abortSignal);
+    for (const [name, program] of entries) assertLinked(gl, name, program);
+    return programs;
+  } catch (error) {
+    for (const [, program] of entries) gl.deleteProgram(program);
+    throw error;
+  } finally {
+    for (const shader of shaders) gl.deleteShader(shader);
+  }
+}
+
+/** Starts to compile and link a program, without checking the result. */
+function startCompiling(gl: WebGL2RenderingContext, source: ProgramSource): WebGLProgram {
+  const program = gl.createProgram();
+  for (const [type, body] of [
+    [gl.VERTEX_SHADER, source.vertex],
+    [gl.FRAGMENT_SHADER, source.fragment],
+  ] as const) {
+    const shader = gl.createShader(type);
+    if (shader === null) continue;
+    gl.shaderSource(shader, withDefines(body, source.defines ?? {}));
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  return program;
+}
+
+function assertLinked(gl: WebGL2RenderingContext, name: string, program: WebGLProgram) {
+  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  const shaderLogs = (gl.getAttachedShaders(program) ?? []).map((it) => gl.getShaderInfoLog(it));
+  const logs = [...shaderLogs, gl.getProgramInfoLog(program)].filter(Boolean);
+  throw new Error([`The ${name} program failed to compile.`, ...logs].join("\n"));
 }
 
 /** Inserts the #defines after the #version line, which must come first. */
-function withDefines(source: string, defines: Record<string, number>): string {
+function withDefines(source: string, defines: Readonly<Record<string, number>>): string {
   const [version, ...rest] = source.split("\n");
   const lines = Object.entries(defines).map(([name, value]) => `#define ${name} ${value}`);
   return [version, ...lines, ...rest].join("\n");

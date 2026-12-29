@@ -1,6 +1,7 @@
 import type { Ductus } from "@essayist/quill/types";
 
 import { createInk, type InkFrame, type InkLook } from "./ink/ink.ts";
+import { inkPipeline } from "./ink/pipeline.ts";
 import { paintFlat, reached, type Stamps } from "./stamps.ts";
 
 /** A ductus drawn on a canvas up to a given moment of the writing. */
@@ -53,9 +54,9 @@ export function createWriting(
   let colour: [number, number, number] = [0, 0, 0];
   let painted = 0;
   let shown = -1;
-  // Ink is used while its context is available; otherwise the nibs are painted flat.
-  const ink = createInk(letters, { lost: () => redraw(false), ready: () => redraw(true) });
-  let flowing = ink !== null;
+  const ink = createInk(letters);
+  // Ink is used while it is ready; otherwise the nibs are painted flat.
+  let flowing = false;
 
   const reset = () => {
     const ratio = (devicePixelRatio || 1) * oversample;
@@ -97,11 +98,14 @@ export function createWriting(
     show(Math.max(shown, 0));
   };
 
-  reset();
+  const stopWatching = inkPipeline.state.subscribe(({ status }) => redraw(status === "ready"));
 
   return {
     show,
     resize: () => redraw(flowing),
-    release: () => ink?.release(),
+    release() {
+      stopWatching();
+      ink?.release();
+    },
   };
 }

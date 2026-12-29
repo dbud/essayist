@@ -1,111 +1,78 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { type PipelineListener, type GpuTask, sharedPipeline } from "./shared.ts";
+import { sharedPipeline } from "./shared.ts";
 
 const target = { clearRect() {}, drawImage() {} } as unknown as CanvasRenderingContext2D;
 let canvas: EventTarget;
-let frames: (() => void)[];
 
 beforeEach(() => {
-  frames = [];
   const gl = { getExtension: () => null };
   canvas = Object.assign(new EventTarget(), { width: 0, height: 0, getContext: () => gl });
   vi.stubGlobal("document", { createElement: () => canvas });
-  vi.stubGlobal("requestAnimationFrame", (frame: () => void) => frames.push(frame));
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const nextFrame = () => {
-  for (const frame of frames.splice(0)) frame();
-};
+const settled = () => new Promise((resolve) => setTimeout(resolve));
 
-/** A pipeline with a setup finished by the test. */
-function pipelineWithTask({
-  ready = false,
-  result = "pipeline",
-}: { ready?: boolean; result?: string | null } = {}) {
-  const task = { ready, cancelled: 0 };
-  const tearDown = vi.fn();
-  const pipeline = sharedPipeline(
-    (): GpuTask<string> => ({
-      isReady: () => task.ready,
-      finish: () => result,
-      cancel: () => task.cancelled++,
-    }),
-    tearDown,
-  );
-  return { task, tearDown, pipeline };
+function fakePipeline() {
+  const load = vi.fn(() => Promise.resolve("pipeline"));
+  const dispose = vi.fn();
+  return { load, dispose, pipeline: sharedPipeline<string>({ name: "test", load, dispose }) };
 }
 
-const listener = () => ({ lost: vi.fn(), ready: vi.fn() }) satisfies PipelineListener;
-
-test("a pending setup draws nothing until it is ready, then tells every user", () => {
-  const { task, pipeline } = pipelineWithTask();
-  const [first, second] = [listener(), listener()];
-  const handles = [pipeline.acquire(first), pipeline.acquire(second)];
+test("a pipeline draws only once it is loaded", async () => {
+  const { pipeline } = fakePipeline();
+  const handle = pipeline.acquire();
   const draw = vi.fn();
+  expect(handle?.render(1, 1, draw, target)).toBe(false);
+  expect(draw).not.toHaveBeenCalled();
 
-  nextFrame();
-  expect(handles[0]?.render(1, 1, draw, target)).toBe(false);
-  expect(first.ready).not.toHaveBeenCalled();
-
-  task.ready = true;
-  nextFrame();
-  expect(first.ready).toHaveBeenCalledTimes(1);
-  expect(second.ready).toHaveBeenCalledTimes(1);
-  expect(handles[0]?.render(1, 1, draw, target)).toBe(true);
-  expect(draw).toHaveBeenCalledTimes(1);
-  handles.forEach((handle) => handle?.release());
-});
-
-test("a setup ready at once draws at once, without a call to ready", () => {
-  const { pipeline } = pipelineWithTask({ ready: true });
-  const user = listener();
-  const handle = pipeline.acquire(user);
-  expect(handle?.render(1, 1, () => {}, target)).toBe(true);
-  expect(user.ready).not.toHaveBeenCalled();
+  await settled();
+  expect(handle?.render(1, 1, draw, target)).toBe(true);
+  expect(draw).toHaveBeenCalledExactlyOnceWith(expect.anything(), "pipeline");
   handle?.release();
 });
 
-test("the last user to leave cancels a pending setup", () => {
-  const { task, tearDown, pipeline } = pipelineWithTask();
-  const user = listener();
-  pipeline.acquire(user)?.release();
-  expect(task.cancelled).toBe(1);
+test("users share a pipeline, unloaded when the last of them leaves", async () => {
+  const { load, dispose, pipeline } = fakePipeline();
+  const [first, second] = [pipeline.acquire(), pipeline.acquire()];
+  await settled();
+  expect(load).toHaveBeenCalledTimes(1);
 
-  task.ready = true;
-  nextFrame();
-  expect(user.ready).not.toHaveBeenCalled();
-  expect(tearDown).not.toHaveBeenCalled();
+  first?.release();
+  first?.release();
+  expect(dispose).not.toHaveBeenCalled();
+  second?.release();
+  expect(dispose).toHaveBeenCalledTimes(1);
 });
 
-test("a context lost during the setup starts it again when restored", () => {
-  const { task, pipeline } = pipelineWithTask();
-  const user = listener();
-  const handle = pipeline.acquire(user);
+test("a lost context makes its pipelines unavailable until it is restored", async () => {
+  const { load, pipeline } = fakePipeline();
+  const handle = pipeline.acquire();
+  await settled();
   canvas.dispatchEvent(new Event("webglcontextlost"));
-  expect(user.lost).toHaveBeenCalledTimes(1);
-
-  task.ready = true;
-  nextFrame();
-  expect(user.ready).not.toHaveBeenCalled();
+  expect(pipeline.state.value.status).toBe("unavailable");
+  expect(handle?.render(1, 1, () => {}, target)).toBe(false);
 
   canvas.dispatchEvent(new Event("webglcontextrestored"));
-  expect(user.ready).toHaveBeenCalledTimes(1);
+  await settled();
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(handle?.render(1, 1, () => {}, target)).toBe(true);
   handle?.release();
 });
 
-test("a failed setup keeps its users waiting and turns new ones away", () => {
-  const { task, pipeline } = pipelineWithTask({ result: null });
-  const user = listener();
-  const handle = pipeline.acquire(user);
-  task.ready = true;
-  nextFrame();
-  expect(user.ready).not.toHaveBeenCalled();
-  expect(handle?.render(1, 1, () => {}, target)).toBe(false);
-  expect(pipeline.acquire(listener())).toBeNull();
-  handle?.release();
+test("a pipeline is unavailable without WebGL2", async () => {
+  vi.resetModules();
+  const fresh = await import("./shared.ts");
+  Object.assign(canvas, { getContext: () => null });
+  const pipeline = fresh.sharedPipeline<string>({
+    name: "test",
+    load: () => Promise.resolve("pipeline"),
+    dispose() {},
+  });
+  expect(pipeline.acquire()).toBeNull();
+  expect(pipeline.state.value.status).toBe("unavailable");
 });

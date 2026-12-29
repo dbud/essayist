@@ -9,11 +9,10 @@
  * so the ink looks the same at any size.
  */
 
-import type { PipelineListener } from "#/gl/shared.ts";
 import type { Stamps } from "#/quill/stamps.ts";
 
 import { blurField, clearNibs, cutOutline, layNibs } from "./passes.ts";
-import { inkPipeline, type Programs } from "./pipeline.ts";
+import { inkPipeline, type InkPipeline } from "./pipeline.ts";
 import { createSheet, dropSheet, type Sheet } from "./sheet.ts";
 
 export interface InkLook {
@@ -40,7 +39,7 @@ export interface InkFrame {
 export interface Ink {
   /**
    * Draws the nibs since the last call up to `end`, then renders the ink into `output` at the size
-   * of its canvas, in `colour` (RGB from 0 to 1). Returns false while the context is lost.
+   * of its canvas, in `colour` (RGB from 0 to 1). Returns false unless the ink is ready.
    */
   draw(
     output: CanvasRenderingContext2D,
@@ -56,11 +55,11 @@ export interface Ink {
 }
 
 /**
- * Creates the ink for a Quill. Returns null if it can't run; in that case, and while the context is
- * lost, the Quill paints flat.
+ * Creates the ink for a Quill. Returns null without WebGL2. The Quill paints flat unless the ink
+ * is ready.
  */
-export function createInk(letters: Path2D, listener: PipelineListener): Ink | null {
-  const handle = inkPipeline.acquire(listener);
+export function createInk(letters: Path2D): Ink | null {
+  const handle = inkPipeline.acquire();
   if (handle === null) return null;
   let sheet: Sheet | null = null;
   // Number of nibs drawn into the sheet so far.
@@ -72,13 +71,13 @@ export function createInk(letters: Path2D, listener: PipelineListener): Ink | nu
    */
   function sheetFor(
     gl: WebGL2RenderingContext,
-    programs: Programs,
+    pipeline: InkPipeline,
     frame: InkFrame,
     width: number,
     height: number,
     shrink: number,
   ): Sheet {
-    const same = sheet?.programs === programs;
+    const same = sheet?.pipeline === pipeline;
     if (same && sheet?.width === width && sheet.height === height && sheet.shrink === shrink) {
       return sheet;
     }
@@ -86,7 +85,7 @@ export function createInk(letters: Path2D, listener: PipelineListener): Ink | nu
     // deleted.
     if (same && sheet !== null) dropSheet(gl, sheet);
     laid = 0;
-    sheet = createSheet(gl, programs, letters, frame, width, height, shrink);
+    sheet = createSheet(gl, pipeline, letters, frame, width, height, shrink);
     return sheet;
   }
 
@@ -100,8 +99,8 @@ export function createInk(letters: Path2D, listener: PipelineListener): Ink | nu
       return handle.render(
         width,
         height,
-        (gl, programs) => {
-          const current = sheetFor(gl, programs, frame, width, height, shrink);
+        (gl, pipeline) => {
+          const current = sheetFor(gl, pipeline, frame, width, height, shrink);
           layNibs(gl, current, frame, all, laid, end);
           laid = Math.max(laid, end);
           blurField(gl, current, sigma, look.swell);
@@ -114,16 +113,16 @@ export function createInk(letters: Path2D, listener: PipelineListener): Ink | nu
       laid = 0;
       const current = sheet;
       if (current === null) return;
-      handle.run((gl, programs) => {
-        if (current.programs === programs) clearNibs(gl, current);
+      handle.run((gl, pipeline) => {
+        if (current.pipeline === pipeline) clearNibs(gl, current);
       });
     },
     release() {
       const current = sheet;
       sheet = null;
       if (current !== null) {
-        handle.run((gl, programs) => {
-          if (current.programs === programs) dropSheet(gl, current);
+        handle.run((gl, pipeline) => {
+          if (current.pipeline === pipeline) dropSheet(gl, current);
         });
       }
       handle.release();
