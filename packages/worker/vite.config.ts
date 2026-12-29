@@ -83,7 +83,25 @@ export default defineConfig({
   },
   environments: {
     worker: { build: { sourcemap: true } },
-    client: { build: { sourcemap: true } },
+    client: {
+      build: {
+        sourcemap: true,
+        rolldownOptions: {
+          output: {
+            // Packages that rarely change get chunks of their own, which import no first-party
+            // code, so their file names stay the same between deploys.
+            codeSplitting: {
+              groups: [
+                // The higher priority keeps preact out of the lexical chunk, which depends on it.
+                { name: "preact", test: /node_modules\/@?preact\//, priority: 1 },
+                // `$initial` leaves the lexical packages of the lazy debug sidebar in its chunk.
+                { name: "lexical", test: /node_modules\/@?lexical\//, tags: ["$initial"] },
+              ],
+            },
+          },
+        },
+      },
+    },
   },
   resolve: {
     dedupe: ["effect", "@effect/ai-openrouter"],
