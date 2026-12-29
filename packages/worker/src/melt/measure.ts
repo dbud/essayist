@@ -5,8 +5,7 @@ import type { Box, MeasuredShape, MeltEffects, Measurement } from "./layout.ts";
 /** The parts of a shape that only change with its computed style, so they can be kept between
     frames while nothing restyles it. */
 export interface ShapeStyle {
-  /** As computed, since a percentage depends on the width of the frame. */
-  readonly radius: string;
+  readonly radius: number;
   readonly fill: Rgba;
   readonly effects: MeltEffects;
   readonly sigma: number;
@@ -16,7 +15,7 @@ export interface ShapeStyle {
 export function readShapeStyle(element: Element): ShapeStyle {
   const style = getComputedStyle(element);
   return {
-    radius: style.getPropertyValue("--melt-radius").trim() || style.borderTopLeftRadius,
+    radius: parseFloat(style.getPropertyValue("--melt-radius")) || 0,
     fill: parseColor(style.getPropertyValue("--melt-fill")),
     effects: {
       stroke: parseColor(style.getPropertyValue("--melt-stroke")),
@@ -67,7 +66,7 @@ export function measure(
     return {
       rect,
       layoutWidth: width,
-      radius: parseRadius(radius, width),
+      radius,
       fill,
       effects,
       opacity: opacity[i],
@@ -97,10 +96,4 @@ function opacityOf(element: Element, known: Map<Element, number>): number {
     const inherited = parent === null ? 1 : opacityOf(parent, known);
     return inherited * parseFloat(getComputedStyle(element).opacity);
   });
-}
-
-function parseRadius(value: string, width: number): number {
-  const radius = parseFloat(value);
-  if (!Number.isFinite(radius)) return 0;
-  return value.trim().endsWith("%") ? (radius / 100) * width : radius;
 }

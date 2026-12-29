@@ -47,6 +47,7 @@
   @apply melt-shape melt-shadow;
   --melt-height: var(--btn-shadow-height, var(--melt-height-rest, 1px));
   --melt-fill: var(--btn-bg);
+  --melt-radius: var(--btn-radius, var(--radius-sm));
   transform: scale(var(--btn-lifted));
   transition:
     --melt-fill calc(200ms * var(--tempo, 1)) var(--smooth),
@@ -79,7 +80,6 @@
 
 @utility btn {
   @apply btn-base;
-  @apply rounded-sm;
   --btn-shadow-height: var(--melt-height-flat, 0.5px);
   --btn-shadow-height-hover: var(--melt-height-rest, 1px);
   --btn-bg: var(--btn-surface-bg);

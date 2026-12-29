@@ -121,8 +121,28 @@
   --melt-glow: calc(--value(integer) / 100);
 }
 
-/* The corner radius of a shape on the canvas, in place of its border radius. */
+/* The corner radius of a shape before the melt. */
 @property --melt-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The growth on each side and the border radius to match the melted outline, for a sigma of 1. Both
+   are fitted to the shader, so they depend on GAIN and BIAS in resolve.frag. The README of the melt
+   describes the fit. */
+:root {
+  --melt-growth-per-sigma: 0.3px;
+  --melt-rounding-per-sigma: 1.8px;
+}
+
+/* The border radius and the growth of a shape, in place of the fitted ones. */
+@property --melt-css-radius {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --melt-css-growth {
   syntax: "*";
   inherits: false;
 }
@@ -142,24 +162,27 @@
 }
 
 /* A shape of the melt: set --melt-fill and apply this. The element paints its fill as its
-   background, and its shadow as a box shadow, unless the canvas of its group draws them. */
+   background, and its growth and shadow as box shadows, unless its canvas draws them. */
 @utility melt-shape {
   --melt-shape: 1;
+  --melt-spread: var(--melt-css-growth, calc(var(--melt-sigma) * var(--melt-growth-per-sigma)));
+  border-radius: var(--melt-css-radius, calc(var(--melt-sigma) * var(--melt-rounding-per-sigma)));
   background: var(--melt-background, var(--melt-fill));
   /* The key and ambient shadows as the canvas casts them, from the height and the light, without
      fading as the shape rises. A CSS blur spreads about as far as the penumbra or the reach. */
   --melt-cast: calc(var(--melt-height) / tan(max(var(--melt-light-elevation), 5deg)));
   box-shadow: var(
     --melt-box-shadow,
+    0 0 0 var(--melt-spread) var(--melt-fill),
     calc(-1 * sin(var(--melt-light-angle)) * var(--melt-cast))
       calc(cos(var(--melt-light-angle)) * var(--melt-cast))
-      calc(var(--melt-height) * tan(var(--melt-light-size)))
+      calc(var(--melt-height) * tan(var(--melt-light-size))) var(--melt-spread)
       color-mix(
         in oklab,
         var(--melt-shadow) calc((1 - var(--melt-light-ambient)) * 100%),
         transparent
       ),
-    0 0 calc(1px + var(--melt-height))
+    0 0 calc(1px + var(--melt-height)) var(--melt-spread)
       color-mix(in oklab, var(--melt-shadow) calc(var(--melt-light-ambient) * 100%), transparent)
   );
 }

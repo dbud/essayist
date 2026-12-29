@@ -2,7 +2,7 @@
   /* Square corners and a shared edge without overlap make the melt draw a straight side from the
      button to the card. */
   :has(> .tip) {
-    --melt-radius: 0;
+    --btn-radius: 0px;
     --tip-gap: 0.5rem;
   }
 
@@ -29,10 +29,18 @@
     }
   }
 
+  /* Only the canvas draws the neck. Without it, the card opens a gap away from the button. */
+  .tip-neck {
+    background: none;
+    box-shadow: none;
+  }
+
   .tip {
     @apply flex items-start overflow-clip;
     interpolate-size: allow-keywords;
     min-width: 100%;
+    /* A closed card has no height, and any growth would show as a line along the button. */
+    --melt-css-growth: 0px;
   }
 
   .tip--end {

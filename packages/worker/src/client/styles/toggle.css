@@ -20,7 +20,9 @@
   /* The track and the knob each start a melt group of their own, so the knob is drawn over the track
      without bleeding into it. */
   .toggle {
-    @apply absolute top-1/2 -translate-y-1/2 rounded-full melt-group melt-shape;
+    @apply absolute top-1/2 -translate-y-1/2 melt-group melt-shape;
+    --melt-radius: 9999px;
+    --melt-css-radius: 9999px;
     --melt-fill: var(--track-bg);
     right: var(--toggle-right);
     width: var(--toggle-width);
@@ -28,7 +30,10 @@
   }
 
   .toggle-knob {
-    @apply absolute rounded-full melt-group melt-shape size-[var(--toggle-knob)];
+    @apply absolute melt-group melt-shape size-[var(--toggle-knob)];
+    --melt-radius: 9999px;
+    --melt-css-radius: 9999px;
+    --melt-css-growth: 0px;
     --melt-fill: color-mix(in oklch, var(--color-solid), white 45%);
     top: var(--toggle-inset);
     left: calc(

@@ -22,8 +22,8 @@ import Melt from "#/components/ui/Melt.tsx";
 - `<Melt>` renders a `div` with the `melt-root` class and draws its shapes on a canvas behind its
   content. It takes an optional `ref`, so it can stand in for a root that `useClickOutside` needs.
 - A **shape** is an element with the `melt-shape` utility and a `--melt-fill` colour. The canvas
-  draws it as a rounded box, using its border radius. `btn`, `menu`, the segmented control, toasts
-  and the logo are shapes already.
+  draws it as a rounded box, using its `--melt-radius`. `btn`, `menu`, the segmented control and
+  toasts are shapes already.
 - A **group** is a set of shapes that merge with each other. The root starts group 0, and every
   element with the `melt-group` utility starts a group of its own. Groups are drawn in document
   order, each over the ones before, so a menu row (its own group) sits on its panel without melting
@@ -80,7 +80,7 @@ white/50`), `transparent`, or any colour in brackets. `melt-glow-30` is a glow a
 - `--melt-sigma` sets how far shapes reach to merge, and with it how round their corners get (6px).
   It inherits, so a group can set its own. The shapes of a group merge with the sigma of its first
   shape.
-- `--melt-radius` sets the corner radius of a shape on the canvas, in place of its border radius.
+- `--melt-radius` sets the corner radius of a shape before the melt, which rounds it further (0).
   Two shapes with a radius of 0 and a shared edge, without overlap, melt with straight sides.
 - `meltEnabled` in `Melt.tsx` turns the canvas off for the whole page.
 
@@ -91,6 +91,16 @@ stays usable without the melt: without WebGL2 or float render targets, and while
 lost. A root adds `data-melt-drawn` while its canvas draws, which turns those backgrounds off. The
 server renders roots with `data-melt-pending`, which hides them until hydration, so the first paint
 never shows them unmelted.
+
+The melt draws a shape larger and rounder than its box. To match it, `melt-shape` sets a spread
+and a border radius from `--melt-sigma`, `--melt-growth-per-sigma` and `--melt-rounding-per-sigma`.
+`--melt-css-growth` and `--melt-css-radius` replace the results for a shape.
+
+The growth and the rounding are fitted to the shader, so refit them when `GAIN` or `BIAS` in
+`resolve.frag` changes. The melted outline of a shape is where `boxField` in `common.glsl` equals
+`EDGE_FIELD`. Trace it around a corner of a typical button, menu row and panel, find the rounded
+box closest to each, and divide its growth, and its radius before the growth, by sigma. The current
+values suit all three to within half a pixel; small buttons are about two pixels off.
 
 ## How it works
 

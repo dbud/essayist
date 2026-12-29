@@ -9,7 +9,8 @@
 
 @layer components {
   .menu {
-    @apply melt-shape melt-shadow-lifted rounded-lg py-2 px-2 text-solid-ink;
+    @apply melt-shape melt-shadow-lifted py-2 px-2 text-solid-ink;
+    --melt-radius: var(--radius-lg);
     --melt-fill: var(--color-solid);
   }
 
@@ -22,7 +23,7 @@
   }
 
   .menu-btn {
-    @apply btn-base min-w-48 w-full rounded-sm;
+    @apply btn-base min-w-48 w-full;
     @apply melt-group;
     --btn-px: 0.75rem;
     --btn-bg: var(--menu-row-bg, oklch(from var(--color-solid) l c h / 0.6));
@@ -70,7 +71,7 @@
 
   /* A fill under about 40% opacity draws no melt shape, so the hover fill is opaque. */
   .menu-item-action {
-    @apply btn-base rounded-sm;
+    @apply btn-base;
     @apply melt-group melt-shadow-none;
     padding: 0.25rem 0.5rem;
     --btn-ease: var(--smooth);
@@ -87,8 +88,9 @@
   }
 
   .avatar {
-    @apply relative w-full h-full rounded-md;
+    @apply relative w-full h-full;
     @apply melt-group melt-shape melt-shadow-none;
+    --melt-radius: var(--radius-md);
     --melt-fill: var(--color-solid);
   }
 
@@ -97,7 +99,8 @@
   }
 
   .menu--small {
-    @apply rounded-md py-1 px-1.5;
+    @apply py-1 px-1.5;
+    --melt-radius: var(--radius-md);
 
     & .menu-rows {
       @apply gap-1;

@@ -2,16 +2,18 @@
   /* The track and each option start a melt group of their own, so the selected option is drawn over
      the track without bleeding into it. */
   .segmented {
-    @apply flex gap-1 rounded-lg p-1;
+    @apply flex gap-1 p-1;
     @apply melt-group melt-shape;
+    --melt-radius: var(--radius-lg);
     --melt-sigma: var(--melt-sigma-control);
     --melt-fill: var(--track-bg);
 
     & > button {
-      @apply flex-auto rounded-sm px-2 py-1 leading-none cursor-pointer appearance-none
+      @apply flex-auto px-2 py-1 leading-none cursor-pointer appearance-none
         border-0 select-none whitespace-nowrap text-sm text-center;
 
       @apply melt-group melt-shape;
+      --melt-radius: var(--radius-sm);
       --melt-fill: transparent;
       transition:
         --melt-fill calc(120ms * var(--tempo, 1)) ease,
