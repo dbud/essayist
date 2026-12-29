@@ -95,9 +95,8 @@ export default function FileNavigation() {
   const shown = dialog.value;
   const ownsSelected = workspaces.currentRole.value === "owner";
 
-  const split = selectedPath === null ? -1 : selectedPath.lastIndexOf("/");
-  const folder = selectedPath?.slice(0, split + 1);
-  const selectedName = selectedPath?.slice(split + 1) ?? null;
+  const folders = selectedPath?.split("/") ?? [];
+  const selectedName = folders.pop() ?? null;
 
   const breadcrumbsTrigger = (
     <Swap on={`${selectedWorkspace}/${selectedPath}`}>
@@ -111,7 +110,10 @@ export default function FileNavigation() {
         {selectedName === null ? (
           <span class="min-w-0 truncate">{selectedWorkspace}</span>
         ) : (
-          <Breadcrumb path={`${selectedWorkspace} / ${folder}`} name={stemOf(selectedName)} />
+          <Breadcrumb
+            path={[selectedWorkspace, ...folders].join(" / ")}
+            name={stemOf(selectedName)}
+          />
         )}
         <ChevronDown class="chevron shrink-0" data-static />
       </button>
@@ -143,15 +145,14 @@ export default function FileNavigation() {
                 )}
               </span>
               <span
-                class={`flex items-center gap-1 min-w-0 min-h-4 mt-auto ${fileSelected ? "pe-18" : ""}`}
+                class={`flex items-center min-w-0 min-h-4 mt-auto ${fileSelected ? "pe-18" : ""}`}
               >
                 {parts.map((p, i) => (
                   <span
                     key={i}
                     class={`shrink-0 whitespace-nowrap transition-colors ${p.redundant ? "text-current/50 group-hover:text-current" : ""}`}
                   >
-                    {p.segment}
-                    <span class="pl-1">/</span>
+                    {p.segment} /&nbsp;
                   </span>
                 ))}
                 <span class="break-words min-w-0">{stemOf(fileName)}</span>

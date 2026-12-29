@@ -11,10 +11,8 @@ export default function Breadcrumb({ path, name }: BreadcrumbProps) {
   return (
     <FitsOneLine>
       {(fits) => (
-        <span
-          class={`flex items-baseline gap-x-1 ${fits ? "leading-none" : "flex-wrap leading-tight"}`}
-        >
-          <span class={`clip-line ${fits ? "" : "text-[0.65rem]"}`}>{path}</span>
+        <span class={`flex items-baseline ${fits ? "leading-none" : "flex-wrap leading-tight"}`}>
+          <span class={`clip-line ${fits ? "" : "text-[0.65rem]"}`}>{path} /&nbsp;</span>
           <span class="clip-line">{name}</span>
         </span>
       )}
