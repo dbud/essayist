@@ -54,7 +54,7 @@ export default function BlockTypeSelect({ block, onChange, disabled }: BlockType
           type="button"
           class="btn btn--solid btn--small"
           aria-expanded={open.value}
-          data-tooltip="Paragraph style"
+          aria-label={`Paragraph style: ${current.label}`}
           disabled={disabled}
           onClick={() => (open.value = !open.value)}
         >

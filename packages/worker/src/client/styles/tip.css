@@ -37,12 +37,18 @@
     inset-inline: auto 0;
   }
 
+  .tip--up {
+    @apply items-end;
+    top: auto;
+    bottom: 100%;
+  }
+
   .tip-text {
     @apply shrink-0 text-xs leading-snug whitespace-normal text-pretty text-start opacity-0;
     width: max-content;
     max-width: 15rem;
     /* The space at the top is for the mouse pointer. */
-    padding: 0.75rem var(--btn-px) 0.625rem;
+    padding: 0.75rem max(var(--btn-px), 0.5rem) 0.625rem;
     transition: opacity calc(var(--tip-duration) / 2) ease-in-out;
   }
 

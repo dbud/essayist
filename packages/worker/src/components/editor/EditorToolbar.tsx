@@ -10,6 +10,7 @@ import { useLayoutEffect } from "preact/hooks";
 
 import BlockTypeSelect from "#/components/BlockTypeSelect.tsx";
 import Melt from "#/components/ui/Melt.tsx";
+import Tip from "#/components/ui/Tip.tsx";
 import { $setBlocksType, type BlockType } from "#/editor/blockFormat.ts";
 import { type ToolbarDisplay, ToolbarModel } from "#/models/toolbar.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
@@ -19,15 +20,21 @@ type FormatType = "bold" | "italic" | "strikethrough" | "code";
 
 interface InlineButton {
   fmt: FormatType;
-  tooltip: string;
+  label: string;
+  tip: string;
   icon: LucideIcon;
 }
 
 const INLINE_BUTTONS: InlineButton[] = [
-  { fmt: "bold", tooltip: "Bold", icon: Bold },
-  { fmt: "italic", tooltip: "Emphasis", icon: Italic },
-  { fmt: "strikethrough", tooltip: "Strikethrough", icon: Strikethrough },
-  { fmt: "code", tooltip: "Monospaced / code", icon: Code },
+  { fmt: "bold", label: "Bold", tip: "Make it stand out at a glance.", icon: Bold },
+  { fmt: "italic", label: "Emphasis", tip: "Stress it, as you would aloud.", icon: Italic },
+  {
+    fmt: "strikethrough",
+    label: "Strikethrough",
+    tip: "Cross it out but keep it on the page.",
+    icon: Strikethrough,
+  },
+  { fmt: "code", label: "Code", tip: "Set it apart as code.", icon: Code },
 ];
 
 const CARET_GAP_PX = 6;
@@ -91,16 +98,18 @@ export default function EditorToolbar({ disabled }: EditorToolbarProps) {
       <div class={`flex items-center gap-2${rect.above ? " -translate-y-full" : ""}`}>
         <BlockTypeSelect block={selection.block.value} onChange={setBlock} disabled={disabled} />
         {mode === "selection" &&
-          INLINE_BUTTONS.map(({ fmt, tooltip, icon: Icon }) => (
-            <Melt class="-translate-y-px">
+          INLINE_BUTTONS.map(({ fmt, label, tip, icon: Icon }) => (
+            <Melt key={fmt} class="-translate-y-px">
               <button
                 type="button"
                 class={`btn btn--small ${selection[fmt].value ? "btn--accent" : "btn--solid"}`}
                 disabled={inlineDisabled}
-                data-tooltip={tooltip}
+                aria-label={label}
+                aria-pressed={selection[fmt].value}
                 onClick={() => format(fmt)}
               >
                 <Icon />
+                <Tip up={rect.above}>{tip}</Tip>
               </button>
             </Melt>
           ))}
