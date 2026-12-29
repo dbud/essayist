@@ -41,7 +41,8 @@ const output = ".cloudflare/output/v1/workers/default";
 
 // Uploads the source maps of the client and the worker to Sentry. Needs SENTRY_AUTH_TOKEN,
 // SENTRY_RELEASE, SENTRY_ORG and SENTRY_PROJECT; logs a warning and skips the upload without them.
-// Always deletes the client maps, to keep the sources private.
+// The client sets no source maps of its own: the plugin turns hidden ones on for the upload and
+// keeps them out of the build output. The maps of the worker stay.
 const sentryMaps = sentryVitePlugin({
   telemetry: false,
   // Leaves the release out of the scripts, so unchanged files keep their names between releases.
@@ -54,7 +55,6 @@ const sentryMaps = sentryVitePlugin({
       `${output}/assets/assets/*.js`,
       `${output}/assets/assets/*.js.map`,
     ],
-    filesToDeleteAfterUpload: `${output}/assets/assets/*.js.map`,
   },
 });
 
@@ -85,7 +85,6 @@ export default defineConfig({
     worker: { build: { sourcemap: true } },
     client: {
       build: {
-        sourcemap: true,
         rolldownOptions: {
           output: {
             // Packages that rarely change get chunks of their own, which import no first-party
