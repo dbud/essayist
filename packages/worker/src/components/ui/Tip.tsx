@@ -26,15 +26,18 @@ export default function Tip({ end = false, up = false, children }: TipProps) {
 
   // aria-hidden keeps the text out of the accessible name of the button, but not its description
   return (
-    <span
-      ref={ref}
-      class={`tip ${end ? "tip--end" : ""} ${up ? "tip--up" : ""}`}
-      aria-hidden="true"
-      data-static
-    >
-      <span id={id} role="tooltip" class="tip-text">
-        {children}
+    <>
+      {!up && <span class="tip-neck" aria-hidden="true" data-static />}
+      <span
+        ref={ref}
+        class={`tip ${end ? "tip--end" : ""} ${up ? "tip--up" : ""}`}
+        aria-hidden="true"
+        data-static
+      >
+        <span id={id} role="tooltip" class="tip-text">
+          {children}
+        </span>
       </span>
-    </span>
+    </>
   );
 }

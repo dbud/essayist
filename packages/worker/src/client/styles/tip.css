@@ -3,19 +3,18 @@
      button to the card. */
   :has(> .tip) {
     --melt-radius: 0;
+    --tip-gap: 0.5rem;
   }
 
-  .tip {
-    --tip-delay: 500ms;
-    --tip-duration: var(--close-tf);
+  .tip,
+  .tip-neck {
+    --tip-delay: 300ms;
+    --tip-duration: calc(120ms * var(--tempo));
 
-    @apply absolute -z-1 flex items-start melt-shape;
-    @apply overflow-clip pointer-events-none;
-    interpolate-size: allow-keywords;
+    @apply absolute -z-1 melt-shape pointer-events-none;
     top: 100%;
     inset-inline-start: 0;
     width: 100%;
-    min-width: 100%;
     height: 0;
     --melt-fill: inherit;
     --melt-stroke: inherit;
@@ -23,13 +22,19 @@
     --melt-shade: inherit;
     --melt-shadow: inherit;
     --melt-height: inherit;
-    transition-property: width, min-width, height, --melt-shadow, --melt-height;
+    transition-property: width, min-width, height, margin-top, --melt-shadow, --melt-height;
     transition-duration: var(--tip-duration);
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 
     @media (prefers-reduced-motion: reduce) {
       --tip-duration: 0s;
     }
+  }
+
+  .tip {
+    @apply flex items-start overflow-clip;
+    interpolate-size: allow-keywords;
+    min-width: 100%;
   }
 
   .tip--end {
@@ -44,21 +49,29 @@
   }
 
   .tip-text {
-    @apply shrink-0 text-xs leading-snug whitespace-normal text-pretty text-start opacity-0;
+    @apply shrink-0 text-[0.7rem] leading-tight whitespace-normal text-pretty text-start opacity-0;
     width: max-content;
     max-width: 15rem;
-    /* The space at the top is for the mouse pointer. */
-    padding: 0.75rem max(var(--btn-px), 0.5rem) 0.625rem;
+    padding: 0.25rem max(var(--btn-px), 0.5rem);
     transition: opacity calc(var(--tip-duration) / 2) ease-in-out;
   }
 
-  :is(:hover, :focus-visible):not([aria-expanded="true"]) > .tip {
+  :is(:hover, :focus-visible):not([aria-expanded="true"]) > :is(.tip, .tip-neck) {
     @apply melt-shadow-lifted;
+    transition-delay: var(--tip-delay);
+  }
+
+  /* Extends the button to make room for the mouse pointer above the card. */
+  :is(:hover, :focus-visible):not([aria-expanded="true"]) > .tip-neck {
+    height: var(--tip-gap);
+  }
+
+  :is(:hover, :focus-visible):not([aria-expanded="true"]) > .tip {
     width: max-content;
     /* Leaves room beside the button for the curve of the melt. */
     min-width: calc(100% + 2rem);
     height: max-content;
-    transition-delay: var(--tip-delay);
+    margin-top: var(--tip-gap);
 
     & > .tip-text {
       @apply opacity-100;
