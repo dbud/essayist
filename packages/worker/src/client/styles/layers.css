@@ -6,7 +6,6 @@
   --z-overlay: 25;
   --z-panel: 30;
   --z-dropdown: 50;
-  --z-tooltip: 60;
   --z-dialog: 70;
   --z-toast: 80;
 }
@@ -29,9 +28,6 @@
 }
 @utility z-dropdown {
   z-index: var(--z-dropdown);
-}
-@utility z-tooltip {
-  z-index: var(--z-tooltip);
 }
 @utility z-dialog {
   z-index: var(--z-dialog);

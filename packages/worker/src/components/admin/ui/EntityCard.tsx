@@ -30,7 +30,7 @@ export function EntityCard({
   );
 }
 
-/** Icon-only header action with tooltip label. */
+/** Icon-only header action. */
 export function ActionBtn({
   label,
   icon: Icon,
@@ -46,7 +46,7 @@ export function ActionBtn({
     <button
       type="button"
       class="swiss-btn"
-      data-tooltip={label}
+      aria-label={label}
       disabled={disabled}
       onClick={onClick}
     >

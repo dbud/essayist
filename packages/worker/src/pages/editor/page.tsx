@@ -6,7 +6,6 @@ import ErrorBoundary from "#/components/ErrorBoundary.tsx";
 import SettingsMenu from "#/components/settings/SettingsMenu.tsx";
 import ThemeToggle from "#/components/ThemeToggle.tsx";
 import { Toaster } from "#/components/Toaster.tsx";
-import Tooltip from "#/components/Tooltip.tsx";
 
 export default function Page() {
   const { user } = useAppState();
@@ -30,7 +29,6 @@ export default function Page() {
         <RightSidebar />
       </div>
       <Toaster />
-      <Tooltip />
     </>
   );
 }
