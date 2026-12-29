@@ -39,11 +39,13 @@ function moduleBindings(environment: string, bindings: Record<string, string>): 
 
 const output = ".cloudflare/output/v1/workers/default";
 
-// Uploads both bundles' source maps to Sentry when the deploy envs the plugin (SENTRY_AUTH_TOKEN,
-// SENTRY_RELEASE, SENTRY_ORG, SENTRY_PROJECT); anything missing logs a warning and skips. Client
-// maps are deleted after upload so the public assets never serve sources.
+// Uploads the source maps of the client and the worker to Sentry. Needs SENTRY_AUTH_TOKEN,
+// SENTRY_RELEASE, SENTRY_ORG and SENTRY_PROJECT; logs a warning and skips the upload without them.
+// Always deletes the client maps, to keep the sources private.
 const sentryMaps = sentryVitePlugin({
   telemetry: false,
+  // Leaves the release out of the scripts, so unchanged files keep their names between releases.
+  release: { inject: false },
   errorHandler: (error) => console.warn(error),
   sourcemaps: {
     assets: [
@@ -81,17 +83,7 @@ export default defineConfig({
   },
   environments: {
     worker: { build: { sourcemap: true } },
-    client: {
-      build: {
-        sourcemap: true,
-        rolldownOptions: {
-          output: {
-            entryFileNames: "assets/[name].js",
-            assetFileNames: "assets/[name][extname]",
-          },
-        },
-      },
-    },
+    client: { build: { sourcemap: true } },
   },
   resolve: {
     dedupe: ["effect", "@effect/ai-openrouter"],
