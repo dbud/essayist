@@ -1,11 +1,11 @@
 import type { MiddlewareHandler } from "hono";
 import type { ComponentChildren } from "preact";
 import { render } from "preact-render-to-string";
+import clientEntries, { type ClientEntry } from "virtual:client-entries";
 
 import { encodeUser } from "#/auth/user.ts";
 import { env } from "#/env.ts";
 import { type Preferences, preferencesFromCookie } from "#/models/preferences.ts";
-import { clientScriptUrl, styleSheetUrl } from "#/pages/meta.ts";
 
 import { AppProviders } from "./providers.tsx";
 import { AppStateScript, PageDataScript } from "./seeds.tsx";
@@ -13,6 +13,7 @@ import { type AppState } from "./state.ts";
 
 export interface DocumentProps {
   readonly title: string;
+  /** The name of a script in `src/client/pages`. */
   readonly client?: string;
   readonly data?: unknown;
   readonly sentry: {
@@ -23,6 +24,25 @@ export interface DocumentProps {
   readonly state: AppState;
   readonly preferences: Preferences;
   readonly children?: ComponentChildren;
+}
+
+function clientEntry(name: string): ClientEntry {
+  const entry = clientEntries[name];
+  if (entry === undefined) throw new Error(`The client has no entry named ${name}`);
+  return entry;
+}
+
+/** Loads the script of a page and preloads its imports. */
+function PageScript({ page }: { readonly page: string }) {
+  const { url, imports } = clientEntry(page);
+  return (
+    <>
+      {imports.map((imported) => (
+        <link key={imported} rel="modulepreload" href={imported} />
+      ))}
+      <script type="module" src={url} />
+    </>
+  );
 }
 
 export function Document({
@@ -55,11 +75,11 @@ export function Document({
           data-environment={sentry.environment}
           data-release={sentry.release}
         />
-        <link rel="stylesheet" href={styleSheetUrl()} />
+        <link rel="stylesheet" href={clientEntry("styles").url} />
+        {import.meta.env.DEV && <script type="module" src="/@vite/client" />}
+        {client !== undefined && <PageScript page={client} />}
         {data !== undefined && <PageDataScript data={data} />}
         <AppStateScript state={state} />
-        {import.meta.env.DEV && <script type="module" src="/@vite/client" />}
-        {client !== undefined && <script type="module" src={clientScriptUrl(client)} />}
       </head>
       <body class="h-dvh flex flex-col">
         <AppProviders state={state ?? {}} preferences={preferences}>

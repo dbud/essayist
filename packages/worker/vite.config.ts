@@ -10,14 +10,15 @@ import { defineConfig, type Plugin } from "vite";
 
 import pkg from "./package.json" with { type: "json" };
 import { clientAllowlist } from "./scripts/client-allowlist.ts";
+import { clientEntries } from "./scripts/client-entries.ts";
 import { devModel } from "./scripts/dev-model.ts";
 
 // Requires vite's own rolldown, so the analyzer version matches the builder.
 const requireFromVite = createRequire(import.meta.resolve("vite"));
 const { bundleAnalyzerPlugin } = requireFromVite("rolldown/experimental");
 
-// Client entry files are build inputs by file name; pages without one (login) get no script tag.
-const clientEntries = Object.fromEntries(
+// The client script of each page, by file name.
+const pageScripts = Object.fromEntries(
   readdirSync("src/client/pages")
     .filter((file) => file.endsWith(".tsx"))
     .map((file) => [file.replace(/\.tsx$/, ""), `src/client/pages/${file}`]),
@@ -63,6 +64,7 @@ export default defineConfig({
       "#/editor/withDOM.ts": "./src/editor/withDOM.client.ts",
     }),
     clientAllowlist(pkg.client ?? {}),
+    clientEntries({ ...pageScripts, styles: "src/client/styles/styles.css" }),
     process.env.ANALYZE_BUNDLE !== undefined && bundleAnalyzerPlugin({ format: "md" }),
     tailwindcss(),
     devModel("/__dev/model"),
@@ -70,16 +72,19 @@ export default defineConfig({
     sentryCloudflareVitePlugin(),
     ...sentryMaps,
   ],
+  builder: {
+    // The client comes first: the worker contains the names of its files.
+    async buildApp(builder) {
+      await builder.build(builder.environments.client);
+      await builder.build(builder.environments.worker);
+    },
+  },
   environments: {
     worker: { build: { sourcemap: true } },
     client: {
       build: {
         sourcemap: true,
         rolldownOptions: {
-          input: {
-            ...clientEntries,
-            styles: "src/client/styles/styles.css",
-          },
           output: {
             entryFileNames: "assets/[name].js",
             assetFileNames: "assets/[name][extname]",

@@ -1,13 +1,20 @@
 import { render } from "preact-render-to-string";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { preferencesFromCookie } from "#/models/preferences.ts";
 
 import { Document } from "./render.tsx";
 
+vi.mock("virtual:client-entries", () => ({
+  default: {
+    editor: { url: "/editor.js", imports: ["/boot.js", "/icons.js"] },
+    styles: { url: "/styles.css", imports: [] },
+  },
+}));
+
 const url = new URL("http://localhost:5173/");
 
-function renderDocument(values: unknown): string {
+function renderDocument(values: unknown, client?: string): string {
   const preferences = preferencesFromCookie(
     `prefs=${encodeURIComponent(JSON.stringify(values))}`,
     url,
@@ -15,6 +22,8 @@ function renderDocument(values: unknown): string {
   return render(
     <Document
       title="test"
+      client={client}
+      data={{ essay: "text" }}
       sentry={{ dsn: "https://dsn.invalid/1" }}
       state={{}}
       preferences={preferences}
@@ -38,4 +47,22 @@ test("renders the theme and font attributes on the html element", () => {
 test("omits the theme attribute without an override", () => {
   const html = renderDocument({ themeOverride: null });
   expect(html).not.toContain("data-theme");
+});
+
+test("lists the scripts of the page before its data", () => {
+  const html = renderDocument({}, "editor");
+  const tags = [
+    '<link rel="stylesheet" href="/styles.css"/>',
+    '<link rel="modulepreload" href="/boot.js"/>',
+    '<link rel="modulepreload" href="/icons.js"/>',
+    '<script type="module" src="/editor.js"></script>',
+    '<script type="application/json"',
+  ];
+  const places = tags.map((tag) => html.indexOf(tag));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+});
+
+test("fails for a page without a client entry", () => {
+  expect(() => renderDocument({}, "missing")).toThrow("The client has no entry named missing");
 });
