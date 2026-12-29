@@ -111,7 +111,7 @@ export function attachMelt(
     restyle();
   });
   mutations.observe(root, { childList: true, attributes: true, subtree: true });
-  // Attached before the first paint, so the group never shows unmelted.
+  // Draws before the next paint, so a group mounted in the browser never shows unmelted.
   loop.drawNow();
 
   return () => {

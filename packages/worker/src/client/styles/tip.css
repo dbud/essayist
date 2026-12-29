@@ -92,9 +92,7 @@
   z-index: 0;
 
   @media (prefers-reduced-motion: no-preference) {
-    transition:
-      opacity calc(150ms * var(--tempo, 1)) ease-in,
-      z-index 0s var(--close-tf);
+    transition: z-index 0s var(--close-tf);
   }
 }
 
