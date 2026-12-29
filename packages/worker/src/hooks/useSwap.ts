@@ -2,6 +2,8 @@ import { type ReadonlySignal, useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
+import { nextFrame } from "#/utils/frames.ts";
+
 export interface SwapState {
   /** Attach to the host element; the swap drives its phases and size. */
   ref: { current: HTMLElement | null };
@@ -10,8 +12,6 @@ export interface SwapState {
   /** True from the start of a swap until its size animation ends. */
   resizing: ReadonlySignal<boolean>;
 }
-
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 function animationsSettled(animations: Animation[]): Promise<void> {
   if (animations.length === 0) return Promise.resolve();
