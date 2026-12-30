@@ -39,6 +39,16 @@ export async function compilePrograms<K extends string>(
   }
 }
 
+/** Finds the locations of uniforms by name and keeps them, as asking for one can block until the
+    GPU process answers. */
+export function createUniformLookup(gl: WebGL2RenderingContext) {
+  const known = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  return (program: WebGLProgram, name: string): WebGLUniformLocation | null =>
+    known
+      .getOrInsertComputed(program, () => new Map())
+      .getOrInsertComputed(name, () => gl.getUniformLocation(program, name));
+}
+
 /** Starts to compile and link a program, without checking the result. */
 function startCompiling(gl: WebGL2RenderingContext, source: ProgramSource): WebGLProgram {
   const program = gl.createProgram();

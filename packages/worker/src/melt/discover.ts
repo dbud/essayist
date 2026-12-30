@@ -1,6 +1,9 @@
 /** The class of a group root, which the Melt component renders. */
 export const MELT_ROOT = "melt-root";
 
+// Only HTML elements can be shapes. The parts of an icon outnumber them many times.
+const CANDIDATES = ":not(svg, svg *)";
+
 export interface ShapeNode {
   readonly element: HTMLElement;
   /** As in MeasuredShape. */
@@ -13,7 +16,7 @@ export interface ShapeNode {
 export function findShapes(root: HTMLElement): ShapeNode[] {
   const groups = new Map<Element, number>([[root, 0]]);
   const nodes: ShapeNode[] = [];
-  for (const element of [root, ...root.querySelectorAll<HTMLElement>("*")]) {
+  for (const element of [root, ...root.querySelectorAll<HTMLElement>(CANDIDATES)]) {
     // A root inside this one draws its own shapes.
     if (element.closest(`.${MELT_ROOT}`) !== root) continue;
     const style = getComputedStyle(element);

@@ -1,4 +1,4 @@
-import { compilePrograms, type ProgramSource } from "#/gl/program.ts";
+import { compilePrograms, createUniformLookup, type ProgramSource } from "#/gl/program.ts";
 import { type Target } from "#/gl/targets.ts";
 
 import COMMON from "./common.glsl?raw";
@@ -72,10 +72,11 @@ function createRenderer(
 ): MeltRenderer {
   const vertexArray = gl.createVertexArray();
   const shapes = createShapeTexture(gl);
+  const uniform = createUniformLookup(gl);
 
   gl.useProgram(programs.resolve);
   RESOLVE_INPUTS.forEach((name, i) => {
-    gl.uniform1i(gl.getUniformLocation(programs.resolve, name), SHAPES_UNIT + 1 + i);
+    gl.uniform1i(uniform(programs.resolve, name), SHAPES_UNIT + 1 + i);
   });
 
   /** Sets the uniforms every program shares. */
@@ -85,7 +86,7 @@ function createRenderer(
     target: readonly [number, number],
   ) {
     gl.useProgram(program);
-    const at = (name: string) => gl.getUniformLocation(program, name);
+    const at = (name: string) => uniform(program, name);
     gl.uniform1i(at("u_shapes"), SHAPES_UNIT);
     gl.uniform2f(at("u_size"), frame.width, frame.height);
     gl.uniform2f(at("u_target"), target[0], target[1]);

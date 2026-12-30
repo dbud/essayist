@@ -3,7 +3,7 @@ import { findShapes, type ShapeNode } from "./discover.ts";
 import { layoutFrame, type MeltFrame } from "./layout.ts";
 import { createFrameLoop } from "./loop.ts";
 import { measure, readShapeStyle, type ShapeStyle } from "./measure.ts";
-import { readMotion, shapesAndAncestors, watchMotion } from "./motion.ts";
+import { createMotionReader, shapesAndAncestors, watchMotion } from "./motion.ts";
 import { packFrame } from "./pack.ts";
 
 const LEFT_OUT = "data-melt-left-out";
@@ -48,10 +48,13 @@ export function attachMelt(
     });
   };
   // Styles are kept between the frames of a running animation. Anything that wakes the loop from
-  // outside, such as a mutation, a hover or a resize, may restyle any shape, so it clears them.
+  // outside, such as a mutation, a hover or a resize, may restyle any shape, so it clears them. It
+  // may also come with new animations.
   const styles = new Map<Element, ShapeStyle>();
+  const animations = createMotionReader(root);
   const restyle = () => {
     styles.clear();
+    animations.refresh();
     loop.wake();
   };
   const styleOf = (restyled: readonly Element[]) => (element: HTMLElement) => {
@@ -75,7 +78,7 @@ export function attachMelt(
         moving = false;
         return;
       }
-      const motionNow = readMotion(root, withShapes);
+      const motionNow = animations.read(withShapes);
       moving = motionNow.moving;
       const restyled = [...motionNow.restyled, ...restyledLastFrame];
       restyledLastFrame = motionNow.restyled;

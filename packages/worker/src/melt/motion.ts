@@ -29,25 +29,40 @@ function restyling(animation: Animation, effect: KeyframeEffect): boolean {
   });
 }
 
-// TODO -- stop polling getAnimations, which costs about 6 ms a frame on a phone with 32 running
-// animations: track CSS animations and transitions by their start and end events, and have
-// useSwap report the animations it starts with element.animate, which fire no events.
-/** Reads the running animations under the root once. withShapes holds the shapes and every
-    element between them and the root, so an animation moves a shape when its target is in it. */
-export function readMotion(root: HTMLElement, withShapes: ReadonlySet<Element>): Motion {
-  let moving = false;
-  const restyled: Element[] = [];
-  for (const animation of root.getAnimations({ subtree: true })) {
-    if (animation.playState !== "running") continue;
-    const effect = animation.effect;
-    if (!(effect instanceof KeyframeEffect) || effect.target === null) continue;
-    if (withShapes.has(effect.target)) moving = true;
-    if (restyling(animation, effect)) restyled.push(effect.target);
-  }
-  return { moving, restyled };
+export interface MotionReader {
+  /** Reads what the animations under the root do now. withShapes holds the shapes and every element
+      between them and the root, so an animation moves a shape when its target is in it. */
+  read(withShapes: ReadonlySet<Element>): Motion;
+  /** Looks for new animations on the next read. */
+  refresh(): void;
 }
 
-/** The shapes and every element between them and the root, for readMotion. */
+/** Keeps the animations under the root between reads, as getAnimations takes a few milliseconds on
+    a phone. */
+export function createMotionReader(root: HTMLElement): MotionReader {
+  let animations: readonly Animation[] | null = null;
+
+  return {
+    read(withShapes) {
+      animations ??= root.getAnimations({ subtree: true });
+      let moving = false;
+      const restyled: Element[] = [];
+      for (const animation of animations) {
+        if (animation.playState !== "running") continue;
+        const effect = animation.effect;
+        if (!(effect instanceof KeyframeEffect) || effect.target === null) continue;
+        if (withShapes.has(effect.target)) moving = true;
+        if (restyling(animation, effect)) restyled.push(effect.target);
+      }
+      return { moving, restyled };
+    },
+    refresh() {
+      animations = null;
+    },
+  };
+}
+
+/** The shapes and every element between them and the root, for MotionReader. */
 export function shapesAndAncestors(root: HTMLElement, shapes: readonly Element[]): Set<Element> {
   const found = new Set<Element>();
   for (const shape of shapes) {
