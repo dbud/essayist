@@ -123,7 +123,7 @@ export default function FileNavigation() {
   const listed = new Map(files?.files.value.map((entry) => [entry.file.id, entry]));
 
   const filesList = (
-    <ul class="file-nav-files" data-stagger="nested">
+    <ul class="file-nav-files" data-stagger-on-add>
       {fileEntries.map(({ path, fileId, parts, selected: fileSelected, name: fileName }) => {
         const entry = listed.get(fileId);
         return (
@@ -239,7 +239,7 @@ export default function FileNavigation() {
         </button>
       </li>,
       isCurrent && (
-        <li key="content" class="file-nav-content">
+        <li key="content" class="file-nav-content" data-fade-only>
           {fileEntries.length > 0 && filesList}
           {projectActions}
         </li>

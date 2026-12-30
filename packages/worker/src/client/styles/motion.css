@@ -12,7 +12,7 @@
   --smooth: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Staggered cascade for panel contents. */
+/* The children of data-stagger come in one by one when the panel around them opens. */
 [data-stagger] > * {
   opacity: 0;
   transform: translateY(1.1rem) scale(0.7);
@@ -25,10 +25,8 @@
   }
 }
 
-/* The items of a list with data-stagger="nested" come in when the panel around it opens. */
-[data-stagger].is-open > *,
 .is-open > .menu > [data-stagger] > *,
-.is-open > .menu > [data-stagger] [data-stagger="nested"] > * {
+[data-stagger-on-add] > * {
   opacity: 1;
   transform: none;
   transition:
@@ -42,14 +40,21 @@
   }
 }
 
-/* For items added while the panel is open. */
+/* For a large child, whose own spring would compete with that of the panel. */
+[data-stagger] > [data-fade-only] {
+  transform: none;
+}
+
+/* The children of data-stagger-on-add come in one by one only when they are added to an open panel.
+   When the panel opens, they are already in place. */
 @starting-style {
-  .is-open > .menu > [data-stagger] [data-stagger="nested"] > * {
+  .is-open > .menu [data-stagger-on-add] > * {
     opacity: 0;
     transform: translateY(1.1rem) scale(0.7);
   }
 }
 
-[data-stagger] > * {
+[data-stagger] > *,
+[data-stagger-on-add] > * {
   --stagger-index: calc(sibling-index() - 1);
 }
