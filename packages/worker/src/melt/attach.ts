@@ -4,6 +4,7 @@ import { layoutFrame, type MeltFrame } from "./layout.ts";
 import { createFrameLoop } from "./loop.ts";
 import { measure, readShapeStyle, type ShapeStyle } from "./measure.ts";
 import { createMotionReader, shapesAndAncestors, watchMotion } from "./motion.ts";
+import { createMotionScale, savesPixels } from "./motionScale.ts";
 import { packFrame } from "./pack.ts";
 
 const LEFT_OUT = "data-melt-left-out";
@@ -52,6 +53,7 @@ export function attachMelt(
   // may also come with new animations.
   const styles = new Map<Element, ShapeStyle>();
   const animations = createMotionReader(root);
+  const motionScale = createMotionScale();
   const restyle = () => {
     styles.clear();
     animations.refresh();
@@ -90,8 +92,9 @@ export function attachMelt(
         canvas.hidden = true;
         return;
       }
-      const packed = packFrame(frame, ratio, { debug });
-      placeCanvas(canvas, frame, packed, ratio);
+      const scale = savesPixels() ? motionScale(frame, ratio, moving, performance.now()) : 1;
+      const packed = packFrame(frame, ratio * scale, { debug });
+      placeCanvas(canvas, frame, packed, ratio * scale);
       drawn(context.render(packed, target));
     },
     () => moving,

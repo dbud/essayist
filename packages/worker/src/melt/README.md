@@ -120,6 +120,10 @@ Each root runs a small pipeline on every frame in which something moves:
    whole page shares (`#/gl/shared.ts`, joined in `context.ts`), and each root copies the result
    into its own 2D canvas.
 
+On phones and tablets, a large frame is drawn at half the resolution while it changes size, as when
+a menu opens, and at full resolution once it stops (`motionScale.ts`). The time a frame takes there
+goes with its number of pixels.
+
 `loop.ts` and `motion.ts` keep drawing while a transition or animation moves a shape, and stop once
 everything is still. `attach.ts` wires the pipeline to a root.
 
