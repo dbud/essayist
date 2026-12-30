@@ -1,4 +1,9 @@
-import { compilePrograms, createUniformLookup, type ProgramSource } from "#/gl/program.ts";
+import {
+  compileProgramSync,
+  compilePrograms,
+  createUniformLookup,
+  type ProgramSource,
+} from "#/gl/program.ts";
 import { type Target } from "#/gl/targets.ts";
 
 import COMMON from "./common.glsl?raw";
@@ -36,8 +41,8 @@ const PROGRAM_SOURCES = {
   fill: meltSource(SHAPE, FILL, { QUAD_REACH: 0 }),
   resolve: meltSource(RESOLVE_VERTEX, RESOLVE_FRAGMENT),
   lone: meltSource(SHAPE, LONE, { QUAD_REACH: 1 }),
-  outline: meltSource(SHAPE, OUTLINE, { QUAD_REACH: 0 }),
 };
+const OUTLINE_SOURCE = meltSource(SHAPE, OUTLINE, { QUAD_REACH: 0 });
 type Programs = Record<keyof typeof PROGRAM_SOURCES, WebGLProgram>;
 
 // The texels cleared round a group in the field targets, past what the resolve pass reads there.
@@ -75,6 +80,7 @@ function createRenderer(
   const vertexArray = gl.createVertexArray();
   const shapes = createShapeTexture(gl);
   const uniform = createUniformLookup(gl);
+  let outline: WebGLProgram | null = null;
 
   gl.useProgram(programs.resolve);
   RESOLVE_INPUTS.forEach((name, i) => {
@@ -224,7 +230,8 @@ function createRenderer(
   /** Outlines every shape of the frame, over the canvas. */
   function drawOutlines(frame: PackedFrame) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const at = useProgram(programs.outline, frame, [frame.width, frame.height]);
+    outline ??= compileProgramSync(gl, "outline", OUTLINE_SOURCE);
+    const at = useProgram(outline, frame, [frame.width, frame.height]);
     gl.uniform1i(at("u_start"), 0);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, frame.groupList.at(-1)?.end ?? 0);
   }
@@ -232,7 +239,7 @@ function createRenderer(
   function dispose() {
     shapes.dispose();
     gl.deleteVertexArray(vertexArray);
-    for (const program of Object.values(programs)) gl.deleteProgram(program);
+    for (const program of [...Object.values(programs), outline]) gl.deleteProgram(program);
   }
 
   return { draw, dispose };

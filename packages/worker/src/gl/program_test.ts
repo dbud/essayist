@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { compilePrograms } from "./program.ts";
+import { compileProgramSync, compilePrograms } from "./program.ts";
 
 const SOURCES = {
   first: { vertex: "#version 300 es\nvertex", fragment: "#version 300 es\nfragment" },
@@ -60,6 +60,21 @@ test("a failed program rejects with its log and leaves nothing behind", async ()
   status.linked = false;
   const compiling = compilePrograms(gl, SOURCES, new AbortController().signal);
   await expect(compiling).rejects.toThrow("The first program failed to compile.\nshader log");
+  expect(alive.size).toBe(0);
+});
+
+test("a program compiled at once is kept without its shaders", () => {
+  const { gl, alive } = fakeContext();
+  const program = compileProgramSync(gl, "first", SOURCES.first);
+  expect([...alive]).toEqual([program]);
+});
+
+test("a failed program compiled at once throws its log and leaves nothing behind", () => {
+  const { gl, status, alive } = fakeContext();
+  status.linked = false;
+  expect(() => compileProgramSync(gl, "first", SOURCES.first)).toThrow(
+    "The first program failed to compile.\nshader log",
+  );
   expect(alive.size).toBe(0);
 });
 

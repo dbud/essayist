@@ -164,7 +164,7 @@ it onto the canvas. A run of such shapes takes a single draw call and no change 
 slow on phones.
 
 Stroke, glow and shadow blend between shapes where they melt. While debugging, a last pass outlines
-the measured box of every shape (`outline.frag`).
+the measured box of every shape (`outline.frag`). Its program is compiled on first use.
 
 The field and edge targets are RGBA16F, which can be blended on every platform that renders to
 float, including iOS, where 32-bit float can't be blended; the fill target is RGBA8. They belong to

@@ -39,6 +39,25 @@ export async function compilePrograms<K extends string>(
   }
 }
 
+/** Compiles and links a program synchronously. Throws if it fails. */
+export function compileProgramSync(
+  gl: WebGL2RenderingContext,
+  name: string,
+  source: ProgramSource,
+): WebGLProgram {
+  const program = startCompiling(gl, source);
+  const shaders = gl.getAttachedShaders(program) ?? [];
+  try {
+    assertLinked(gl, name, program);
+    return program;
+  } catch (error) {
+    gl.deleteProgram(program);
+    throw error;
+  } finally {
+    for (const shader of shaders) gl.deleteShader(shader);
+  }
+}
+
 /** Finds the locations of uniforms by name and keeps them, as asking for one can block until the
     GPU process answers. */
 export function createUniformLookup(gl: WebGL2RenderingContext) {
