@@ -10,6 +10,7 @@ import { generateCookie, getCookie } from "hono/cookie";
 import { runEffect } from "#/runtime.ts";
 
 import { DEV_SESSION_ID, resolveDevUser } from "./devUser.ts";
+import { safeNext } from "./nextUrl.ts";
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -26,7 +27,7 @@ export function siteSessionCookieName(url: URL): string {
   return url.protocol === "https:" ? "__Host-site-session" : "site-session";
 }
 
-export function siteSessionCookie(
+function siteSessionCookie(
   url: URL,
   sessionId: string,
   maxAge: number = SESSION_TTL_SECONDS,
@@ -38,6 +39,19 @@ export function siteSessionCookie(
     sameSite: "Lax",
     maxAge: maxAge,
   });
+}
+
+/** Redirects to `next` with the cookie of a new session. `next` comes from a form or a cookie,
+/** so an
+ * unsafe one leads to the home page. */
+export function redirectSignedIn(
+  c: Context,
+  sessionId: string,
+  next: FormDataEntryValue | null | undefined,
+): Response {
+  const response = c.redirect(safeNext(typeof next === "string" ? next : null), 303);
+  response.headers.append("Set-Cookie", siteSessionCookie(new URL(c.req.url), sessionId));
+  return response;
 }
 
 // An empty cookie with a zero age, the standard way to clear one.

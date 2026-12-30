@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import GoogleSigninLink from "#/components/GoogleSigninLink.tsx";
 
+import DevSignInForm from "./DevSignInForm.tsx";
+
 /** The login page: the native "Sign in with Google" button plus the One
  * Tap prompt (FedCM) for eligible visitors. Both share one callback that posts the ID token
  * credential to /oauth/onetap, which sets the session cookie and redirects to `next`. If GIS fails
@@ -84,6 +86,7 @@ export default function Page({
             <input ref={credentialRef} type="hidden" name="credential" />
             <input type="hidden" name="next" value={next} />
           </form>
+          {import.meta.env.DEV && <DevSignInForm next={next} />}
         </div>
       </div>
     </main>

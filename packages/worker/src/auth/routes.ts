@@ -2,7 +2,7 @@
  * The Google OAuth routes: `/oauth/google` starts the sign-in and receives the callback (the
  * @hono/oauth-providers middleware redirects entry requests and handles the callback when `code`
  * is present), `/oauth/onetap` exchanges the GIS credential form post, and `/oauth/signout` deletes
- * the session.
+ * the session. The dev server adds `/oauth/dev`, which signs in without Google.
  */
 
 import { asMessage, AuthStore, randomId, type SessionTokens, signInUser } from "@essayist/core";
@@ -10,16 +10,18 @@ import { googleAuth } from "@hono/oauth-providers/google";
 import { Clock, Effect, Option, Result } from "effect";
 import { type Context, Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
+import { csrf } from "hono/csrf";
 
 import { env } from "#/env.ts";
 import { runEffect } from "#/runtime.ts";
 
+import { devSignIn } from "./devSignIn.ts";
 import { type GoogleIdTokenClaims, verifyGoogleIdToken } from "./googleIdToken.ts";
 import { safeNext } from "./nextUrl.ts";
 import {
   expiredCookie,
   readSiteSession,
-  siteSessionCookie,
+  redirectSignedIn,
   siteSessionCookieName,
 } from "./session.ts";
 import { refreshTokensForUser } from "./token.ts";
@@ -87,7 +89,6 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     // callback.
     const token = c.get("token");
     const googleUser = c.get("user-google");
-    const next = safeNext(getCookie(c, NEXT_COOKIE) ?? null);
 
     if (token === undefined || googleUser?.email === undefined) {
       return c.text("the Google sign-in callback is missing a token", 500);
@@ -117,8 +118,7 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     );
     if (Result.isFailure(signedIn)) return notInvited(c, signedIn.failure.email);
 
-    const response = c.redirect(next, 303);
-    response.headers.append("Set-Cookie", siteSessionCookie(new URL(c.req.url), signedIn.success));
+    const response = redirectSignedIn(c, signedIn.success, getCookie(c, NEXT_COOKIE));
     response.headers.append("Set-Cookie", expiredCookie(new URL(c.req.url), NEXT_COOKIE));
     return response;
   })
@@ -139,7 +139,6 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
 
     const form = await c.req.formData();
     const credential = form.get("credential");
-    const next = form.get("next");
     if (typeof credential !== "string" || credential === "") {
       return c.text("Missing credential", 400);
     }
@@ -172,8 +171,7 @@ export const oauthRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
     );
     if (Result.isFailure(signedIn)) return notInvited(c, signedIn.failure.email);
 
-    const response = c.redirect(safeNext(typeof next === "string" ? next : null), 303);
-    const url = new URL(c.req.url);
-    response.headers.append("Set-Cookie", siteSessionCookie(url, signedIn.success));
-    return response;
+    return redirectSignedIn(c, signedIn.success, form.get("next"));
   });
+
+if (import.meta.env.DEV) oauthRoutes.post("/dev", csrf(), devSignIn);
