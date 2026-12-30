@@ -41,8 +41,10 @@ export default function WaveBars({
     };
   });
 
-  // The group scales the whole wave by amplitude. A one-shot keyframe (wave-amp-in) grows it from 0
-  // on mount; the transition handles later amplitude prop changes.
+  // The group scales the whole wave by amplitude. The wave-amp-in keyframes grow it from 0 when
+  // it appears; the transition handles later amplitude changes. At amplitude 0 the svg is hidden
+  // once the wave has shrunk, which stops the bars. Hiding the group instead would not stop them
+  // in Chrome.
   const svg = (
     <svg
       aria-hidden="true"
@@ -51,6 +53,10 @@ export default function WaveBars({
       height={DEFAULT_HEIGHT}
       viewBox={`0 0 ${viewBoxW} 1`}
       preserveAspectRatio="none"
+      style={{
+        display: amplitude === 0 ? "none" : undefined,
+        transition: `display ${AMP_TRANSITION} allow-discrete`,
+      }}
     >
       <g
         style={{
