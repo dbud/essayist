@@ -17,6 +17,17 @@
   }
 }
 
+/* The editor: an essay with its sidenotes, centred as a block. At full width, a line fits about 78
+   characters of the essay or 57 of a sidenote. The column for sidenotes is there even without any,
+   so the text stays in place when they arrive. */
+@utility essay-layout {
+  @apply grid w-full mx-auto grid-cols-1 max-w-[38rem];
+
+  [data-sidenote-layout="aside"] & {
+    @apply grid-cols-[minmax(0,1fr)_38%] max-w-[66rem];
+  }
+}
+
 @utility content-main {
   @apply px-5;
 

@@ -44,7 +44,10 @@ export default function FileEditor({ trailing }: FileEditorProps) {
       : null;
 
   return (
-    <div class="relative isolate flex-1 min-h-0 flex flex-col @container [timeline-scope:--vellum-scroll]">
+    <div
+      class="relative isolate flex-1 min-h-0 flex flex-col @container [timeline-scope:--vellum-scroll]"
+      data-sidenote-layout={sidenotes.layoutMode.value}
+    >
       <div
         class="relative flex-1 min-h-0 overflow-y-auto bg-paper [scroll-timeline:--vellum-scroll_y]"
         ref={scrollRef}
@@ -59,7 +62,7 @@ export default function FileEditor({ trailing }: FileEditorProps) {
       </div>
       <Overlay when={file !== null && file.state.value === null} local capture />
       <div
-        class="content-layout z-toolbar absolute inset-x-0 bottom-0 pointer-events-none"
+        class="essay-layout z-toolbar absolute inset-x-0 bottom-0 pointer-events-none"
         data-scroll-gap="bottom"
       >
         <div class="content-main flex justify-end pb-4">
@@ -69,7 +72,7 @@ export default function FileEditor({ trailing }: FileEditorProps) {
         </div>
       </div>
       <div class="absolute inset-x-0 top-0 pointer-events-none" data-scroll-gap="top">
-        <div class="content-layout relative">
+        <div class="essay-layout relative">
           <div class="content-main col-span-full @container/toolbar flex items-start gap-4 py-3 tight:gap-2">
             <ErrorBoundary>
               <div class="relative flex min-w-0 items-start gap-4 tight:gap-2 *:pointer-events-auto vellum-patch">
@@ -87,7 +90,7 @@ export default function FileEditor({ trailing }: FileEditorProps) {
           </div>
         </div>
         {selection !== null && file !== null && (
-          <div class="content-layout z-toolbar">
+          <div class="essay-layout z-toolbar">
             <div class="content-main" />
             <div class="content-side flex items-start">
               <SidenoteControls />
@@ -128,16 +131,10 @@ function FileSurface({
     );
   }
 
-  const withSidePane = marks.all.value.length > 0;
   const layoutMode = sidenotes.layoutMode.value;
 
   return (
-    <div
-      class={`isolate file-surface content-layout relative bg-paper min-h-full${
-        withSidePane && layoutMode === "aside" ? " content-layout--side" : ""
-      }`}
-      data-sidenote-layout={layoutMode}
-    >
+    <div class="isolate file-surface essay-layout relative bg-paper min-h-full">
       <div class="relative min-w-0 isolate col-start-1 row-start-1">
         {/* isolate: stacking context for MarkHighlights z-index; the
         overlay divs come after the editor so wavy strokes and badges
