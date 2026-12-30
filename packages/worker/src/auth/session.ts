@@ -41,9 +41,8 @@ function siteSessionCookie(
   });
 }
 
-/** Redirects to `next` with the cookie of a new session. `next` comes from a form or a cookie,
-/** so an
- * unsafe one leads to the home page. */
+/** Redirects to `next` with the cookie of a new session. `next` comes from a form or a cookie, so
+ * an unsafe one leads to the home page. */
 export function redirectSignedIn(
   c: Context,
   sessionId: string,
