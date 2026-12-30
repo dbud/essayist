@@ -6,12 +6,22 @@
   --panel-hidden-scale: 0.16;
 }
 
+/* The scale of a panel is transitioned as a number, which browsers do on the main thread, in the
+   same frame as the melt canvas behind the panel. They run a transition of the transform itself
+   apart from the canvas, so the content would slide over its background. */
+@property --panel-scale {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 @utility panel {
   @apply absolute -z-1 flex flex-col opacity-0 invisible pointer-events-none;
   transform-origin: var(--panel-origin-x, 50%) top;
-  transform: scale(var(--panel-hidden-scale));
+  --panel-scale: var(--panel-hidden-scale);
+  transform: scale(var(--panel-scale));
   transition:
-    transform var(--close-tf) var(--spring),
+    --panel-scale var(--close-tf) var(--spring),
     opacity var(--close-op) ease-in,
     visibility 0s linear var(--close-tf);
 
@@ -22,9 +32,9 @@
 
 @utility panel--open {
   @apply opacity-100 visible pointer-events-auto;
-  transform: scale(1);
+  --panel-scale: 1;
   transition:
-    transform var(--open-tf) var(--spring),
+    --panel-scale var(--open-tf) var(--spring),
     opacity var(--open-op) ease-out,
     visibility 0s;
 
@@ -49,7 +59,7 @@
   @starting-style {
     &.is-open {
       opacity: 0;
-      transform: scale(var(--panel-hidden-scale));
+      --panel-scale: var(--panel-hidden-scale);
     }
   }
 

@@ -8,8 +8,8 @@ export interface Motion {
 }
 
 // The measurement reads opacity and the transformed rects on every frame, so animating these leaves
-// the style of a shape as it was.
-const GEOMETRY = new Set(["opacity", "transform", "translate", "scale", "rotate"]);
+// the style of a shape as it was. dropdown.css makes a transform from --panel-scale.
+const GEOMETRY = new Set(["opacity", "transform", "translate", "scale", "rotate", "--panel-scale"]);
 const KEYFRAME_FIELDS = new Set(["offset", "computedOffset", "easing", "composite"]);
 
 // Whether an animation restyles doesn't change while it runs, and reading keyframes allocates, so
