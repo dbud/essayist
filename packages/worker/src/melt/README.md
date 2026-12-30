@@ -157,9 +157,9 @@ Stroke, glow and shadow blend between shapes where they melt. While debugging, a
 the measured box of every shape (`outline.frag`).
 
 The field and edge targets are RGBA16F, which can be blended on every platform that renders to
-float, including iOS, where 32-bit float can't be blended; the fill target is RGBA8. They belong
-to the single WebGL context and only grow, like its canvas, so roots of different sizes don't
-reallocate them.
+float, including iOS, where 32-bit float can't be blended; the fill target is RGBA8. They belong to
+the single WebGL context. Like its canvas, they start large enough for a menu that moves on a phone
+and only grow, in large steps (`#/gl/surface.ts`), as reallocating them stalls an animation.
 
 ## Limits
 

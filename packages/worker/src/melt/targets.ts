@@ -1,3 +1,4 @@
+import { grownSide, START_SIZE } from "#/gl/surface.ts";
 import { createTarget, deleteTarget, type Format, type Target } from "#/gl/targets.ts";
 
 /** The lowest fraction of the canvas resolution for the field and edge passes. The field is a blur,
@@ -38,9 +39,11 @@ export function createMeltTargets(gl: WebGL2RenderingContext): MeltTargets {
   const float: Format = { internal: gl.RGBA16F, type: gl.HALF_FLOAT, filter: gl.LINEAR };
   const colour: Format = { internal: gl.RGBA8, type: gl.UNSIGNED_BYTE, filter: gl.NEAREST };
 
-  let field = createTarget(gl, FIELD_TARGETS, float, 1, 1);
-  let edge = createTarget(gl, EDGE_TARGETS, float, 1, 1);
-  let fill = createTarget(gl, 1, colour, 1, 1);
+  const { width: startWidth, height: startHeight } = START_SIZE;
+  const fieldStart = fieldSize(startWidth, startHeight, FIELD_SCALE);
+  let field = createTarget(gl, FIELD_TARGETS, float, ...fieldStart);
+  let edge = createTarget(gl, EDGE_TARGETS, float, ...fieldStart);
+  let fill = createTarget(gl, 1, colour, startWidth, startHeight);
 
   return {
     get field() {
@@ -54,9 +57,12 @@ export function createMeltTargets(gl: WebGL2RenderingContext): MeltTargets {
     },
     ensure(width, height, scale, withEdge) {
       const [fieldWidth, fieldHeight] = fieldSize(width, height, scale);
-      field = grown(gl, field, FIELD_TARGETS, float, fieldWidth, fieldHeight);
+      field = grown(gl, field, FIELD_TARGETS, float, fieldWidth, fieldHeight, FIELD_SCALE);
       // The resolve pass reads both at the same coordinates, so they have to be the same size.
-      if (withEdge) edge = grown(gl, edge, EDGE_TARGETS, float, field.width, field.height);
+      if (withEdge && (edge.width !== field.width || edge.height !== field.height)) {
+        deleteTarget(gl, edge);
+        edge = createTarget(gl, EDGE_TARGETS, float, field.width, field.height);
+      }
       fill = grown(gl, fill, 1, colour, width, height);
     },
     dispose() {
@@ -72,6 +78,7 @@ function grown(
   format: Format,
   width: number,
   height: number,
+  scale = 1,
 ): Target {
   if (target.width >= width && target.height >= height) return target;
   deleteTarget(gl, target);
@@ -79,7 +86,7 @@ function grown(
     gl,
     count,
     format,
-    Math.max(target.width, width),
-    Math.max(target.height, height),
+    grownSide(target.width, width, scale),
+    grownSide(target.height, height, scale),
   );
 }

@@ -15,6 +15,8 @@ import {
   type ResourceState,
 } from "#/signals/resource.ts";
 
+import { grownSide, START_SIZE } from "./surface.ts";
+
 export interface Handle<P> {
   /**
    * Runs `draw` with the context and pipeline on a canvas of at least `width` by `height`, then
@@ -59,6 +61,7 @@ let unsupported = false;
 
 function createSharedContext(): SharedContext | null {
   const canvas = document.createElement("canvas");
+  Object.assign(canvas, START_SIZE);
   const context = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: false });
   if (context === null) return null;
   // Assigning to a const keeps the narrowed type inside the handlers below.
@@ -146,9 +149,9 @@ export function sharedPipeline<P>(
         run,
         render: (width, height, draw, target) =>
           run((_, pipeline) => {
-            // The canvas only grows, so users of different sizes don't reallocate it every frame.
-            if (canvas.width < width) canvas.width = width;
-            if (canvas.height < height) canvas.height = height;
+            // Setting a side reallocates the canvas, even to the same value.
+            if (canvas.width < width) canvas.width = grownSide(canvas.width, width);
+            if (canvas.height < height) canvas.height = grownSide(canvas.height, height);
             draw(gl, pipeline);
             // The frame is in the bottom-left corner, but drawImage measures y from the top.
             const top = canvas.height - height;
