@@ -66,7 +66,11 @@ export default defineConfig({
       "#/editor/withDOM.ts": "./src/editor/withDOM.client.ts",
     }),
     clientAllowlist(pkg.client ?? {}),
-    clientEntries({ ...pageScripts, styles: "src/client/styles/styles.css" }),
+    clientEntries({
+      ...pageScripts,
+      melt: "src/client/melt.ts",
+      styles: "src/client/styles/styles.css",
+    }),
     process.env.ANALYZE_BUNDLE !== undefined && bundleAnalyzerPlugin({ format: "md" }),
     tailwindcss(),
     devModel("/__dev/model"),

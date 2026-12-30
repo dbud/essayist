@@ -62,7 +62,7 @@ export default new Hono<{ Bindings: Cloudflare.Env }>().get("/*", async (c) => {
     </EditorModelsProvider>,
     {
       title: "editor",
-      scripts: ["editor"],
+      scripts: ["melt", "editor"],
       data,
     },
   );
