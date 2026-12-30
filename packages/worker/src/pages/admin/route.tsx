@@ -23,7 +23,7 @@ export default new Hono<{ Bindings: Cloudflare.Env }>().get("/", async (c) => {
     </AdminModelsProvider>,
     {
       title: "control panel",
-      client: "admin",
+      scripts: ["admin"],
       data,
     },
   );

@@ -11,7 +11,7 @@ export default new Hono<{ Bindings: Cloudflare.Env }>().get("/", (c) => {
   const { googleClientId } = env(c.env);
   return c.render(<Page googleClientId={googleClientId} next={next} uninvited={uninvited} />, {
     title: "Sign in",
-    client: "login",
+    scripts: ["login"],
     data: { googleClientId, next, uninvited },
   });
 });

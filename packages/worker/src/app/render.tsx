@@ -12,11 +12,14 @@ import { AppProviders } from "./providers.tsx";
 import { AppStateScript, PageDataScript } from "./seeds.tsx";
 import { type AppState } from "./state.ts";
 
-export interface DocumentProps {
+export interface PageProps {
   readonly title: string;
-  /** The name of a script in `src/client/pages`. */
-  readonly client?: string;
+  /** Names of client entries, in execution order. */
+  readonly scripts?: readonly string[];
   readonly data?: unknown;
+}
+
+export interface DocumentProps extends PageProps {
   readonly sentry: {
     readonly dsn: string;
     readonly environment?: string;
@@ -33,9 +36,8 @@ function clientEntry(name: string): ClientEntry {
   return entry;
 }
 
-/** Loads the script of a page and preloads its imports. */
-function PageScript({ page }: { readonly page: string }) {
-  const { url, imports } = clientEntry(page);
+function EntryScript({ name }: { readonly name: string }) {
+  const { url, imports } = clientEntry(name);
   return (
     <>
       {imports.map((imported) => (
@@ -48,7 +50,7 @@ function PageScript({ page }: { readonly page: string }) {
 
 export function Document({
   title,
-  client,
+  scripts = [],
   data,
   sentry,
   state,
@@ -78,7 +80,9 @@ export function Document({
         />
         <link rel="stylesheet" href={clientEntry("styles").url} />
         {import.meta.env.DEV && <script type="module" src="/@vite/client" />}
-        {client !== undefined && <PageScript page={client} />}
+        {scripts.map((name) => (
+          <EntryScript key={name} name={name} />
+        ))}
         {data !== undefined && <PageDataScript data={data} />}
         <AppStateScript state={state} />
       </head>

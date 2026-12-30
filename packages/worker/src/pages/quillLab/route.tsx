@@ -5,7 +5,7 @@ import Page from "./page.tsx";
 export default new Hono<{ Bindings: Cloudflare.Env }>().get("/", (c) =>
   c.render(<Page />, {
     title: "quill lab",
-    client: "quillLab",
+    scripts: ["quillLab"],
     data: {},
   }),
 );

@@ -8,13 +8,14 @@ import { Document } from "./render.tsx";
 vi.mock("virtual:client-entries", () => ({
   default: {
     editor: { url: "/editor.js", imports: ["/boot.js", "/icons.js"] },
+    melt: { url: "/melt.js", imports: ["/gl.js"] },
     styles: { url: "/styles.css", imports: [] },
   },
 }));
 
 const url = new URL("http://localhost:5173/");
 
-function renderDocument(values: unknown, client?: string): string {
+function renderDocument(values: unknown, scripts?: string[]): string {
   const preferences = preferencesFromCookie(
     `prefs=${encodeURIComponent(JSON.stringify(values))}`,
     url,
@@ -22,7 +23,7 @@ function renderDocument(values: unknown, client?: string): string {
   return render(
     <Document
       title="test"
-      client={client}
+      scripts={scripts}
       data={{ essay: "text" }}
       sentry={{ dsn: "https://dsn.invalid/1" }}
       state={{ timeZone: "UTC" }}
@@ -49,10 +50,12 @@ test("omits the theme attribute without an override", () => {
   expect(html).not.toContain("data-theme");
 });
 
-test("lists the scripts of the page before its data", () => {
-  const html = renderDocument({}, "editor");
+test("lists the scripts of the page in order, before its data", () => {
+  const html = renderDocument({}, ["melt", "editor"]);
   const tags = [
     '<link rel="stylesheet" href="/styles.css"/>',
+    '<link rel="modulepreload" href="/gl.js"/>',
+    '<script type="module" src="/melt.js"></script>',
     '<link rel="modulepreload" href="/boot.js"/>',
     '<link rel="modulepreload" href="/icons.js"/>',
     '<script type="module" src="/editor.js"></script>',
@@ -63,6 +66,6 @@ test("lists the scripts of the page before its data", () => {
   expect(places).toEqual(places.toSorted((a, b) => a - b));
 });
 
-test("fails for a page without a client entry", () => {
-  expect(() => renderDocument({}, "missing")).toThrow("The client has no entry named missing");
+test("fails for a script without a client entry", () => {
+  expect(() => renderDocument({}, ["missing"])).toThrow("The client has no entry named missing");
 });

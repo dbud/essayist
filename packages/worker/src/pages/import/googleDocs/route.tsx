@@ -22,7 +22,7 @@ export default new Hono<{ Bindings: Cloudflare.Env }>().get("/", async (c) => {
   );
   return c.render(<ImportGoogleDocsPage data={data} />, {
     title: "import google docs",
-    client: "importGoogleDocs",
+    scripts: ["importGoogleDocs"],
     data,
   });
 });

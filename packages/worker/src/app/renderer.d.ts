@@ -2,14 +2,9 @@
 // injected by the renderer middleware, so callers never pass it.
 import type { ComponentChild } from "preact";
 
-type PageRenderer = (
-  content: ComponentChild,
-  props: {
-    readonly title: string;
-    readonly client?: string;
-    readonly data?: unknown;
-  },
-) => Response | Promise<Response>;
+import type { PageProps } from "./render.tsx";
+
+type PageRenderer = (content: ComponentChild, props: PageProps) => Response | Promise<Response>;
 
 declare module "hono" {
   interface ContextRenderer extends PageRenderer {}
