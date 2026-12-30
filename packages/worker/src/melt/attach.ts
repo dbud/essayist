@@ -5,7 +5,7 @@ import { createFrameLoop } from "./loop.ts";
 import { measure, readShapeStyle, type ShapeStyle } from "./measure.ts";
 import { createMotionReader, shapesAndAncestors, watchMotion } from "./motion.ts";
 import { packFrame } from "./pack.ts";
-import { createMotionScale, savesPixels } from "./resolutionScale.ts";
+import { createResolutionScale, isHighDpiTouchDevice } from "./resolutionScale.ts";
 
 const LEFT_OUT = "data-melt-left-out";
 // The step in device pixels that the edges of the frame snap to. While a shadow grows, the canvas
@@ -53,7 +53,7 @@ export function attachMelt(
   // may also come with new animations.
   const styles = new Map<Element, ShapeStyle>();
   const animations = createMotionReader(root);
-  const motionScale = createMotionScale();
+  const resolutionScale = createResolutionScale();
   const restyle = () => {
     styles.clear();
     animations.refresh();
@@ -80,10 +80,10 @@ export function attachMelt(
         moving = false;
         return;
       }
-      const motionNow = animations.read(withShapes);
-      moving = motionNow.moving;
-      const restyled = [...motionNow.restyled, ...restyledLastFrame];
-      restyledLastFrame = motionNow.restyled;
+      const frameMotion = animations.read(withShapes);
+      moving = frameMotion.moving;
+      const restyled = [...frameMotion.restyled, ...restyledLastFrame];
+      restyledLastFrame = frameMotion.restyled;
       const measurement = measure(root, nodes, styleOf(restyled));
       const ratio = devicePixelRatio;
       const frame = layoutFrame(measurement, FRAME_GRID / ratio);
@@ -92,7 +92,9 @@ export function attachMelt(
         canvas.hidden = true;
         return;
       }
-      const scale = savesPixels() ? motionScale(frame, ratio, moving, performance.now()) : 1;
+      const scale = isHighDpiTouchDevice()
+        ? resolutionScale(frame, ratio, moving, performance.now())
+        : 1;
       const packed = packFrame(frame, ratio * scale, { debug });
       placeCanvas(canvas, frame, packed, ratio * scale);
       drawn(context.render(packed, target));

@@ -22,14 +22,13 @@ void main() {
   vec4 stroke = shapeValue(v_shape, ROW_STROKE);
   float steepness = fill.a * PEAK_SLOPE / sigma;
 
-  // Most pixels are clearly outside or inside, which bounds of the field tell without its integral.
-  // Outside the box it is at most that of a straight edge, and inside at least that of the circle
-  // around the pixel that fits in the box.
+  // Limits of the field settle most pixels without its integral. Outside the box, the maximum is the
+  // field of a straight edge. Inside, the minimum is the field of the largest circle around the pixel.
   float toEdge = roundBox(local, box.zw, radius) / sigma;
-  float most = fill.a * 0.5 * (1.0 - erf(toEdge * INV_SQRT2));
-  if (glowStrength <= 0.0 && toEdge > 0.0 && most < EDGE_FIELD - steepness) discard;
-  float least = fill.a * (1.0 - exp(-0.5 * toEdge * toEdge));
-  if (stroke.a <= 0.0 && toEdge < 0.0 && least > EDGE_FIELD + steepness) {
+  float maxField = fill.a * 0.5 * (1.0 - erf(toEdge * INV_SQRT2));
+  if (glowStrength <= 0.0 && toEdge > 0.0 && maxField < EDGE_FIELD - steepness) discard;
+  float minField = fill.a * (1.0 - exp(-0.5 * toEdge * toEdge));
+  if (stroke.a <= 0.0 && toEdge < 0.0 && minField > EDGE_FIELD + steepness) {
     outColor = vec4(fill.rgb, 1.0);
     return;
   }
