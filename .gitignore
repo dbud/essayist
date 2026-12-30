@@ -21,4 +21,5 @@ coverage/
 TODO*
 .DS_Store
 .dev.vars
+.claude/settings.local.json
 tmp/
