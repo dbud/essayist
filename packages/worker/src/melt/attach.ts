@@ -4,8 +4,8 @@ import { layoutFrame, type MeltFrame } from "./layout.ts";
 import { createFrameLoop } from "./loop.ts";
 import { measure, readShapeStyle, type ShapeStyle } from "./measure.ts";
 import { createMotionReader, shapesAndAncestors, watchMotion } from "./motion.ts";
-import { createMotionScale, savesPixels } from "./motionScale.ts";
 import { packFrame } from "./pack.ts";
+import { createMotionScale, savesPixels } from "./resolutionScale.ts";
 
 const LEFT_OUT = "data-melt-left-out";
 // The step in device pixels that the edges of the frame snap to. While a shadow grows, the canvas

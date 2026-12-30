@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { createMotionScale, MOTION_SCALE } from "./motionScale.ts";
+import { createMotionScale, MOTION_SCALE } from "./resolutionScale.ts";
 
 const button = { width: 100, height: 50 };
 const menu = { width: 600, height: 900 };
