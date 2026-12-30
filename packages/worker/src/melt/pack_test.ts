@@ -42,7 +42,7 @@ test("lengths are scaled to device pixels, and the size is rounded", () => {
   expect(texel(packed, ROW.SHADOW, 0)).toEqual([0, 0, 0, 0.2].map(Math.fround));
   // The offsets, penumbra and reach of the shadows are lengths; how dark each is is not.
   expect(texel(packed, ROW.SHADOW_SHAPE, 0)).toEqual([2, 16, 12, 0.4].map(Math.fround));
-  expect(texel(packed, ROW.SHADOW_AMBIENT, 0)).toEqual([2, 0.5, 0, 0]);
+  expect(texel(packed, ROW.SHADOW_AMBIENT, 0)).toEqual([2, 0.5, 12, 0]);
   // The radius and the stroke width are lengths; the glow is not.
   expect(texel(packed, ROW.SHAPE, 0).slice(0, 3)).toEqual([4, 2, 0.2].map(Math.fround));
 });
@@ -141,4 +141,19 @@ test("the field of a group is finer the smaller its sigma", () => {
     2,
   );
   expect(packed.groupList.map(({ fieldScale }) => fieldScale)).toEqual([0.25, 0.375, 1]);
+});
+
+test("shapes that are alone in their groups and cast no shadow form a run", () => {
+  const plain = (group: number): MeltShape => ({
+    ...shape(group),
+    effects: { ...shape(group).effects, shadow: [0, 0, 0, 0] },
+  });
+  const shapes = [plain(0), plain(1), shape(2), plain(3), plain(4), plain(4)];
+  const packed = packFrame(frame(shapes), 1);
+  expect(packed.groupList.map(({ start, end, lone }) => [start, end, lone])).toEqual([
+    [0, 2, true],
+    [2, 3, false],
+    [3, 4, true],
+    [4, 6, false],
+  ]);
 });

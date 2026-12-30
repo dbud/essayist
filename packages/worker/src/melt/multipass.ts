@@ -7,6 +7,7 @@ import FIELD from "./field.frag?raw";
 import FILL from "./fill.frag?raw";
 import FRAGMENT from "./fragment.glsl?raw";
 import { FIELD_REACH } from "./layout.ts";
+import LONE from "./lone.frag?raw";
 import OUTLINE from "./outline.frag?raw";
 import { type PackedFrame, type PackedGroup, ROW } from "./pack.ts";
 import type { MeltRenderer } from "./renderer.ts";
@@ -34,6 +35,7 @@ const PROGRAM_SOURCES = {
   edge: meltSource(SHAPE, EDGE, { QUAD_REACH: 1 }),
   fill: meltSource(SHAPE, FILL, { QUAD_REACH: 0 }),
   resolve: meltSource(RESOLVE_VERTEX, RESOLVE_FRAGMENT),
+  lone: meltSource(SHAPE, LONE, { QUAD_REACH: 1 }),
   outline: meltSource(SHAPE, OUTLINE, { QUAD_REACH: 0 }),
 };
 type Programs = Record<keyof typeof PROGRAM_SOURCES, WebGLProgram>;
@@ -129,8 +131,9 @@ function createRenderer(
   }
 
   function draw(frame: PackedFrame) {
-    const scales = frame.groupList.map(({ fieldScale }) => fieldScale);
-    const withEdge = frame.groupList.some(({ hasEdge }) => hasEdge);
+    const melted = frame.groupList.filter(({ lone }) => !lone);
+    const scales = melted.map(({ fieldScale }) => fieldScale);
+    const withEdge = melted.some(({ hasEdge }) => hasEdge);
     targets.ensure(frame.width, frame.height, Math.max(FIELD_SCALE, ...scales), withEdge);
     const full = [frame.width, frame.height] as const;
 
@@ -146,6 +149,10 @@ function createRenderer(
     gl.blendEquation(gl.FUNC_ADD);
 
     for (const group of frame.groupList) {
+      if (group.lone) {
+        drawLone(frame, group);
+        continue;
+      }
       const count = group.end - group.start;
       if (group.right <= group.left || group.bottom <= group.top) continue;
       const size = fieldSize(frame.width, frame.height, group.fieldScale);
@@ -203,6 +210,15 @@ function createRenderer(
     gl.disable(gl.SCISSOR_TEST);
     if (frame.debug) drawOutlines(frame);
     gl.disable(gl.BLEND);
+  }
+
+  /** Draws a run of lone shapes onto the canvas. */
+  function drawLone(frame: PackedFrame, { start, end }: PackedGroup) {
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.scissor(0, 0, frame.width, frame.height);
+    const at = useProgram(programs.lone, frame, [frame.width, frame.height]);
+    gl.uniform1i(at("u_start"), start);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - start);
   }
 
   /** Outlines every shape of the frame, over the canvas. */

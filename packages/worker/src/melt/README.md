@@ -154,6 +154,11 @@ reach, scissored):
    either side. It draws the group over the groups before it. Pixels inside an opaque shape of a
    group without edges, or with nothing on them, skip all of that.
 
+A single shape in a group of its own without a shadow, such as a row of a menu, skips the passes:
+nothing melts into it, so `lone.frag` works out its field, stroke and glow at each pixel and draws
+it onto the canvas. A run of such shapes takes a single draw call and no change of target, which is
+slow on phones.
+
 Stroke, glow and shadow blend between shapes where they melt. While debugging, a last pass outlines
 the measured box of every shape (`outline.frag`).
 

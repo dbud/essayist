@@ -17,7 +17,7 @@ export const ROW = {
   SHADOW_SHAPE: 4,
   /** The corner radius, stroke width, glow, and reach, as reachOf. */
   SHAPE: 5,
-  /** The reach of the ambient shadow and how dark it is, with the last two unused. */
+  /** The reach of the ambient shadow, how dark it is and the sigma, with the last one unused. */
   SHADOW_AMBIENT: 6,
 } as const;
 
@@ -37,8 +37,8 @@ export interface PackedFrame {
   readonly debug: boolean;
 }
 
-/** A group of a packed frame: its shapes, from start up to end, and the area they reach, in whole
-    device pixels from the top left of the frame and within it. */
+/** A group of a packed frame, or a run of lone shapes: its shapes, from start up to end, and the
+    area they reach, in whole device pixels from the top left of the frame and within it. */
 export interface PackedGroup {
   readonly start: number;
   readonly end: number;
@@ -48,6 +48,9 @@ export interface PackedGroup {
   readonly fieldScale: number;
   /** Whether any of its shapes has a stroke or a glow. */
   readonly hasEdge: boolean;
+  /** Whether it is a run of lone shapes: each the only one of its group and without a shadow, so it
+      needs no field. Each has its own sigma, in the shape texture. */
+  readonly lone: boolean;
   readonly left: number;
   readonly top: number;
   readonly right: number;
@@ -105,10 +108,12 @@ export function packFrame(
       bottom: Math.min(height, Math.ceil((shape.y + shape.halfHeight) * pixelRatio + reach)),
     };
     const hasEdge = (effects.stroke[3] > 0 && effects.strokeWidth > 0) || effects.glow > 0;
+    const ends = drawn[i + 1]?.group !== shape.group;
+    const lone = starts && ends && effects.shadow[3] <= 0;
     const last = groupList.at(-1);
-    if (last === undefined || starts) {
+    if (last === undefined || (starts && !(lone && last.lone))) {
       const fieldScale = fieldScaleOf(sigma);
-      groupList.push({ start: i, end: i + 1, sigma, fieldScale, hasEdge, ...bounds });
+      groupList.push({ start: i, end: i + 1, sigma, fieldScale, hasEdge, lone, ...bounds });
     } else {
       groupList[groupList.length - 1] = {
         ...last,
@@ -126,7 +131,7 @@ export function packFrame(
     put(ROW.SHADOW, i, effects.shadow);
     const { cast } = shape;
     put(ROW.SHADOW_SHAPE, i, [...lengths([cast.x, cast.y, cast.blur]), cast.key]);
-    put(ROW.SHADOW_AMBIENT, i, [cast.ambientBlur * pixelRatio, cast.ambient, 0, 0]);
+    put(ROW.SHADOW_AMBIENT, i, [cast.ambientBlur * pixelRatio, cast.ambient, sigma, 0]);
     put(ROW.SHAPE, i, [
       shape.radius * pixelRatio,
       effects.strokeWidth * pixelRatio,
