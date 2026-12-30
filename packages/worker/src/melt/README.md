@@ -96,10 +96,10 @@ and a border radius from `--melt-sigma`, `--melt-growth-per-sigma` and `--melt-r
 `--melt-css-growth` and `--melt-css-radius` replace the results for a shape.
 
 The growth and the rounding are fitted to the shader, so refit them when `GAIN` or `BIAS` in
-`resolve.frag` changes. The melted outline of a shape is where `boxField` in `common.glsl` equals
-`EDGE_FIELD`. Trace it around a corner of a typical button, menu row and panel, find the rounded
-box closest to each, and divide its growth, and its radius before the growth, by sigma. The current
-values suit all three to within half a pixel; small buttons are about two pixels off.
+`common.glsl` changes. The melted outline of a shape is where `boxField` equals `EDGE_FIELD` there.
+Trace it around a corner of a typical button, menu row and panel, find the rounded box closest to
+each, and divide its growth, and its radius before the growth, by sigma. The current values suit all
+three to within half a pixel; small buttons are about two pixels off.
 
 ## How it works
 
@@ -151,7 +151,8 @@ reach, scissored):
 4. Resolve pass, at full resolution (`resolve.frag`): a quad over the group reads the float targets,
    filtered so they scale up smoothly, and the fills. It cuts the outline, colours the space between
    shapes, and draws the stroke, glow and shadow, with the slope of the field taken a pixel to
-   either side. It draws the group over the groups before it.
+   either side. It draws the group over the groups before it. Pixels inside an opaque shape of a
+   group without edges, or with nothing on them, skip all of that.
 
 Stroke, glow and shadow blend between shapes where they melt. While debugging, a last pass outlines
 the measured box of every shape (`outline.frag`).

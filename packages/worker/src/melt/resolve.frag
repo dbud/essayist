@@ -21,11 +21,8 @@ uniform vec2 u_fieldScale;
 // How strong the grain in the shadows is, as a share of how dark they are.
 uniform float u_grain;
 
-// At the outline, the field times the gain plus the bias is a half. A lower field at the outline
-// makes the shapes grow and merge from further apart.
-const float GAIN = 18.0;
-const float BIAS = -6.0;
-const float EDGE_FIELD = (0.5 - BIAS) / GAIN;
+// The field on a straight edge of a shape, which is well inside the outline.
+const float INNER_FIELD = 0.5;
 const float PI = 3.14159265;
 const float SQRT2 = 1.41421356;
 // The constant of Winitzki's approximation of the inverse error function.
@@ -48,17 +45,6 @@ float srgb(float light) {
   return light <= 0.0031308 ? 12.92 * light : 1.055 * pow(light, 1.0 / 2.4) - 0.055;
 }
 
-// A number from 0 to 1 that looks random, the same for a pixel and a seed on every frame and GPU.
-float random(uvec2 pixel, uint seed) {
-  uint h = pixel.x * 1664525u + pixel.y * 1013904223u + seed * 2654435769u;
-  h ^= h >> 16;
-  h *= 2246822519u;
-  h ^= h >> 13;
-  h *= 3266489917u;
-  h ^= h >> 16;
-  return float(h) / 4294967295.0;
-}
-
 // How much of a light an edge hides, from t = -1, where all of it shows, to t = 1, where it is
 // gone. A light with a hard rim would start and stop the fade abruptly, which shows as a crease
 // where the penumbra meets the full shadow; real lights soften at their rim, so the fade eases in
@@ -68,6 +54,61 @@ float penumbra(float t) {
   return u * u * u * (u * (u * 6.0 - 15.0) + 10.0);
 }
 
+// Reads a target of the field or edge pass. They have no mipmaps, and an explicit level allows
+// reads inside branches.
+vec4 read(highp sampler2D target, vec2 at) {
+  return textureLod(target, at, 0.0);
+}
+
+// The colour of both shadows at a point of the field targets, from the blurs there, as field.frag.
+vec4 shadows(vec2 at, vec4 blurs, uvec2 pixel) {
+  float shadowSigmas = blurs.x;
+  float ambientField = blurs.y;
+  float ambientSigmas = blurs.z;
+  float shadowField = blurs.w;
+
+  // Each field is the shifted shape blurred by sigma and the blur of its shadow, so along a
+  // straight edge its probit gives how far inside the shifted outline a pixel is, wherever it is,
+  // unlike the slope of the field.
+  float outlineDepth = u_sigma * probit(EDGE_FIELD);
+
+  // The key shadow fades across a penumbra as wide as twice its blur, as an edge hides more and
+  // more of the light: dark inside it and clear past it, with no haze beyond.
+  float keyBlur = shadowField > 0.0 ? shadowSigmas / shadowField : HALF_PIXEL;
+  float keyInside =
+    sqrt(u_sigma * u_sigma + keyBlur * keyBlur) * probit(shadowField) - outlineDepth;
+  float keyCover = penumbra(keyInside / keyBlur);
+  vec4 shadow = shadowField > 0.0 ? read(u_shadowColor, at) / shadowField * keyCover : vec4(0.0);
+
+  // The ambient shadow is a crease along the outline: darkest at it and gone as far out as its
+  // blur, falling off steeply.
+  float ambientBlur = ambientField > 0.0 ? ambientSigmas / ambientField : HALF_PIXEL;
+  float ambientInside =
+    sqrt(u_sigma * u_sigma + ambientBlur * ambientBlur) * probit(ambientField) - outlineDepth;
+  float ambientFade = 1.0 - clamp(-ambientInside / ambientBlur, 0.0, 1.0);
+  float ambientCover = ambientFade * ambientFade;
+  vec4 ambient =
+    ambientField > 0.0 ? read(u_ambientColor, at) / ambientField * ambientCover : vec4(0.0);
+
+  // The two shadows take light away from the page together, each from what the other lets through.
+  // A shadow takes away a share of the light, but the page and the canvas blend stored sRGB values,
+  // which hold brightness on a curve. So the shadow becomes the sRGB value of the light left on a
+  // white page, and the colour of the tint the sRGB value of the light it adds back.
+  vec4 occlusion = shadow + ambient * (1.0 - shadow.a);
+  // Grain makes each pixel of the shadow take a little more or less light, in proportion to the
+  // shadow, so it fades out with it and leaves the shapes and the bare page smooth.
+  float grain = (random(pixel, 2u) + random(pixel, 3u) - 1.0) * u_grain;
+  occlusion *= clamp(1.0 + grain, 0.0, 1.0 / max(occlusion.a, 1e-6));
+  float lightLeft = 1.0 - occlusion.a;
+  float darkened = srgb(lightLeft);
+  vec3 tinted = vec3(
+      srgb(lightLeft + occlusion.r),
+      srgb(lightLeft + occlusion.g),
+      srgb(lightLeft + occlusion.b)
+    ) - darkened;
+  return vec4(tinted, 1.0 - darkened);
+}
+
 void main() {
   // The field targets and the canvas both count from the bottom left, so a pixel of the canvas maps
   // to the field by its scale. A device pixel apart in x and y, for the slopes.
@@ -75,20 +116,21 @@ void main() {
   vec2 dx = vec2(u_fieldScale.x / u_fieldSize.x, 0.0);
   vec2 dy = vec2(0.0, u_fieldScale.y / u_fieldSize.y);
 
-  vec4 field = texture(u_field, at);
-  vec4 shadowColors = texture(u_shadowColor, at);
-  vec4 shadowBlurs = texture(u_shadowBlur, at);
-  float shadowSigmas = shadowBlurs.x;
-  float ambientField = shadowBlurs.y;
-  float ambientSigmas = shadowBlurs.z;
-  float shadowField = shadowBlurs.w;
-  vec4 ambientColors = texture(u_ambientColor, at);
+  vec4 field = read(u_field, at);
   vec4 shapes = texelFetch(u_fill, ivec2(gl_FragCoord.xy), 0);
+  // Most pixels are inside an opaque shape, which hides everything below, or have nothing on them.
+  if (!u_hasEdge && shapes.a >= 1.0 && field.a > INNER_FIELD) {
+    outColor = shapes;
+    return;
+  }
+  vec4 shadowBlurs = read(u_shadowBlur, at);
+  bool hasShadow = shadowBlurs.y > 0.0 || shadowBlurs.w > 0.0;
+  if (field.a <= 0.0 && !hasShadow) discard;
 
   // The distance to the outline in device pixels, from the field and its slope.
   vec2 slope = 0.5 * vec2(
-        texture(u_field, at + dx).a - texture(u_field, at - dx).a,
-        texture(u_field, at + dy).a - texture(u_field, at - dy).a
+        read(u_field, at + dx).a - read(u_field, at - dx).a,
+        read(u_field, at + dy).a - read(u_field, at - dy).a
       );
   float steepness = max(length(slope), 1e-6);
   float inside = (field.a - EDGE_FIELD) / steepness;
@@ -101,65 +143,16 @@ void main() {
   vec4 groupColor = shapes * outline + around * (1.0 - shapes.a);
 
   if (u_hasEdge && field.a > 0.0) {
-    vec4 stroke = texture(u_stroke, at) / field.a;
-    vec4 edge = texture(u_edge, at) / field.a;
-    float strokeWidth = edge.x;
-    float glowStrength = edge.y;
-
-    // The stroke covers the band from the edge to the stroke width inside it.
-    float band = outline - clamp(inside - strokeWidth + HALF_PIXEL, 0.0, 1.0);
-    groupColor = stroke * band + groupColor * (1.0 - stroke.a * band);
-
-    // The glow sits under the group, and fades with the field from the edge outwards.
-    float glow = glowStrength * clamp(field.a / EDGE_FIELD, 0.0, 1.0);
-    groupColor += vec4(average * glow, glow) * (1.0 - groupColor.a);
+    vec4 stroke = read(u_stroke, at) / field.a;
+    vec4 edge = read(u_edge, at) / field.a;
+    groupColor = withEdge(groupColor, field.a, inside, stroke, edge.x, average, edge.y);
   }
 
-  // The shadows sit under the group and its glow. Each field is the shifted shape blurred by sigma
-  // and the blur of its shadow, so along a straight edge its probit gives how far inside the
-  // shifted outline a pixel is, wherever it is, unlike the slope of the field.
-  float outlineDepth = u_sigma * probit(EDGE_FIELD);
-
-  // The key shadow fades across a penumbra as wide as twice its blur, as an edge hides more and
-  // more of the light: dark inside it and clear past it, with no haze beyond.
-  float keyBlur = shadowField > 0.0 ? shadowSigmas / shadowField : HALF_PIXEL;
-  float keyInside =
-    sqrt(u_sigma * u_sigma + keyBlur * keyBlur) * probit(shadowField) - outlineDepth;
-  float keyCover = penumbra(keyInside / keyBlur);
-  vec4 shadow = shadowField > 0.0 ? shadowColors / shadowField * keyCover : vec4(0.0);
-
-  // The ambient shadow is a crease along the outline: darkest at it and gone as far out as its
-  // blur, falling off steeply.
-  float ambientBlur = ambientField > 0.0 ? ambientSigmas / ambientField : HALF_PIXEL;
-  float ambientInside =
-    sqrt(u_sigma * u_sigma + ambientBlur * ambientBlur) * probit(ambientField) - outlineDepth;
-  float ambientFade = 1.0 - clamp(-ambientInside / ambientBlur, 0.0, 1.0);
-  float ambientCover = ambientFade * ambientFade;
-  vec4 ambient = ambientField > 0.0 ? ambientColors / ambientField * ambientCover : vec4(0.0);
-
-  // The two shadows take light away from the page together, each from what the other lets through.
-  // A shadow takes away a share of the light, but the page and the canvas blend stored sRGB values,
-  // which hold brightness on a curve. So the shadow becomes the sRGB value of the light left on a
-  // white page, and the colour of the tint the sRGB value of the light it adds back.
-  vec4 occlusion = shadow + ambient * (1.0 - shadow.a);
-  // Grain makes each pixel of the shadow take a little more or less light, in proportion to the
-  // shadow, so it fades out with it and leaves the shapes and the bare page smooth.
+  // The shadows sit under the group and its glow.
   uvec2 pixel = uvec2(gl_FragCoord.xy);
-  float grain = (random(pixel, 2u) + random(pixel, 3u) - 1.0) * u_grain;
-  occlusion *= clamp(1.0 + grain, 0.0, 1.0 / max(occlusion.a, 1e-6));
-  float lightLeft = 1.0 - occlusion.a;
-  float darkened = srgb(lightLeft);
-  vec3 tinted = vec3(
-      srgb(lightLeft + occlusion.r),
-      srgb(lightLeft + occlusion.g),
-      srgb(lightLeft + occlusion.b)
-    ) - darkened;
-  groupColor += vec4(tinted, 1.0 - darkened) * (1.0 - groupColor.a);
+  if (hasShadow && groupColor.a < 1.0) {
+    groupColor += shadows(at, shadowBlurs, pixel) * (1.0 - groupColor.a);
+  }
 
-  // Noise of a level up and down, so soft gradients don't band. It scales with the opacity, which
-  // keeps the colour premultiplied.
-  float dither = (random(pixel, 0u) + random(pixel, 1u) - 1.0) / 255.0;
-  groupColor.rgb = clamp(groupColor.rgb + dither * groupColor.a, 0.0, groupColor.a);
-
-  outColor = groupColor;
+  outColor = dithered(groupColor, pixel);
 }

@@ -33,6 +33,12 @@ const float HALF_PIXEL = 0.5;
 const float REACH = float(FIELD_REACH);
 const int FIELD_SAMPLES = 8;
 
+// At the outline, the field times the gain plus the bias is a half. A lower field at the outline
+// makes the shapes grow and merge from further apart.
+const float GAIN = 18.0;
+const float BIAS = -6.0;
+const float EDGE_FIELD = (0.5 - BIAS) / GAIN;
+
 // A value of shape i, as a row of the shape texture.
 vec4 shapeValue(int i, int row) {
   return texelFetch(u_shapes, ivec2(i, row), 0);
