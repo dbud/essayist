@@ -179,5 +179,9 @@ and only grow, in large steps (`#/gl/surface.ts`), as reallocating them stalls a
   background and shadow.
 - The cost grows with the area each shape reaches and the area of each group, not with the number
   of shapes a pixel sees.
+- A canvas doesn't follow a scroll container inside its root. `ScrollArea` puts a `<Melt>` inside
+  the container, so the browser scrolls and clips the canvas with the content. That canvas
+  covers the shapes in view and a margin (`VIEW_MARGIN` in `measure.ts`); the rest keep their own
+  background and shadow.
 - A rotated root isn't supported; scaled and translated roots are.
 - A `<Melt>` inside another draws its own shapes; the outer one skips them.

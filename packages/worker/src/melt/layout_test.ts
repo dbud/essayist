@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import {
+  type Box,
   castShadow,
   DEFAULT_SETTINGS,
   FIELD_REACH,
@@ -33,9 +34,10 @@ const shape = (fields: Partial<MeasuredShape> = {}): MeasuredShape => ({
   ...fields,
 });
 
-const measurement = (shapes: MeasuredShape[]): Measurement => ({
+const measurement = (shapes: MeasuredShape[], view: Box | null = null): Measurement => ({
   settings: DEFAULT_SETTINGS,
   shapes,
+  view,
 });
 
 test("shapes past the limit are left out of the frame and its bounds", () => {
@@ -46,6 +48,16 @@ test("shapes past the limit are left out of the frame and its bounds", () => {
   expect(frame?.leftOut).toEqual([MAX_SHAPES, MAX_SHAPES + 1]);
   // The last drawn shape ends at x = 31 * 50 + 40; the margin is 15.
   expect(frame?.width).toBe((MAX_SHAPES - 1) * 50 + 40 + 2 * 15);
+});
+
+test("shapes outside the view are left out of the frame and its bounds", () => {
+  const row = (top: number) => shape({ rect: { left: 0, top, width: 40, height: 20 } });
+  const view = { left: 0, top: 50, width: 100, height: 100 };
+  const frame = layoutFrame(measurement([row(0), row(40), row(140), row(150)], view));
+  expect(frame?.shapes).toHaveLength(2);
+  expect(frame?.leftOut).toEqual([0, 3]);
+  // The drawn shapes span y 40..160; the margin is 15.
+  expect(frame).toMatchObject({ top: 25, height: 150 });
 });
 
 test("unset settings fall back to the defaults", () => {

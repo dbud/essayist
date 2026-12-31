@@ -127,6 +127,8 @@ export interface Measurement {
   /** NaN where the root leaves a setting unset. */
   readonly settings: MeltSettings;
   readonly shapes: readonly MeasuredShape[];
+  /** In CSS pixels of the root. Shapes outside it are left out. Null draws all shapes. */
+  readonly view: Box | null;
 }
 
 /** In CSS pixels relative to the frame. */
@@ -152,7 +154,7 @@ export interface MeltFrame extends Box {
   readonly settings: MeltSettings;
   /** Sorted by group, and in document order within a group. */
   readonly shapes: readonly MeltShape[];
-  /** The indexes in the measurement of the visible shapes past MAX_SHAPES, which aren't drawn. */
+  /** The indexes in the measurement of visible shapes outside the view or past MAX_SHAPES. */
   readonly leftOut: readonly number[];
 }
 
@@ -174,6 +176,15 @@ export function resolveSettings(settings: MeltSettings): MeltSettings {
     lightAmbient: pick("lightAmbient"),
     grain: pick("grain"),
   };
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return (
+    a.left < b.left + b.width &&
+    b.left < a.left + a.width &&
+    a.top < b.top + b.height &&
+    b.top < a.top + a.height
+  );
 }
 
 /** The smaller half of the width and the height of a box. */
@@ -206,14 +217,17 @@ export function layoutFrame(measurement: Measurement, grid = 0): MeltFrame | nul
         shape.rect.height > 0,
     )
     .toSorted((a, b) => a.shape.group - b.shape.group);
-  if (visible.length === 0) return null;
+  const { view } = measurement;
+  const kept = visible
+    .filter(({ shape }) => view === null || overlaps(shape.rect, view))
+    .slice(0, MAX_SHAPES);
+  if (kept.length === 0) return null;
   const sigmas = new Map<number, number>();
   const sigmaOf = ({ group, sigma }: MeasuredShape) =>
     sigmas.getOrInsert(group, Number.isFinite(sigma) ? sigma : DEFAULT_SIGMA);
-  const drawn = visible
-    .slice(0, MAX_SHAPES)
-    .map(({ shape }) => ({ ...shape, sigma: sigmaOf(shape) }));
-  const leftOut = visible.slice(MAX_SHAPES).map(({ index }) => index);
+  const drawn = kept.map(({ shape }) => ({ ...shape, sigma: sigmaOf(shape) }));
+  const keptIndexes = new Set(kept.map(({ index }) => index));
+  const leftOut = visible.map(({ index }) => index).filter((index) => !keptIndexes.has(index));
 
   const margin = (shape: MeasuredShape) => marginOf(shape, settings);
   const snap = (value: number, round: (value: number) => number) =>

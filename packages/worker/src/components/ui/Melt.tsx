@@ -14,12 +14,14 @@ export const meltDebug = signal(false);
 interface MeltProps {
   class?: string;
   ref?: RefObject<HTMLDivElement | null>;
+  /** The scroll container around the root. The canvas draws only shapes near its visible part. */
+  scroller?: RefObject<HTMLDivElement | null>;
   children: ComponentChildren;
 }
 
 /** The root of a melt group. Its shapes, and the groups inside it, are drawn on a canvas behind
     its content. */
-export default function Melt({ class: extra, ref, children }: MeltProps) {
+export default function Melt({ class: extra, ref, scroller, children }: MeltProps) {
   const own = useRef<HTMLDivElement>(null);
   const root = ref ?? own;
   const enabled = meltEnabled.value;
@@ -28,8 +30,8 @@ export default function Melt({ class: extra, ref, children }: MeltProps) {
   useLayoutEffect(() => {
     const node = root.current;
     if (node === null) return;
-    return enabled ? attachMelt(node, { debug }) : undefined;
-  }, [enabled, debug, root]);
+    return enabled ? attachMelt(node, { debug, scroller: scroller?.current ?? null }) : undefined;
+  }, [enabled, debug, root, scroller]);
 
   return (
     <div ref={root} class={extra === undefined ? MELT_ROOT : `${MELT_ROOT} ${extra}`}>

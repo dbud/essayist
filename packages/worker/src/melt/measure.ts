@@ -29,12 +29,18 @@ export function readShapeStyle(element: Element): ShapeStyle {
   };
 }
 
+/** The canvas in a scroller also draws the shapes just above and below the visible part, up to this
+    fraction of the scroller height. They are ready before they scroll into view. */
+export const VIEW_MARGIN = 0.25;
+
 /** Reads the current geometry and opacity of each shape, its style through styleOf, and the
-    settings of the root. */
+    settings of the root. With a scroller around the root, the view is its visible part and a margin
+    above and below. */
 export function measure(
   root: HTMLElement,
   nodes: readonly ShapeNode[],
   styleOf: (element: HTMLElement) => ShapeStyle = readShapeStyle,
+  scroller: HTMLElement | null = null,
 ): Measurement {
   // Rects are measured in the viewport, with every transform applied. The canvas sits inside the
   // root, so the transforms of the root and its ancestors apply to it as well; dividing them out
@@ -86,7 +92,13 @@ export function measure(
       grain: setting("grain"),
     },
     shapes,
+    view: scroller === null ? null : withMargin(local(scroller.getBoundingClientRect())),
   };
+}
+
+function withMargin({ left, top, width, height }: Box): Box {
+  const margin = height * VIEW_MARGIN;
+  return { left, top: top - margin, width, height: height + 2 * margin };
 }
 
 /** The opacity of an element multiplied by the opacity of its ancestors up to the root. */
