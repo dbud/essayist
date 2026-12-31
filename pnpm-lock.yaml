@@ -1055,7 +1055,7 @@ packages:
     resolution: {integrity: sha512-JT8b/t40WcR9q0GDwRZUooY7aXeXnFal8iidE/5TckdAFtvpVAsaJ71/Xgf1SfoChs41s6CZkuCYM8toaNgdvA==, tarball: https://npm.jsr.io/~/11/@jsr/std__internal/1.0.14.tgz}
 
   '@jsr/std__regexp@1.0.2':
-    resolution: {integrity: sha512-wvJnzBWsPW4YLdAhCSggh4NyNia/qtzsuJr0kSYuqUBtvOU/RsI/WKB5lu7ehlzuZ5Sy+efr0ACyogCCZmw0YQ==, tarball: https://npm.jsr.io/~/11/@jsr/std__regexp/1.0.2.tgz}
+    resolution: {integrity: sha512-0a/Yx2yhFt3gz9CKVaqR3d0B/YarbtxN21rQbdQf06XOmGQ3GpGKEL5IP0UFgRL/ERL8Tyu812bZIt4S3K3djQ==, tarball: https://npm.jsr.io/@jsr/std__regexp/-/std__regexp-1.0.2.tgz}
 
   '@jsr/std__text@1.1.0':
     resolution: {integrity: sha512-ofJfYrlnxcUZs4LxsFz83YmEvOV2DxbiFl7LoYF9ORUrKgnWD2DaRfRwyqm26xleQTWdc2d0rWMEzwe6C+v6MA==, tarball: https://npm.jsr.io/~/11/@jsr/std__text/1.1.0.tgz}
