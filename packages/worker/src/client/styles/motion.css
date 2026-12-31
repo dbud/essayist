@@ -6,6 +6,8 @@
   --close-op: calc(80ms * var(--tempo));
   --stagger-base: calc(40ms * var(--tempo));
   --stagger-step: calc(20ms * var(--tempo));
+  /* Children past this index come in together. */
+  --stagger-max: 12;
   --item-tf: calc(100ms * var(--tempo));
   --item-op: calc(80ms * var(--tempo));
   --spring: cubic-bezier(0.3, 1.6, 0.45, 1);
@@ -13,7 +15,8 @@
 }
 
 /* The children of data-stagger come in one by one when the panel around them opens. */
-[data-stagger] > * {
+[data-stagger] > *,
+.menu > [data-fade-only] {
   opacity: 0;
   transform: translateY(1.1rem) scale(0.7);
   transition:
@@ -26,6 +29,8 @@
 }
 
 .is-open > .menu > [data-stagger] > *,
+.is-open > .menu > .scroll-area [data-stagger] > *,
+.is-open > .menu > [data-fade-only],
 [data-stagger-on-add] > * {
   opacity: 1;
   transform: none;
@@ -41,7 +46,7 @@
 }
 
 /* For a large child, whose own spring would compete with that of the panel. */
-[data-stagger] > [data-fade-only] {
+:is([data-stagger], .menu) > [data-fade-only] {
   transform: none;
 }
 
@@ -56,5 +61,5 @@
 
 [data-stagger] > *,
 [data-stagger-on-add] > * {
-  --stagger-index: calc(sibling-index() - 1);
+  --stagger-index: min(sibling-index() - 1, var(--stagger-max));
 }

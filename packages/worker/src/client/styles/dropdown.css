@@ -2,6 +2,8 @@
   --dropdown-x: 0.7rem;
   --dropdown-gap: 1rem;
   --dropdown-origin-x: 50%;
+  /* From under the buttons of the top bar to about 1rem above the bottom of the window. */
+  --dropdown-max-height: calc(100dvh - 4rem);
   /* The scale of a closed panel. */
   --panel-hidden-scale: 0.16;
 }

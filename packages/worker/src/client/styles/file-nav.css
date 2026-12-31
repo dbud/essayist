@@ -1,14 +1,17 @@
 /* The file menu. Below md it is a tree: the projects, with the files of the open project under its
-   row. From md the same markup is a wide panel: the projects in a rail, and the files of the open
-   project in a grid beside it. */
+   row. From md it is a wide panel: the projects in a rail, and the files of the open project in a
+   grid beside it. */
 @layer components {
   .file-nav {
     min-width: min(20rem, calc(100vw - 3rem));
     max-width: min(24rem, calc(100vw - 3rem));
+    max-height: var(--dropdown-max-height);
+    @apply flex flex-col;
     --file-nav-tile: color-mix(in oklch, var(--color-solid), white 7%);
 
     @variant md {
-      @apply p-4;
+      @apply p-4 grid gap-x-6;
+      grid-template: minmax(0, 1fr) / 14rem minmax(0, 1fr);
       width: min(56rem, calc(100vw - 3rem));
       max-width: none;
     }
@@ -25,31 +28,13 @@
     @apply flex flex-col gap-2;
   }
 
-  /* The rail is the first column, a row to each of its --rail-rows buttons. The last row is
-     empty and takes the height the content needs below the rail. */
-  .file-nav-projects {
-    @variant md {
-      @apply grid gap-x-6;
-      grid-template-columns: 14rem minmax(0, 1fr);
-      grid-template-rows: repeat(var(--rail-rows), auto) 1fr;
-    }
-  }
-
-  .file-nav-projects > * {
-    @variant md {
-      grid-column: 1;
-    }
-  }
-
   .file-nav-content {
     @variant max-md {
       padding-inline-start: 1.25rem;
     }
 
     @variant md {
-      @apply gap-6;
-      grid-column: 2;
-      grid-row: 1 / -1;
+      @apply gap-6 min-h-0;
     }
   }
 
@@ -148,7 +133,7 @@
   }
 
   .file-nav-actions {
-    @apply flex flex-wrap gap-1;
+    @apply flex flex-wrap gap-1 shrink-0;
 
     /* Lines the text of the buttons up with the text of the tiles. */
     @variant md {

@@ -2,9 +2,11 @@ import { useSignal } from "@preact/signals";
 import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-preact";
 
 import Melt from "#/components/ui/Melt.tsx";
+import ScrollArea from "#/components/ui/ScrollArea.tsx";
 import Swap from "#/components/ui/Swap.tsx";
 import Tip from "#/components/ui/Tip.tsx";
 import WaveBars from "#/components/ui/WaveBars.tsx";
+import { useBreakpoint } from "#/hooks/useBreakpoint.ts";
 import { useClickOutside } from "#/hooks/useClickOutside.ts";
 import type { TreeNode } from "#/models/fileTree.ts";
 import { useEditorModels } from "#/pages/editor/models.ts";
@@ -84,6 +86,7 @@ export default function FileNavigation() {
   };
 
   const ref = useClickOutside(close);
+  const wide = useBreakpoint("md");
 
   const { workspaces, fileTrees, selected } = useEditorModels();
   const files = fileTrees.current.value;
@@ -131,6 +134,7 @@ export default function FileNavigation() {
             <button
               type="button"
               class={`menu-btn group ${fileSelected ? "is-selected" : ""}`}
+              aria-current={fileSelected ? "true" : undefined}
               onClick={() => {
                 files?.select(fileId);
                 close();
@@ -238,7 +242,7 @@ export default function FileNavigation() {
           />
         </button>
       </li>,
-      isCurrent && (
+      isCurrent && !wide.value && (
         <li key="content" class="file-nav-content" data-fade-only>
           {fileEntries.length > 0 && filesList}
           {projectActions}
@@ -253,23 +257,31 @@ export default function FileNavigation() {
 
       <div class={`dropdown dropdown--origin-start ${showNav ? "is-open" : ""}`}>
         <div class="menu file-nav">
-          <ul
-            class="file-nav-projects"
-            style={{ "--rail-rows": workspaces.list.value.length + 1 }}
-            data-stagger
-          >
-            {workspacesList}
-            <li>
-              <button
-                type="button"
-                class="menu-btn"
-                onClick={() => (dialog.value = { kind: "createWorkspace" })}
-              >
-                <Plus />
-                <span>New project&hellip;</span>
-              </button>
-            </li>
-          </ul>
+          <ScrollArea revealCurrent={showNav}>
+            <ul class="file-nav-projects" data-stagger>
+              {workspacesList}
+              <li>
+                <button
+                  type="button"
+                  class="menu-btn"
+                  onClick={() => (dialog.value = { kind: "createWorkspace" })}
+                >
+                  <Plus />
+                  <span>New project&hellip;</span>
+                </button>
+              </li>
+            </ul>
+          </ScrollArea>
+          {wide.value && workspaces.current.value !== undefined && (
+            <div class="file-nav-content" data-fade-only>
+              {fileEntries.length > 0 && (
+                <ScrollArea key={workspaces.selectedId.value} revealCurrent={showNav}>
+                  {filesList}
+                </ScrollArea>
+              )}
+              {projectActions}
+            </div>
+          )}
         </div>
       </div>
 

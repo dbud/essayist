@@ -43,6 +43,11 @@
   --shadow-md: 1px 2px 1px 0px oklch(0 0 0 / 0.05), 2px 3px 0px 0px oklch(0 0 0 / 0.05);
 }
 
+/* Static, so the variables reach the page for useBreakpoint. */
+@theme static {
+  --breakpoint-md: 48rem;
+}
+
 :root {
   /* For the tracks of toggles and segmented controls. */
   --track-bg: color-mix(in oklch, var(--color-solid), white 12%);

@@ -1,0 +1,60 @@
+@property --scroll-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade-top {
+  to {
+    --scroll-fade-top: var(--scroll-area-fade);
+  }
+}
+
+@keyframes scroll-fade-bottom {
+  from {
+    --scroll-fade-bottom: var(--scroll-area-fade);
+  }
+}
+
+@layer components {
+  .scroll-area {
+    /* Extends the area to the edges of a menu, over its padding. */
+    --scroll-area-bleed: --spacing(2);
+    /* The height of a faded edge. */
+    --scroll-area-fade: --spacing(6);
+    @apply min-h-0 overflow-y-auto overscroll-contain;
+    margin: calc(-1 * var(--scroll-area-bleed));
+    scroll-padding-block: var(--scroll-area-fade);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, currentColor 40%, transparent) transparent;
+
+    /* Fades an edge only while there is more content past it. */
+    @supports (animation-timeline: scroll()) {
+      mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        black var(--scroll-fade-top) calc(100% - var(--scroll-fade-bottom)),
+        transparent
+      );
+      animation:
+        scroll-fade-top linear both,
+        scroll-fade-bottom linear both;
+      animation-timeline: scroll(self), scroll(self);
+      animation-range:
+        0 var(--scroll-area-fade),
+        calc(100% - var(--scroll-area-fade)) 100%;
+    }
+  }
+
+  /* The clip keeps the edges of the canvas out of the scroll height. */
+  .scroll-area-content {
+    @apply overflow-clip;
+    padding: var(--scroll-area-bleed);
+  }
+}
