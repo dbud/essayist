@@ -5,8 +5,6 @@
   .file-nav {
     min-width: min(20rem, calc(100vw - 3rem));
     max-width: min(24rem, calc(100vw - 3rem));
-    max-height: var(--dropdown-max-height);
-    @apply flex flex-col;
     --file-nav-tile: color-mix(in oklch, var(--color-solid), white 7%);
 
     @variant md {

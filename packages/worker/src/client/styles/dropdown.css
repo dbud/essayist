@@ -51,6 +51,7 @@
   left: var(--dropdown-x);
   top: 100%;
   width: max-content;
+  max-height: var(--dropdown-max-height);
   align-items: stretch;
   gap: var(--dropdown-gap);
 

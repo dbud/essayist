@@ -12,6 +12,11 @@
     @apply melt-shape melt-shadow-lifted py-2 px-2 text-solid-ink;
     --melt-radius: var(--radius-lg);
     --melt-fill: var(--color-solid);
+
+    /* Shrinks to the height of the dropdown. */
+    &:where(:has(> .scroll-area)) {
+      @apply flex flex-col min-h-0;
+    }
   }
 
   .menu-head {

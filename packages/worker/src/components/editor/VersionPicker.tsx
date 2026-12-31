@@ -6,6 +6,7 @@ import { ChevronDown, CircleDashed, LockKeyhole, PencilLine } from "lucide-preac
 import { useAppState } from "#/app/state.ts";
 import { CircleCheckIcon, CountdownRingIcon } from "#/components/ui/icons.tsx";
 import Melt from "#/components/ui/Melt.tsx";
+import ScrollArea from "#/components/ui/ScrollArea.tsx";
 import Swap from "#/components/ui/Swap.tsx";
 import WaveBars from "#/components/ui/WaveBars.tsx";
 import { useBooting } from "#/hooks/useBooting.ts";
@@ -150,35 +151,38 @@ export default function VersionPicker() {
       {hasVersions && (
         <div class={`dropdown ${open.value ? "is-open" : ""}`}>
           <div class="menu">
-            <ul class="menu-rows" data-stagger>
-              {list.map((version, i) => (
-                <li key={version.id}>
-                  <button
-                    type="button"
-                    class={`menu-btn ${version.id === versionId ? "is-selected" : ""}`}
-                    onClick={() => {
-                      fileTrees.current.value?.selectVersion(version.id);
-                      close();
-                    }}
-                  >
-                    <span class="flex flex-col items-start leading-tight">
-                      <span class="flex items-center gap-1">
-                        {i === 0 && <PencilLine class="size-3" />}
-                        <VersionChip createdAt={version.createdAt} />
+            <ScrollArea revealCurrent={open.value}>
+              <ul class="menu-rows" data-stagger>
+                {list.map((version, i) => (
+                  <li key={version.id}>
+                    <button
+                      type="button"
+                      class={`menu-btn ${version.id === versionId ? "is-selected" : ""}`}
+                      aria-current={version.id === versionId ? "true" : undefined}
+                      onClick={() => {
+                        fileTrees.current.value?.selectVersion(version.id);
+                        close();
+                      }}
+                    >
+                      <span class="flex flex-col items-start leading-tight">
+                        <span class="flex items-center gap-1">
+                          {i === 0 && <PencilLine class="size-3" />}
+                          <VersionChip createdAt={version.createdAt} />
+                        </span>
+                        {i === 0 &&
+                          draft.value !== null &&
+                          Date.parse(draft.value.updatedAt) >
+                            Date.parse(version.createdAt) + 60_000 && (
+                            <span class="text-xs">
+                              draft saved {formatRelativeTime(Date.parse(draft.value.updatedAt))}
+                            </span>
+                          )}
                       </span>
-                      {i === 0 &&
-                        draft.value !== null &&
-                        Date.parse(draft.value.updatedAt) >
-                          Date.parse(version.createdAt) + 60_000 && (
-                          <span class="text-xs">
-                            draft saved {formatRelativeTime(Date.parse(draft.value.updatedAt))}
-                          </span>
-                        )}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </ScrollArea>
           </div>
           {import.meta.env.DEV && promotable ? (
             <button type="button" class="btn btn--solid" onClick={() => void promoteDraft(close)}>
